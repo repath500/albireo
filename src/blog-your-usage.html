@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Use the plans and keys you already pay for · Albireo blog</title>
+<meta name="description" content="You might already pay for a Claude or ChatGPT plan, or hold API keys. Albireo can use them first and fill the gaps with credits.">
+<meta property="og:title" content="Use the plans and keys you already pay for">
+<meta property="og:description" content="You might already pay for a Claude or ChatGPT plan, or hold API keys. Albireo can use them first and fill the gaps with credits.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="is-article">
+{{NAV}}
+<main id="top">
+  <article class="post">
+    <header class="post__head wrap">
+      <a class="post__back link" href="blog.html">All notes</a>
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>product · 7 Dec 2026 · 4 min read</p>
+      <h1>Use the plans and keys you already pay for</h1>
+      <p class="post__dek">You might already pay for a Claude or ChatGPT plan, or hold API keys. Albireo can use them first and fill the gaps with credits.</p>
+      <p class="post__by"><img src="img/albireo-mark.svg" alt="" width="20" height="20">The Albireo team</p>
+    </header>
+    <figure class="post__cover wrap"><img src="img/blog-key-atlas.jpg" alt="Engraving of a brass key and a pocket watch on an open star atlas by a night window" fetchpriority="high"></figure>
+    <div class="post__body">
+<p>Plenty of developers already pay for a coding plan. Asking them to pay for the same model a second time, through us, would be a bad deal. So every model slot in an Albireo pair can draw on a different source, in the order you choose.</p>
+<h2>Three sources, one pair</h2>
+<p><strong>Your own plan.</strong> albireo-connect is a small program that runs on your machine. It uses your own signed-in <code>claude</code> or <code>codex</code> and links them to your Albireo account over an outbound, encrypted connection. Your sign-in never leaves your machine, and a plan is never shared between accounts.</p>
+<p><strong>Your own API keys.</strong> Add a key per provider. Keys are stored encrypted and used before credits for that provider's models.</p>
+<p><strong>Albireo credits.</strong> One balance for every pair, from €5. Credits cover whatever your plan and keys do not.</p>
+<figure class="pull"><blockquote>Run the Lead on the plan you already have. Let the Sidekick run on a few cents of credits.</blockquote></figure>
+<h2>When a plan runs out</h2>
+<p>Subscription plans have usage windows. When yours is used up, Albireo moves that slot to your key or to credits. It only does this before a response has started, so you are never billed twice for half an answer.</p>
+<h2>And the free tier</h2>
+<p>If you would rather not pay anything yet, the free tier pairs the best free models available with the same routing as the paid tiers. Bring your own key, use the model name <code>albireo/free</code>, and nothing is charged by us. <a class="link" href="download.html#free">Set up the free tier</a></p>
+<div class="callout"><span class="callout__dots" aria-hidden="true"><i></i><i></i></span><p>albireo-connect runs your plan under your provider's own terms for personal use. We do not pool plans, resell them or keep your sign-in.</p></div></div>
+    <aside class="post__end">
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>keep reading</p>
+      <div class="post-list"><a class="post-row" href="blog-fusion.html"><span class="post-row__meta">fusion · 7 Dec 2026</span><b>Why Albireo runs every coding request on two models</b><span class="post-row__go" aria-hidden="true">→</span></a><a class="post-row" href="blog-cache.html"><span class="post-row__meta">engineering · 7 Dec 2026</span><b>How we switch models without throwing away the cache</b><span class="post-row__go" aria-hidden="true">→</span></a></div>
+      <div class="post__cta"><p>Try a pair on the free tier. One base URL, no card.</p><a class="btn btn--primary" href="download.html#free">Start for free<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
+    </aside>
+  </article>
+</main>
+<!--CLOSE h="Start on the free tier" p="One base URL for Claude Code, Codex CLI and Cursor. Paid pairs from €0.25 per million input tokens."-->
+{{FOOTER}}
+</body>
+</html>

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Albireo Workspace: cloud coding agents that run in pairs</title>
+<meta name="description" content="Albireo Workspace runs up to five coding tasks in parallel sandboxes. Each task pairs a Lead and a Sidekick with their own warm context, shows its cost per turn and keeps cache hits high.">
+<meta property="og:title" content="Albireo Workspace">
+<meta property="og:description" content="Cloud coding agents that run in pairs, in parallel sandboxes.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+</head>
+<body>
+<!-- type: software · workspace (ADE) page. The workspace is the T3 Code fork (MIT) from the master plan, rebranded; the window below is drawn as live HTML. -->
+{{NAV}}
+
+<main id="top">
+  <section class="hero hero--product" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text hero__in">
+      <div class="hero__head">
+        <div>
+          <h1 id="hero-h">Cloud coding agents that run in pairs</h1>
+          <p class="hero__lead">Connect a repo, run up to five tasks in parallel sandboxes and merge the pull request. Each task runs a Lead and a Sidekick, each with its own warm context.</p>
+        </div>
+        <div class="btn-row"><a class="btn btn--primary" href="download.html#free">Start for free<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="pricing.html#plans">See the plans</a></div>
+      </div>
+      <div class="hero__stage">
+        <img src="img/observatory-hall.jpg" alt="Engraving of a domed observatory hall with five brass telescopes, each aimed through its own slit in the dome" style="--ly-pos: 50% 55%" fetchpriority="high" data-source="client" data-subject="brand engraving">
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="screen" aria-labelledby="screen-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5"><p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>the workspace</p><h2 id="screen-h">Every task, its pair and its cost. <span class="muted">One window.</span></h2></div>
+        <p class="span-6 start-7 t-lead">Threads on the left, the Lead and Sidekick timeline in the middle, the diff and the bill on the right. Tests run in the task's own sandbox.</p>
+      </div>
+      <div class="ade" role="img" aria-label="The Albireo Workspace: a list of five running tasks, a thread where the Sidekick reads files, edits and runs tests while the Lead plans and reviews, and a side panel with the diff, the cost of the task and the cache hit rate">
+        <div class="ade__bar"><span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ade__crumb"><img src="img/albireo-mark.svg" alt="">acme / shop-api</span><span class="ade__branch">albireo/retry-webhooks</span><span class="ade__sp"></span><span class="ade__pill">5 of 5 sandboxes</span><span class="ade__pill ade__pill--pr">Open PR #412</span></div>
+        <div class="ade__body">
+          <aside class="ade__side">
+            <p class="ade__label">Tasks</p>
+            <div class="ade__task is-on"><span class="ade__st ade__st--run"></span><span><b>Retry failed webhooks</b><em>vega · running tests</em></span></div>
+            <div class="ade__task"><span class="ade__st ade__st--review"></span><span><b>Split the billing worker</b><em>rigel · Lead reviewing</em></span></div>
+            <div class="ade__task"><span class="ade__st ade__st--run"></span><span><b>Fix flaky queue test</b><em>vega · Sidekick editing</em></span></div>
+            <div class="ade__task"><span class="ade__st ade__st--done"></span><span><b>Rename config keys</b><em>mira · merged</em></span></div>
+            <div class="ade__task"><span class="ade__st ade__st--sleep"></span><span><b>Upgrade to Node 24</b><em>altair · asleep</em></span></div>
+            <p class="ade__label">Repos</p>
+            <div class="ade__repo">{{i:github}}acme/shop-api</div>
+            <div class="ade__repo">{{i:github}}acme/web</div>
+          </aside>
+          <div class="ade__thread">
+            <div class="ade__msg ade__msg--you"><b>You</b><p>Webhooks that fail with a 5xx should retry with backoff, and stop after the configured max.</p></div>
+            <div class="ade__msg ade__msg--lead"><span class="ade__who"><i class="dot dot--lead"></i>Lead · Sonnet 5.5</span><p>Plan: read <code>services/ledger</code>, replace the fixed retry with <code>backoff(i, cfg.baseMs)</code>, add a test for the max. Sidekick takes it.</p></div>
+            <div class="ade__tool"><i class="dot dot--side"></i><span>Sidekick read 14 files in <code>services/ledger</code></span><em>cache read 94%</em></div>
+            <div class="ade__tool"><i class="dot dot--side"></i><span>Sidekick edited <code>settle.ts</code></span><em class="ade__diffstat"><b>+4</b> <s>−3</s></em></div>
+            <div class="ade__tool ade__tool--fail"><i class="dot dot--side"></i><span>Ran <code>npm test</code> · 1 failed</span><em>retry.test.ts</em></div>
+            <div class="ade__tool"><i class="dot dot--side"></i><span>Sidekick fixed the off-by-one in the loop</span><em class="ade__diffstat"><b>+1</b> <s>−1</s></em></div>
+            <div class="ade__tool ade__tool--ok"><i class="dot dot--side"></i><span>Ran <code>npm test</code> · 128 passed</span><em>3.8 s</em></div>
+            <div class="ade__msg ade__msg--lead"><span class="ade__who"><i class="dot dot--lead"></i>Lead · Sonnet 5.5</span><p>Diff approved. One change: log the job id on each retry. Ready for a pull request.</p></div>
+            <div class="ade__composer"><span>Ask for a change…</span><span class="ade__model">vega · medium</span></div>
+          </div>
+          <aside class="ade__panel">
+            <p class="ade__label">This task</p>
+            <dl class="ade__cost">
+              <div><dt>Cost so far</dt><dd>€0.31</dd></div>
+              <div><dt>Turns</dt><dd>23 <em>· 3 on the Lead</em></dd></div>
+            </dl>
+            <p class="ade__label">Cache reads</p>
+            <div class="ade__meter"><span style="--v: 91%"></span></div>
+            <p class="ade__meta">91% of input tokens read from cache</p>
+            <p class="ade__label">Changes</p>
+            <div class="ade__file">{{i:github}}<span>services/ledger/settle.ts</span><em><b>+5</b> <s>−4</s></em></div>
+            <div class="ade__file">{{i:github}}<span>test/retry.test.ts</span><em><b>+22</b></em></div>
+            <div class="ade__preview"><span class="ade__label">Preview</span><span class="ade__url">pr-412.preview</span></div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="cost" aria-labelledby="cost-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>cost</p>
+          <h2 id="cost-h">The lowest-cost way to run a strong agent</h2>
+          <p class="t-lead">Most of an agent's tokens are file reads, edits and test output. The Workspace sends those to the Sidekick, and wakes the Lead for the plan, the hard bug and the review.</p>
+          <ul class="facts">
+            <li>Idle sandboxes sleep, so you pay for work, not waiting</li>
+            <li>Compaction runs between turns, off your bill's hot path</li>
+            <li>The cost of every turn shows as it happens</li>
+          </ul>
+        </div>
+        <div class="span-6 start-7">
+          <div class="compare" role="img" aria-label="Rate per million tokens at a 70 to 30 Sidekick to Lead split: vega is about 63 percent lower than Sonnet 5.5 used alone">
+            <p class="compare__head">Blended rate, 70% Sidekick tokens</p>
+            <div class="compare__row"><span class="compare__name">{{i:claude-color}}Sonnet 5.5 alone</span><span class="compare__bar"><i style="--w: 100%"></i></span><span class="compare__val">100</span></div>
+            <div class="compare__row compare__row--us"><span class="compare__name"><span class="pair-ic">{{i:claude-color}}{{i:qwen-color}}</span>vega</span><span class="compare__bar"><i style="--w: 37%"></i></span><span class="compare__val">37</span></div>
+            <p class="compare__note">About 63% less than Sonnet 5.5 on its own, with Sonnet still planning and reviewing.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="cache" aria-labelledby="cache-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>cache</p>
+          <h2 id="cache-h">Cache hits stay high. <span class="muted">Switching never throws them away.</span></h2>
+          <p class="t-lead">A cheap model on a cold cache can cost more than an expensive one on a warm cache. The Workspace only moves work when the saving is real.</p>
+          <ul class="facts">
+            <li>Routine turns stay on the warm model</li>
+            <li>Swaps wait for compaction points, where the cache resets anyway</li>
+            <li>Lead and Sidekick keep separate contexts, so neither cools the other</li>
+          </ul>
+        </div>
+        <div class="span-6 start-7">
+          <div class="turns" role="img" aria-label="Twenty-four turns of one task: almost every turn reads from a warm cache, and the one model swap happens at a compaction point">
+            <p class="turns__head"><span>Turns in one task</span><span><i class="sw sw--warm"></i>warm cache <i class="sw sw--cold"></i>cold prefix <i class="sw sw--compact"></i>compaction</span></p>
+            <div class="turns__row"><span class="turns__who"><i class="dot dot--side"></i>Sidekick</span><span class="turns__cells">
+              <i class="c cold"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c gap"></i><i class="c gap"></i><i class="c"></i><i class="c"></i><i class="c compact"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c gap"></i><i class="c"></i><i class="c"></i><i class="c"></i><i class="c"></i></span></div>
+            <div class="turns__row"><span class="turns__who"><i class="dot dot--lead"></i>Lead</span><span class="turns__cells">
+              <i class="c cold"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c"></i><i class="c"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i><i class="c gap"></i></span></div>
+            <dl class="turns__sum"><div><dt>Input read from cache</dt><dd>91%</dd></div><div><dt>Cold prefixes paid</dt><dd>2</dd></div></dl>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="steps" aria-labelledby="steps-h">
+    <div class="wrap">
+      <div class="section-head"><p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>how it runs</p><h2 id="steps-h">From repo to merged pull request in 4 steps</h2></div>
+      <div class="grid rules">
+        <article class="card span-3"><span class="step-num">1</span><h3>Connect a repo</h3><p>Pick a GitHub repo and branch. Each task gets its own worktree and sandbox.</p></article>
+        <article class="card span-3"><span class="step-num">2</span><h3>Start up to 5 tasks</h3><p>Write what you want. Pick a pair and a reasoning level for each task.</p></article>
+        <article class="card span-3"><span class="step-num">3</span><h3>Watch diffs and tests</h3><p>The Sidekick edits and tests; the Lead steps in on a failure and reviews the diff.</p></article>
+        <article class="card span-3"><span class="step-num">4</span><h3>Merge the pull request</h3><p>Open or update the pull request in one click, with a live preview attached.</p></article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!--CLOSE h="Run your first paired task" p="The Workspace comes with Pro and Ultra, or runs on credits from €5."-->
+{{FOOTER}}
+</body>
+</html>

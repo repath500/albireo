@@ -1,0 +1,7 @@
+.taste-skill/
+shots/
+.DS_Store
+node_modules/
+.wrangler/
+.cloudflare/
+dist/

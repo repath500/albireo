@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Albireo: paired coding models for Claude Code</title>
+<meta name="description" content="Albireo runs every coding request on a Lead model and a Sidekick model through one API. A free tier to start, or from €0.25 per million input tokens.">
+<meta property="og:title" content="Albireo: paired coding models for Claude Code">
+<meta property="og:description" content="Every coding request runs on a Lead and a Sidekick. Start on the free tier.">
+{{HEAD}}
+<link rel="stylesheet" href="assets/ui/window/fragment.css">
+<link rel="stylesheet" href="assets/ui/diff-review/fragment.css">
+<link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
+<link rel="stylesheet" href="site.css">
+<style>
+  /* app-frame recipe (sections-library.md) */
+  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
+  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
+  .app > .app__pane > .ui-panel { width: 100%; border: 0; border-radius: 0; box-shadow: none; }
+  .app > .app__pane::after { content: ""; position: absolute; inset: auto 0 0 0; height: 64px; background: linear-gradient(transparent, var(--u-bg)); pointer-events: none; }
+  @media (min-width: 1024px) and (max-width: 1279px) { .app.ui { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); } }
+  @media (max-width: 1023px) {
+    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+    .app > .app__pane--list { max-height: 252px; }
+    .app > .app__pane--list::after { display: none; }
+    .app .ui-win__side { display: none; }
+    .app .ui-win__body { grid-template-columns: minmax(0, 1fr); }
+    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
+  }
+  @media (max-width: 639px) {
+    .app.ui { grid-template-rows: minmax(0, 1fr); }
+    .app > .app__pane--list { display: none; }
+    .app > .app__pane + .app__pane { border-top: 0; }
+  }
+</style>
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
+</head>
+<body>
+<!-- type: software. deal: hero product, nav nav-centre (mega panels), close close-type, footer footer-dark, rhythm space + one .ground-inverse band, buttons arrow, mark: client's two-dot SVG.
+     palette: client's own (cream #F4EFE6, ink #111622, cobalt #1446B8, gold #C88A1E). type: Newsreader / Hanken Grotesk / JetBrains Mono (forced, editorial references).
+     moments: word-highlight in #pair. Prices: EUR from the "Albireo: Product & Pricing" doc. Icons: LobeHub Icons static SVG 1.107.0 (MIT), inlined by build.py. -->
+{{NAV}}
+
+<main id="top">
+  <section class="hero hero--product" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text hero__in">
+      <div class="hero__head">
+        <div>
+          <h1 id="hero-h">Paired coding models for Claude Code</h1>
+          <p class="hero__lead">A Lead model plans and reviews; a Sidekick edits and runs tests. Start on the free tier, or pay from €0.25 per million input tokens.</p>
+        </div>
+        <div class="btn-row"><a class="btn btn--primary" href="download.html#free">Start for free<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="pricing.html">See the plans</a></div>
+      </div>
+      <div class="hero__stage" data-anchors>
+        <span class="star-pin star-pin--lead" data-at="0.501,0.379" hidden><span class="star-pin__dot"></span><span class="star-pin__label">Lead · Sonnet 5.5</span></span>
+        <span class="star-pin star-pin--side" data-at="0.484,0.413" hidden><span class="star-pin__label">Sidekick · Qwen4 35B</span><span class="star-pin__dot"></span></span>
+        <div class="stage-chips" aria-label="Works with">
+          <span class="chip">{{i:claudecode-color}}Claude Code</span><span class="chip">{{i:codex-color}}Codex CLI</span><span class="chip">{{i:cursor}}Cursor</span><span class="chip">{{i:cline}}Cline</span><span class="chip">{{i:opencode}}OpenCode</span><span class="chip">{{i:kilocode}}Kilo Code</span><span class="chip">{{i:roocode}}Roo Code</span>
+        </div>
+        <img src="img/hero-star-trails.jpg" alt="Engraving of a man on a hilltop under circling star trails, with a gold star and a smaller blue star at the centre" style="--ly-pos: 50% 62%" fetchpriority="high" data-source="client" data-subject="brand engraving">
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="workspace" aria-labelledby="workspace-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5"><p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Cloud workspace</p><h2 id="workspace-h">Lead and Sidekick in one session. <span class="muted">One diff to merge.</span></h2></div>
+        <p class="span-6 start-7 t-lead">The Sidekick reads the repo, makes the edit and runs the tests. The Lead reads the diff and asks for one change before it merges. <a class="link" href="#routing">See how work moves</a></p>
+      </div>
+      <div class="ui app fill" role="img" aria-label="The Albireo workspace: a list of tasks owned by the Lead or the Sidekick beside an open diff where the Lead suggests one change" data-ui-pause-host>
+        <div class="app__pane app__pane--list">
+          <div class="ui ui-panel ui-win" data-ui="window" data-open="Queued" data-work="Running" data-done="Done">
+            <div class="ui-win__bar">
+              <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="ui-win__crumb"><img class="ui-brand" src="img/albireo-mark.svg" alt="">shop-api <i>/</i> <b>Tasks</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-win__search" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><span class="ui-win__ph">Search</span><span class="ui-kbd">/</span></span>
+            </div>
+            <div class="ui-win__body">
+              <nav class="ui-win__side" aria-hidden="true">
+                <span class="ui-win__nav is-on"><svg class="ui-icon" viewBox="0 0 16 16"><path d="M2.5 9h3l1 1.5h3l1-1.5h3"/><path d="M2.5 9 4 3.5h8L13.5 9v3.5h-11z"/></svg>Tasks<em>10</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.5"/><path d="M3.5 13.5c.6-2.3 2.4-3.5 4.5-3.5s3.9 1.2 4.5 3.5"/></svg>Review<em>1</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3l2 1.5"/></svg>Running<em>2</em></span>
+                <span class="ui-win__nav"><svg class="ui-icon" viewBox="0 0 16 16"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg>Merged</span>
+                <span class="ui-win__label">Tier</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>vega</span>
+                <span class="ui-win__nav"><span class="ui-win__hash">#</span>rigel</span>
+              </nav>
+              <div class="ui-win__main">
+                <div class="ui-win__cols" aria-hidden="true"><span>Model</span><span>Task</span><span>Status</span><span>Age</span></div>
+                <ul class="ui-win__rows">
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">S</span><span class="ui-win__who">Sidekick</span><span class="ui-win__sub">Retry failed webhooks · +4 −3</span><span class="ui-win__st" data-st>Running</span><span class="ui-win__age">1m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">L</span><span class="ui-win__who">Lead</span><span class="ui-win__sub">Review settle.ts</span><span class="ui-win__st is-you" data-st>Review</span><span class="ui-win__age">2m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">S</span><span class="ui-win__who">Sidekick</span><span class="ui-win__sub">Run billing tests · 128 passed</span><span class="ui-win__st is-done" data-st>Done</span><span class="ui-win__age">4m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">L</span><span class="ui-win__who">Lead</span><span class="ui-win__sub">Plan: split the billing worker</span><span class="ui-win__st is-done" data-st>Done</span><span class="ui-win__age">9m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">S</span><span class="ui-win__who">Sidekick</span><span class="ui-win__sub">Read 14 files in src/billing</span><span class="ui-win__st is-done" data-st>Done</span><span class="ui-win__age">11m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">L</span><span class="ui-win__who">Lead</span><span class="ui-win__sub">Debug flaky queue test</span><span class="ui-win__st" data-st>Running</span><span class="ui-win__age">12m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">S</span><span class="ui-win__who">Sidekick</span><span class="ui-win__sub">Rename config keys · +12 −12</span><span class="ui-win__st is-done" data-st>Done</span><span class="ui-win__age">15m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">S</span><span class="ui-win__who">Sidekick</span><span class="ui-win__sub">Update fixtures · +40 −8</span><span class="ui-win__st is-done" data-st>Done</span><span class="ui-win__age">19m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="3">S</span><span class="ui-win__who">Sidekick</span><span class="ui-win__sub">Lint and format · 0 errors</span><span class="ui-win__st is-done" data-st>Done</span><span class="ui-win__age">22m</span></li>
+                  <li class="ui-win__row" data-row><span class="ui-avatar" data-tone="2">L</span><span class="ui-win__who">Lead</span><span class="ui-win__sub">Approve migration 0143</span><span class="ui-win__st is-done" data-st>Done</span><span class="ui-win__age">30m</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="app__pane app__pane--open" data-ui-loop>
+          <div class="ui ui-panel ui-diff" data-ui="diff-review">
+            <div class="ui-diff__head">
+              <svg class="ui-icon ui-diff__fold" viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 6.25 3.5 3.5 3.5-3.5"/></svg>
+              <span class="ui-diff__tool" aria-hidden="true"><img src="assets/ui/icons/typescript.svg" alt=""></span>
+              <span class="ui-diff__repo">shop-api</span><i class="ui-diff__slash" aria-hidden="true">/</i>
+              <span class="ui-diff__path"><span class="ui-diff__dir">services/ledger/</span><b>settle.ts</b></span>
+              <span class="ui-spacer"></span>
+              <span class="ui-diff__stat"><b class="is-add"><span class="ui-diff__was">+3</span><span class="ui-diff__now">+4</span></b><b class="is-del"><span class="ui-diff__was">&minus;2</span><span class="ui-diff__now">&minus;3</span></b><span class="ui-diff__bar" aria-hidden="true"><i class="is-add"></i><i class="is-add"></i><i class="is-add"></i><i class="is-del"></i><i class="is-del"></i></span></span>
+            </div>
+            <div class="ui-diff__hunk"><span>@@ -38,10 +38,11 @@</span> <em class="ui-diff__sig">function settleJob(job, i = 0) {</em></div>
+            <div class="ui-diff__lines">
+              <div class="ui-diff__ln"><i>38</i><i>38</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">const</span> cfg = <span class="f">loadConfig</span>(<span class="s">"ledger"</span>);</span></div>
+              <div class="ui-diff__ln is-del"><i>39</i><i></i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">while</span> (i++ &lt; <mark class="ui-diff__w"><span class="n">5</span></mark>) {</span></div>
+              <div class="ui-diff__ln is-add"><i></i><i>39</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">while</span> (i++ &lt; <mark class="ui-diff__w">cfg.max</mark>) {</span></div>
+              <div class="ui-diff__ln is-target" data-diff-target><i>40</i><i>40</i><span class="ui-diff__code" data-i="2"><span class="ui-diff__ind">    </span><span class="k">const</span> res = <span class="k">await</span> <span class="f">post</span>(job, <mark class="ui-diff__w"><span class="n">8000</span></mark>);</span></div>
+              <div class="ui-diff__sug" data-diff-sug><div class="ui-diff__ln is-add"><i></i><i>40</i><span class="ui-diff__code" data-i="2"><span class="ui-diff__ind">    </span><span class="k">const</span> res = <span class="k">await</span> <span class="f">post</span>(job, <mark class="ui-diff__w">cfg.timeout</mark>);</span></div></div>
+              <div class="ui-diff__thread">
+                <div class="ui-diff__by">
+                  <span class="ui-avatar" data-tone="2">L</span>
+                  <span class="ui-diff__name">Lead · Opus 5.5</span>
+                  <span class="ui-diff__time">now</span>
+                  <span class="ui-spacer"></span>
+                  <span class="ui-diff__act" data-diff-act>
+                    <button class="ui-btn ui-btn--sm ui-diff__apply" type="button" tabindex="-1" data-diff-apply><span class="ui-diff__lbl">Apply suggestion</span><i class="ui-diff__spin" aria-hidden="true"></i></button>
+                    <span class="ui-chip ui-diff__done"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 8.4 2.6 2.6L12 5.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Applied</span>
+                  </span>
+                </div>
+                <div class="ui-diff__msg">Use <code>cfg.timeout</code> here, like the loop above.</div>
+              </div>
+              <div class="ui-diff__ln"><i>41</i><i>41</i><span class="ui-diff__code" data-i="2"><span class="ui-diff__ind">    </span><span class="k">if</span> (res.ok) <span class="k">return</span> res.receipt;</span></div>
+              <div class="ui-diff__ln is-del"><i>42</i><i></i><span class="ui-diff__code" data-i="2"><span class="ui-diff__ind">    </span><span class="k">await</span> <span class="f">sleep</span>(<mark class="ui-diff__w"><span class="n">1000</span></mark>);</span></div>
+              <div class="ui-diff__ln is-add"><i></i><i>42</i><span class="ui-diff__code" data-i="2"><span class="ui-diff__ind">    </span><span class="k">await</span> <span class="f">sleep</span>(<mark class="ui-diff__w"><span class="f">backoff</span>(i, cfg.baseMs)</mark>);</span></div>
+              <div class="ui-diff__ln is-add"><i></i><i>43</i><span class="ui-diff__code" data-i="2"><span class="ui-diff__ind">    </span>log.<span class="f">warn</span>(<span class="s">"retry"</span>, job.id);</span></div>
+              <div class="ui-diff__ln"><i>43</i><i>44</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span>}</span></div>
+              <div class="ui-diff__ln"><i>44</i><i>45</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">throw new</span> <span class="f">SettleError</span>(job.id);</span></div>
+              <div class="ui-diff__ln"><i>45</i><i>46</i><span class="ui-diff__code" data-i="0">}</span></div>
+              <div class="ui-diff__ln"><i>46</i><i>47</i><span class="ui-diff__code" data-i="0"></span></div>
+              <div class="ui-diff__ln"><i>47</i><i>48</i><span class="ui-diff__code" data-i="0"><span class="k">export default</span> settleJob;</span></div>
+              <div class="ui-diff__ln"><i>48</i><i>49</i><span class="ui-diff__code" data-i="0"></span></div>
+              <div class="ui-diff__ln"><i>49</i><i>50</i><span class="ui-diff__code" data-i="0"><span class="k">function</span> <span class="f">backoff</span>(n, base) {</span></div>
+              <div class="ui-diff__ln"><i>50</i><i>51</i><span class="ui-diff__code" data-i="1"><span class="ui-diff__ind">  </span><span class="k">return</span> base * <span class="n">2</span> ** n;</span></div>
+              <div class="ui-diff__ln"><i>51</i><i>52</i><span class="ui-diff__code" data-i="0">}</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section statement ground-inverse" id="pair" data-moment="word-highlight" aria-label="Why two models">
+    <div class="wrap">
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Why two models</p>
+      <p class="mo-wh__text">Most tokens in a coding session go to reading files, small edits and test runs. Albireo gives that work to a fast Sidekick and keeps the Lead for <strong>the final diff</strong>.</p>
+      <dl class="figures">
+        <div><dt>Routing on routine turns</dt><dd>0 ms</dd></div>
+        <div><dt>Added at p99 by the gateway</dt><dd>&lt;5 ms</dd></div>
+        <div><dt>Paid pairs, plus any pair you choose</dt><dd>6</dd></div>
+        <div><dt>On the free tier, with your key</dt><dd>€0</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="section" id="routing" aria-labelledby="routing-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Routing</p>
+          <h2 id="routing-h">Switches models only at boundaries. <span class="muted">Caches stay warm.</span></h2>
+          <p class="t-lead">Work moves to the Lead only at a boundary. Routine tool calls stay on the warm model, so the prompt cache survives.</p>
+          <ul class="facts">
+            <li>A new prompt or a new subtask</li>
+            <li>The same test failing twice</li>
+            <li>Compaction runs between turns, never before a token</li>
+          </ul>
+          <a class="link" href="pricing.html#rates">Compare the six pairs</a>
+        </div>
+        <div class="frame frame--split frame--chart span-6 start-7">
+          <div class="stage">
+            <div class="at-rise fit" style="--fit-max:480px;--ax:max(32px, 50% - 240px);--ay:40px;--ay-sm:24px" data-ui-loop>
+              <div class="ui ui-panel ui-term" data-ui="terminal-run">
+                <div class="ui-term__head">
+                  <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="ui-term__title">albireo route</span>
+                  <span class="ui-meta">session 8f2c</span>
+                  <span class="ui-spacer"></span>
+                  <span class="ui-chip ui-chip--plain ui-term__branch">vega</span>
+                </div>
+                <div class="ui-term__screen" data-term-screen>
+                  <div class="ui-term__track" data-term-track>
+                    <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~/<span class="ui-term__up">acme/</span>shop-api</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>albireo tail</span></div>
+                    <div class="ui-term__ln ui-term__meter" data-term-out data-term-meter><span class="ui-term__bar" style="--p:1"><i></i></span><span class="ui-term__count" data-term-count>4 of 4 turns</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">turn 41 · tool call</span><span class="ui-term__n">Sidekick</span><span class="ui-term__t">0 ms</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">turn 42 · tool call</span><span class="ui-term__n">Sidekick</span><span class="ui-term__t">0 ms</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">turn 43 · test failed twice</span><span class="ui-term__n">to Lead</span><span class="ui-term__t">190 ms</span></div>
+                    <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">turn 44 · fix approved</span><span class="ui-term__n">Sidekick</span><span class="ui-term__t">0 ms</span></div>
+                    <div class="ui-term__ln ui-term__gap" data-term-out aria-hidden="true"></div>
+                    <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">Lead turns</span><span class="ui-term__val">1</span><span class="ui-term__dim">(4)</span></div>
+                    <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">Tests</span><span class="ui-term__val">128 passed</span><span class="ui-term__dim">(128)</span></div>
+                    <div class="ui-term__ln ui-term__done" data-term-out data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>Merged</b><span class="ui-term__dim">on vega</span></div>
+                    <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__cwd">~/<span class="ui-term__up">acme/</span>shop-api</span><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="free" aria-labelledby="free-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Free tier</p>
+          <h2 id="free-h">Fusion on free models. <span class="muted">Your key, our routing.</span></h2>
+          <p class="t-lead">Add your own OpenRouter key and call <code class="inline-code">albireo/free</code>. Albireo pairs the best free models as a Lead and a Sidekick, with the same routing as the paid tiers.</p>
+          <ul class="facts">
+            <li>€0 from us, on any tool</li>
+            <li>Pairs swap as OpenRouter's free list changes</li>
+            <li>Stealth models that may keep prompts are left out</li>
+          </ul>
+          <a class="link" href="download.html#free">Set up the free tier</a>
+        </div>
+        <div class="frame frame--split frame--paper frame--observatory span-6 start-7">
+          <div class="free-card ui" role="img" aria-label="The current free pairs: Nemotron 3 Ultra with Particle-1, Nemotron 3 Ultra with Recursive Flint 1.1, and Nemotron 3.5 Super VL with Gemma 4 31B">
+            <div class="free-card__head"><span class="free-card__model">model: "albireo/free"</span><span class="free-card__key">{{i:openrouter}} sk-or-v1-••••</span></div>
+            <ul class="free-pairs">
+              <li><span class="free-pairs__name">Default</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{m:P}}Particle-1</span><span class="free-pairs__for">Everyday coding</span></li>
+              <li><span class="free-pairs__name">Agent</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{m:R}}Flint 1.1</span><span class="free-pairs__for">Long tool loops</span></li>
+              <li><span class="free-pairs__name">Vision</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3.5 VL</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{i:gemma-color}}Gemma 4 31B</span><span class="free-pairs__for">Screenshots, UI</span></li>
+            </ul>
+            <div class="free-card__foot"><span class="free-card__price">€0.00</span><span>this month · 1M context on the Default pair</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="tiers" aria-labelledby="tiers-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-6 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Pricing</p>
+          <h2 id="tiers-h">Six paid pairs, priced per token. <span class="muted">Or pick your own.</span></h2>
+          <ul class="rows tiers">
+            <li><span class="rows__name">mira</span><p><span class="pair-ic">{{i:minimax-color}}{{m:I}}</span>MiniMax M4 + Inkling-2-Mini</p><span class="rows__value">€0.25 / €0.95</span></li>
+            <li><span class="rows__name">altair</span><p><span class="pair-ic">{{i:zhipu-color}}{{m:P}}</span>GLM 5.4 + Particle-1</p><span class="rows__value">€0.40 / €1.50</span></li>
+            <li><span class="rows__name">vega</span><p><span class="pair-ic">{{i:claude-color}}{{i:qwen-color}}</span>Sonnet 5.5 + Qwen4 35B</p><span class="rows__value">€0.65 / €3.10</span></li>
+            <li><span class="rows__name">deneb</span><p><span class="pair-ic">{{i:gemini-color}}{{m:I}}</span>Gemini 4 Neon + Inkling-2-Small</p><span class="rows__value">€1.00 / €4.65</span></li>
+            <li><span class="rows__name">rigel</span><p><span class="pair-ic">{{i:claude-color}}{{i:zhipu-color}}</span>Opus 5.5 + GLM 5.4</p><span class="rows__value">€1.95 / €8.40</span></li>
+            <li><span class="rows__name">sirius</span><p><span class="pair-ic">{{i:claude-color}}{{i:gemini-color}}</span>Fable 5.2 + Gemini 4 Neon</p><span class="rows__value">€4.35 / €21.65</span></li>
+          </ul>
+          <p class="t-small tiers__note">Euros per million tokens, input / output. Low, medium and high reasoning on every pair. <a class="link" href="pricing.html">See the plans</a></p>
+        </div>
+        <div class="frame frame--photo frame--bust span-6 start-7">
+          <img class="frame__img" src="img/astronomer-bust.jpg" alt="Engraving of a bearded classical scholar studying a gold armillary sphere" loading="lazy" data-source="client" data-subject="brand engraving">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="byo" aria-labelledby="byo-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Bring your own usage</p>
+          <h2 id="byo-h">Your own plans and API keys. <span class="muted">Mixed in one pair.</span></h2>
+          <p class="t-lead">Bring the usage you already pay for. Run your Claude or ChatGPT plan through albireo-connect, add your own API keys, or top up credits.</p>
+          <ul class="facts">
+            <li>Your plan's sign-in never leaves your machine</li>
+            <li>A capped plan moves to credits before a token streams</li>
+            <li>Keys stored encrypted, one per provider</li>
+          </ul>
+          <a class="link" href="download.html#connect">Connect your plan</a>
+        </div>
+        <div class="frame frame--split frame--chart span-6 start-7">
+          <div class="source-card ui" role="img" aria-label="The Lead slot on vega tries your Claude plan first, then your Anthropic key, then Albireo credits">
+            <div class="source-card__head"><span class="pair-ic">{{i:claude-color}}</span><b>Lead slot · Sonnet 5.5</b><span class="ui-chip">vega</span></div>
+            <ol class="sources">
+              <li class="is-on"><span class="sources__n">1</span><span class="sources__ic">{{i:claudecode-color}}</span><span><b>Your Claude plan</b><em>albireo-connect · on this Mac</em></span><span class="sources__st">In use</span></li>
+              <li><span class="sources__n">2</span><span class="sources__ic">{{i:anthropic}}</span><span><b>Your Anthropic key</b><em>sk-ant-••••, if the plan caps</em></span><span class="sources__st">Next</span></li>
+              <li><span class="sources__n">3</span><span class="sources__ic"><img src="img/albireo-mark.svg" alt=""></span><span><b>Albireo credits</b><em>€42.10 left</em></span><span class="sources__st">Last</span></li>
+            </ol>
+            <div class="source-card__tools"><span>Works in</span>{{i:claudecode-color}}{{i:codex-color}}{{i:cursor}}{{i:cline}}{{i:opencode}}{{i:kilocode}}{{i:roocode}}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="faq" style="--hm: 2" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Questions</p>
+          <h2 id="faq-h">Questions about Albireo</h2>
+          <p class="t-lead">Rates, plans and setup, answered. Anything else goes to the team.</p>
+          <a class="link" href="mailto:hello@albireo.example">Email the team</a>
+          <div class="frame frame--photo frame--faq"><img class="frame__img" src="img/muse-double-star.jpg" alt="Engraving of a classical statue reaching toward a gold star and a small blue star" loading="lazy" data-source="client" data-subject="brand engraving"></div>
+        </div>
+        <div class="span-6 start-7">
+          <div class="faq">
+        <div class="faq__item"><h3>Which tools does it work with?</h3><p>Claude Code, Codex CLI, Cursor, Cline, OpenCode, Aider and any app that calls Anthropic Messages, OpenAI Responses or Chat Completions.</p></div>
+        <div class="faq__item"><h3>What does the free tier cost?</h3><p>Nothing from us. Add your own key and Albireo runs the best free models as a pair. Your key's own rate limits apply.</p></div>
+        <div class="faq__item"><h3>What does reasoning effort change?</h3><p>Pick low, medium or high on any tier. Reasoning tokens bill as output at the tier's rate. There is no reasoning-off mode.</p></div>
+        <div class="faq__item"><h3>Can I use my own Claude or ChatGPT plan?</h3><p>Yes, through albireo-connect on your machine. Your sign-in stays local, and a capped plan moves to credits before any token streams.</p></div>
+        <div class="faq__item"><h3>Does Cursor send everything through Albireo?</h3><p>Its base URL setting covers chat and agent requests. Tab, Apply and background agents stay on Cursor's own models.</p></div>
+      </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!--CLOSE h="Start free, pay when you need more" p="A free tier to start. Credits from €5, Pro from €35 a month."-->
+{{FOOTER}}
+</body>
+</html>

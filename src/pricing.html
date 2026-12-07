@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Albireo pricing: free, credits, Pro and Ultra</title>
+<meta name="description" content="Albireo has a free tier. Credits from €5, Pro at €35 a month with €100 of usage, Ultra at €75 with €300. Rates from €0.25 per million input tokens.">
+<meta property="og:title" content="Albireo pricing">
+<meta property="og:description" content="A free tier, credits from €5, Pro €35, Ultra €75.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+</head>
+<body>
+<!-- type: software · pricing page. Prices from the "Albireo: Product & Pricing" doc (7 Dec 2026). The Free Vision pair's Lead was ERNIE 5.5 Flash in the doc;
+     that model is no longer free on OpenRouter, so it shows Nemotron 3.5 Super VL + Gemma 4 31B. -->
+{{NAV}}
+
+<main id="top">
+  <section class="hero hero--plans" data-enter aria-labelledby="hero-h" id="plans">
+    <div class="wrap"><div class="hero-text">
+      <div class="plans-head">
+        <h1 id="hero-h">Prices for paired coding models</h1>
+        <p class="hero__lead">Start on the free tier. Pay per token from €5, or take a monthly plan with usage and the Cloud workspace included.</p>
+      </div>
+      <div class="grid plans">
+        <article class="card card--plan is-featured span-3">
+          <h3>Free</h3>
+          <p class="plan__for">With your own OpenRouter key</p>
+          <p class="price"><span class="t-stat">€0</span><span class="muted">forever</span></p>
+          <a class="btn btn--primary" href="download.html#free">Start for free</a>
+          <ul class="checks">
+            <li>The best free models, run as a pair</li>
+            <li>The same routing as paid tiers</li>
+            <li>Model ID <code class="inline-code">albireo/free</code></li>
+            <li>OpenRouter's rate limits apply</li>
+          </ul>
+        </article>
+        <article class="card card--plan span-3">
+          <h3>Pay as you go</h3>
+          <p class="plan__for">Credits, no subscription</p>
+          <p class="price"><span class="t-stat">€5</span><span class="muted">packs to €250</span></p>
+          <a class="btn btn--secondary" href="#credits">See credit packs</a>
+          <ul class="checks">
+            <li>All six pairs, plus sky</li>
+            <li>Cloud workspace, billed from credits</li>
+            <li>No API key to set up</li>
+            <li>Credits last 12 months</li>
+          </ul>
+        </article>
+        <article class="card card--plan span-3">
+          <h3>Pro</h3>
+          <p class="plan__for">For daily solo coding</p>
+          <p class="price"><span class="t-stat">€35</span><span class="muted">a month</span></p>
+          <a class="btn btn--secondary" href="mailto:hello@albireo.example?subject=Albireo%20Pro">Request Pro</a>
+          <ul class="checks">
+            <li>€100 of usage each month</li>
+            <li>mira, altair and vega</li>
+            <li>Cloud workspace included</li>
+            <li>More usage from credits</li>
+          </ul>
+        </article>
+        <article class="card card--plan span-3">
+          <h3>Ultra</h3>
+          <p class="plan__for">For long agent runs</p>
+          <p class="price"><span class="t-stat">€75</span><span class="muted">a month</span></p>
+          <a class="btn btn--secondary" href="mailto:hello@albireo.example?subject=Albireo%20Ultra">Request Ultra</a>
+          <ul class="checks">
+            <li>€300 of usage each month</li>
+            <li>Everything in Pro, plus deneb</li>
+            <li>Priority sandboxes</li>
+            <li>rigel and sirius from credits</li>
+          </ul>
+        </article>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section" id="free" aria-labelledby="free-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Free tier</p>
+<h2 id="free-h">The free tier runs Fusion on free models</h2>
+          <p class="t-lead">Albireo checks OpenRouter's free list and picks a Lead and a Sidekick for each job. When a model leaves the list, its pair is swapped for you.</p>
+          <ul class="facts">
+            <li>No Cloud workspace on Free</li>
+            <li>Models that may keep prompts are left out</li>
+            <li>Pairs as of December 2026</li>
+          </ul>
+        </div>
+        <div class="span-6 start-7">
+          <div class="pair-table" role="table" aria-label="Current free pairs">
+            <div class="pair-table__row pair-table__row--head" role="row"><span role="columnheader">Pair</span><span role="columnheader">Lead</span><span role="columnheader">Sidekick</span></div>
+            <div class="pair-table__row" role="row"><span role="cell"><b>Default</b><em>Everyday coding and terminal work</em></span><span role="cell" class="m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span role="cell" class="m">{{m:P}}Particle-1</span></div>
+            <div class="pair-table__row" role="row"><span role="cell"><b>Agent</b><em>Long loops with many tool calls</em></span><span role="cell" class="m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span role="cell" class="m">{{m:R}}Flint 1.1</span></div>
+            <div class="pair-table__row" role="row"><span role="cell"><b>Vision</b><em>Screenshots, UI work, images</em></span><span role="cell" class="m">{{i:nvidia-color}}Nemotron 3.5 Super VL</span><span role="cell" class="m">{{i:gemma-color}}Gemma 4 31B</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="rates" aria-labelledby="rates-h">
+    <div class="wrap">
+      <div class="grid">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Rates</p>
+<h2 class="span-6" id="rates-h">Rates per pair. <span class="muted">Euros per million tokens.</span></h2>
+        <p class="span-5 start-8 t-small rates__how">The cheapest standard price of each model across providers, weighted 30% Lead and 70% Sidekick, plus a 5 to 11% margin, rounded up to the next 5 cents.</p>
+      </div>
+      <div class="rate-table" role="table" aria-label="Rates per pair">
+        <div class="rate-table__row rate-table__row--head" role="row"><span role="columnheader">Pair</span><span role="columnheader">Lead</span><span role="columnheader">Sidekick</span><span role="columnheader">For</span><span role="columnheader">Input</span><span role="columnheader">Output</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">mira</span><span role="cell" class="m">{{i:minimax-color}}MiniMax M4</span><span role="cell" class="m">{{m:I}}Inkling-2-Mini</span><span role="cell">Cheapest</span><span role="cell" class="n">€0.25</span><span role="cell" class="n">€0.95</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">altair</span><span role="cell" class="m">{{i:zhipu-color}}GLM 5.4</span><span role="cell" class="m">{{m:P}}Particle-1</span><span role="cell">Fast and smart</span><span role="cell" class="n">€0.40</span><span role="cell" class="n">€1.50</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">vega</span><span role="cell" class="m">{{i:claude-color}}Sonnet 5.5</span><span role="cell" class="m">{{i:qwen-color}}Qwen4 35B</span><span role="cell">Everyday default</span><span role="cell" class="n">€0.65</span><span role="cell" class="n">€3.10</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">deneb</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Neon</span><span role="cell" class="m">{{m:I}}Inkling-2-Small</span><span role="cell">1M context, images</span><span role="cell" class="n">€1.00</span><span role="cell" class="n">€4.65</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">rigel</span><span role="cell" class="m">{{i:claude-color}}Opus 5.5</span><span role="cell" class="m">{{i:zhipu-color}}GLM 5.4</span><span role="cell">Top quality</span><span role="cell" class="n">€1.95</span><span role="cell" class="n">€8.40</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">sirius</span><span role="cell" class="m">{{i:claude-color}}Fable 5.2</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Neon</span><span role="cell">Strongest pair</span><span role="cell" class="n">€4.35</span><span role="cell" class="n">€21.65</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">sky</span><span role="cell">Any Lead</span><span role="cell">Any Sidekick</span><span role="cell">Custom pair</span><span role="cell" class="n">Per model</span><span role="cell" class="n">Per model</span></div>
+      </div>
+      <p class="t-small rates__how" id="reasoning">Every pair runs at low, medium or high reasoning, with no reasoning-off mode. Reasoning tokens bill as output at the pair's rate.</p>
+    </div>
+  </section>
+
+  <section class="section" id="credits" aria-labelledby="credits-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Credits</p>
+<h2 id="credits-h">Credit packs from €5 to €250</h2>
+          <p class="t-lead">One euro of credit buys one euro of usage at the rates above, on any pair and in the Cloud workspace.</p>
+          <ul class="facts">
+            <li>Credits last 12 months from purchase</li>
+            <li>Optional auto top-up below a set balance</li>
+            <li>No bonus credits: margins of 5 to 11% leave no room</li>
+          </ul>
+        </div>
+        <div class="span-6 start-7">
+          <ul class="rows packs">
+            <li><span class="rows__name">€5</span><p>Trying a paid pair</p><span class="rows__value">€0.35 fee</span></li>
+            <li><span class="rows__name">€10</span><p>Light weekly use</p><span class="rows__value">€0.35 fee</span></li>
+            <li><span class="rows__name">€25</span><p>Regular solo coding</p><span class="rows__value">No fee</span></li>
+            <li><span class="rows__name">€50</span><p>Daily coding</p><span class="rows__value">No fee</span></li>
+            <li><span class="rows__name">€100</span><p>Heavy use, rigel and sirius</p><span class="rows__value">No fee</span></li>
+            <li><span class="rows__name">€250</span><p>Small teams and agents running all day</p><span class="rows__value">No fee</span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="byo" aria-labelledby="byo-h">
+    <div class="wrap">
+      <div class="section-head"><p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Bring your own usage</p>
+<h2 id="byo-h">Use the plans and keys you already pay for</h2><p>Each model slot in a pair can draw on a different source, tried in the order you set.</p></div>
+      <div class="grid byo-cards">
+        <article class="card span-4">
+          <span class="byo-cards__ic">{{i:claudecode-color}}{{i:codex-color}}</span>
+          <h3>Run your Claude or ChatGPT plan</h3>
+          <p>albireo-connect runs on your machine with your own sign-in. A capped plan moves to credits before a token streams.</p>
+        </article>
+        <article class="card span-4">
+          <span class="byo-cards__ic">{{i:anthropic}}{{i:openai}}{{i:gemini-color}}</span>
+          <h3>Add your own API keys</h3>
+          <p>Keys are stored encrypted, one per provider, and used before credits for that provider's models.</p>
+        </article>
+        <article class="card span-4">
+          <span class="byo-cards__ic">{{i:claude-color}}{{i:gemini-color}}{{i:qwen-color}}</span>
+          <h3>Mix sources inside one pair</h3>
+          <p>Run the Lead on your own plan and the Sidekick on credits. Each slot fails over on its own.</p>
+        </article>
+      </div>
+      <p class="byo-link"><a class="link" href="download.html#connect">Connect your plan</a></p>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="section-head"><p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Questions</p>
+<h2 id="faq-h">Questions about pricing</h2></div>
+      <div class="faq">
+        <div class="faq__item"><h3>Does unused Pro usage roll over?</h3><p>No. The €100 on Pro and €300 on Ultra reset each month. Prepaid credits last 12 months.</p></div>
+        <div class="faq__item"><h3>What happens when the included usage runs out?</h3><p>Usage is drawn from your prepaid credits at the same rates. The same goes for pairs your plan does not include.</p></div>
+        <div class="faq__item"><h3>Do I need my own key on Pro?</h3><p>No. Pro and Ultra run on Albireo's own accounts. The key is only needed for the free tier.</p></div>
+        <div class="faq__item"><h3>Why do the €5 and €10 packs carry a fee?</h3><p>Card processing costs about 1.5% plus €0.25 a payment, which a small pack's margin cannot cover.</p></div>
+        <div class="faq__item"><h3>How often do rates change?</h3><p>We check model prices every month. Rates move when a model's cheapest standard price moves.</p></div>
+        <div class="faq__item"><h3>Does reasoning effort change the rate?</h3><p>No. Higher effort makes more output tokens, billed at the same rate per million.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!--CLOSE h="Start free, pay when you need more" p="A free tier to start. Credits from €5, Pro from €35 a month."-->
+{{FOOTER}}
+</body>
+</html>

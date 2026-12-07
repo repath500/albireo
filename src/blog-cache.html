@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>How we switch models without throwing away the cache · Albireo blog</title>
+<meta name="description" content="A cheap model on a cold cache can cost more than an expensive one on a warm cache. So we treat the cache as part of the price.">
+<meta property="og:title" content="How we switch models without throwing away the cache">
+<meta property="og:description" content="A cheap model on a cold cache can cost more than an expensive one on a warm cache. So we treat the cache as part of the price.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="is-article">
+{{NAV}}
+<main id="top">
+  <article class="post">
+    <header class="post__head wrap">
+      <a class="post__back link" href="blog.html">All notes</a>
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>engineering · 7 Dec 2026 · 5 min read</p>
+      <h1>How we switch models without throwing away the cache</h1>
+      <p class="post__dek">A cheap model on a cold cache can cost more than an expensive one on a warm cache. So we treat the cache as part of the price.</p>
+      <p class="post__by"><img src="img/albireo-mark.svg" alt="" width="20" height="20">The Albireo team</p>
+    </header>
+    <figure class="post__cover wrap"><img src="img/blog-orrery.jpg" alt="Engraving of a brass orrery with a gold sun and a small blue planet beside an oil lamp" fetchpriority="high"></figure>
+    <div class="post__body">
+<p>Prompt caching is the quiet reason long agent sessions are affordable at all. After the first turn, most of what a model reads is the same prefix it read a moment ago: the system prompt, the tools, the files already open, the conversation so far. Providers charge a fraction of the normal input price to read that prefix from cache.</p>
+<p>That changes the maths of switching models. Move a session from a warm model to a cold one and the new model has to read the whole prefix at full price, once. If the session is long, that one read can cost more than the rest of the task saves.</p>
+<h2>Three rules we keep</h2>
+<p><strong>Routine turns stay put.</strong> Tool results, file reads and small follow-ups stay on the model that is already warm. Nothing is decided, nothing is re-read.</p>
+<p><strong>A switch has to pay for itself.</strong> Before moving work mid-session, Albireo estimates what the move will cost, including the cold read, and only switches when the saving is clearly larger.</p>
+<p><strong>Big moves wait for compaction.</strong> Long sessions get compacted from time to time, and compaction resets the cache anyway. That is the cheapest moment to change who holds the work, so that is when we do it. Compaction itself runs between turns, so it never sits in front of your next token, and it keeps diffs, file paths and exact error lines word for word.</p>
+<figure class="pull"><blockquote>We would rather leave a session on a slightly more expensive model than pay to warm up a cheaper one.</blockquote></figure>
+<h2>Two caches, not one</h2>
+<p>In the Cloud workspace the Lead and the Sidekick each keep their own context. The Sidekick's long trail of file reads never lands in the Lead's prompt, and the Lead's planning never pushes the Sidekick's files out of cache. Each side stays warm for the work it does.</p>
+<div class="callout"><span class="callout__dots" aria-hidden="true"><i></i><i></i></span><p>In the Workspace you can see this as it happens: every task shows the share of its input that was read from cache, next to what the task has cost so far.</p></div>
+<h2>Why we tell you</h2>
+<p>Cache behaviour is usually invisible, which makes it easy to lose without noticing. We would rather show it. If your cache rate drops, you should know, and so should we.</p></div>
+    <aside class="post__end">
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>keep reading</p>
+      <div class="post-list"><a class="post-row" href="blog-fusion.html"><span class="post-row__meta">fusion · 7 Dec 2026</span><b>Why Albireo runs every coding request on two models</b><span class="post-row__go" aria-hidden="true">→</span></a><a class="post-row" href="blog-your-usage.html"><span class="post-row__meta">product · 7 Dec 2026</span><b>Use the plans and keys you already pay for</b><span class="post-row__go" aria-hidden="true">→</span></a></div>
+      <div class="post__cta"><p>Try a pair on the free tier. One base URL, no card.</p><a class="btn btn--primary" href="download.html#free">Start for free<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
+    </aside>
+  </article>
+</main>
+<!--CLOSE h="Start on the free tier" p="One base URL for Claude Code, Codex CLI and Cursor. Paid pairs from €0.25 per million input tokens."-->
+{{FOOTER}}
+</body>
+</html>

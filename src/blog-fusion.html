@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Why Albireo runs every coding request on two models · Albireo blog</title>
+<meta name="description" content="A coding session is mostly reading and small edits. Paying a frontier model for all of it is the expensive way to get a good result.">
+<meta property="og:title" content="Why Albireo runs every coding request on two models">
+<meta property="og:description" content="A coding session is mostly reading and small edits. Paying a frontier model for all of it is the expensive way to get a good result.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="is-article">
+{{NAV}}
+<main id="top">
+  <article class="post">
+    <header class="post__head wrap">
+      <a class="post__back link" href="blog.html">All notes</a>
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>fusion · 7 Dec 2026 · 6 min read</p>
+      <h1>Why Albireo runs every coding request on two models</h1>
+      <p class="post__dek">A coding session is mostly reading and small edits. Paying a frontier model for all of it is the expensive way to get a good result.</p>
+      <p class="post__by"><img src="img/albireo-mark.svg" alt="" width="20" height="20">The Albireo team</p>
+    </header>
+    <figure class="post__cover wrap"><img src="img/blog-two-astronomers.jpg" alt="Engraving of an old astronomer and an apprentice at a brass telescope under a gold star and a blue star" fetchpriority="high"></figure>
+    <div class="post__body">
+<p>Watch a coding agent work for an hour and count what it does. It opens files. It searches. It makes a two-line edit, runs the tests, reads the output, makes another edit. Somewhere in that hour there are a few moments that need real judgement: understanding the task, choosing an approach, untangling a bug that does not make sense, deciding whether the final diff is right.</p>
+<p>Most agent setups bill all of it at the same rate. The model that is good at the hard moments also reads every file, at frontier prices.</p>
+<h2>A Lead and a Sidekick</h2>
+<p>Albireo splits the work between two models that work the same task. The <strong>Lead</strong> is a strong model. It reads the request, writes the plan, takes over when something goes wrong and signs off on the diff. The <strong>Sidekick</strong> is a fast, capable smaller model. It does the reading, the edits and the test runs.</p>
+<figure class="pull"><blockquote>The Lead decides what good looks like. The Sidekick does the walking.</blockquote></figure>
+<p>That split is where the savings come from. On <code>vega</code>, Sonnet 5.5 leads and Qwen4 35B does the walking, and the blended rate comes out about 63% below Sonnet 5.5 on its own, with Sonnet still planning and reviewing.</p>
+<h2>Switching at the edges, not in the middle</h2>
+<p>The obvious way to build this is a router in front of every request that picks a model each time. We tried that idea on paper and threw it out. Routing every turn adds latency to every turn, and worse, it breaks the prompt cache that makes long sessions affordable.</p>
+<p>Albireo only reconsiders who should hold the work at natural boundaries: a new instruction from you, a test that keeps failing, an edit that goes in circles. Between those points, the session stays where it is. Most turns in a session are routine tool calls, and on those the routing cost is zero.</p>
+<div class="callout"><span class="callout__dots" aria-hidden="true"><i></i><i></i></span><p>When the Sidekick stumbles, it does not hand over a copy of the whole conversation. The Lead gets a short brief: the task, the current diff and the end of the failing output. That is enough to think with, and cheap to read.</p></div>
+<h2>Same tools, same habits</h2>
+<p>None of this asks you to change how you work. Claude Code, Codex CLI, Cursor, Cline and OpenCode talk to Albireo the way they already talk to their own providers, in their own wire format. You change a base URL and a key. The pair is chosen by the model name: <code>vega</code>, <code>rigel</code>, or a pair of your own.</p>
+<p>In the Cloud workspace we go one step further: the Lead and the Sidekick each keep their own conversation and their own warm cache, and the Sidekick runs the tests in a real sandbox, so the Lead sees an exit code rather than a guess.</p>
+<h2>What we are not telling you yet</h2>
+<p>How exactly a boundary is detected, and how the decision to hand over is made, is the part we have spent the most time on. We will write more about it once it has run against a lot more real traffic. For now, the short version: it is cheap, it is fast, and when it is unsure, it hands the work to the Lead.</p></div>
+    <aside class="post__end">
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>keep reading</p>
+      <div class="post-list"><a class="post-row" href="blog-cache.html"><span class="post-row__meta">engineering · 7 Dec 2026</span><b>How we switch models without throwing away the cache</b><span class="post-row__go" aria-hidden="true">→</span></a><a class="post-row" href="blog-your-usage.html"><span class="post-row__meta">product · 7 Dec 2026</span><b>Use the plans and keys you already pay for</b><span class="post-row__go" aria-hidden="true">→</span></a></div>
+      <div class="post__cta"><p>Try a pair on the free tier. One base URL, no card.</p><a class="btn btn--primary" href="download.html#free">Start for free<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
+    </aside>
+  </article>
+</main>
+<!--CLOSE h="Start on the free tier" p="One base URL for Claude Code, Codex CLI and Cursor. Paid pairs from €0.25 per million input tokens."-->
+{{FOOTER}}
+</body>
+</html>

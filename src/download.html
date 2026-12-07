@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Set up Albireo in Claude Code, Codex and Cursor</title>
+<meta name="description" content="Point Claude Code, Codex CLI, Cursor, Cline or OpenCode at Albireo with one base URL and one key, start on the free tier, or run your own plan through albireo-connect.">
+<meta property="og:title" content="Set up Albireo">
+<meta property="og:description" content="One base URL and one key for Claude Code, Codex CLI and Cursor.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+</head>
+<body>
+<!-- type: software · setup page. Commands for albireo-connect are the proposed CLI, to confirm with the build. The base URL is a variable: the domain is still to come. -->
+{{NAV}}
+
+<main id="top">
+  <section class="hero hero--split" data-enter aria-labelledby="hero-h">
+    <div class="wrap">
+      <div class="hero-text grid hero-split">
+        <div class="hero-copy span-6">
+          <h1 id="hero-h">Set up Albireo in the tool you use</h1>
+          <p class="t-lead">Claude Code, Codex CLI, Cursor, Cline and OpenCode each need one base URL and one key. Start on the free tier, then switch the model name to a paid pair.</p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="#free">Start for free<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+            <a class="btn btn--secondary" href="#connect">Get albireo-connect</a>
+          </div>
+          <div class="hero-tools" aria-label="Works with">{{i:claudecode-color}}{{i:codex-color}}{{i:cursor}}{{i:cline}}{{i:opencode}}{{i:kilocode}}{{i:roocode}}</div>
+        </div>
+        <div class="hero-visual frame frame--photo span-6 start-7">
+          <img class="frame__img" src="img/observatory.jpg" alt="Engraving of a domed observatory on a hill, its brass telescope aimed at a gold star and a smaller blue star" fetchpriority="high" data-source="client" data-subject="brand engraving">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="free" aria-labelledby="free-h">
+    <div class="wrap">
+      <div class="section-head"><p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Free tier</p>
+<h2 id="free-h">Start free in 3 steps</h2><p>The free tier runs on your OpenRouter key. Albireo adds the pairing and routing, and charges nothing.</p></div>
+      <div class="grid steps">
+        <article class="card card--row span-4">
+          <span class="step-num">1</span>
+          <h3>Create an OpenRouter key</h3>
+          <p>Sign in at OpenRouter and make a key. A small one-time credit raises its daily free limit.</p>
+          <a class="link" href="https://openrouter.ai/settings/keys">Open OpenRouter keys</a>
+        </article>
+        <article class="card card--row span-4">
+          <span class="step-num">2</span>
+          <h3>Add it to Albireo</h3>
+          <p>Paste the key in your Albireo dashboard. You get an Albireo key and your base URL back.</p>
+          <a class="link" href="mailto:hello@albireo.example?subject=Free%20tier">Request your Albireo key</a>
+        </article>
+        <article class="card card--row span-4">
+          <span class="step-num">3</span>
+          <h3>Use the free model ID</h3>
+          <pre class="codeblock codeblock--sm"><span class="c"># any tool below</span>
+model = <span class="k">"albireo/free"</span></pre>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="claude-code" aria-labelledby="cc-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Terminal agents</p>
+<h2 id="cc-h"><span class="h-ic">{{i:claudecode-color}}</span>Claude Code and Codex CLI</h2>
+          <p class="t-lead">Claude Code reads two variables. Codex CLI takes a provider block in its config. Both keep their own wire format end to end.</p>
+          <ul class="facts">
+            <li>Claude Code calls <code class="inline-code">/v1/messages</code></li>
+            <li>Codex CLI calls <code class="inline-code">/v1/responses</code></li>
+            <li>Change <code class="inline-code">vega</code> to any pair ID</li>
+          </ul>
+        </div>
+        <div class="span-6 start-7 stack-4" id="codex">
+          <pre class="codeblock"><span class="c"># Claude Code</span>
+export ANTHROPIC_BASE_URL=<span class="k">"$ALBIREO_BASE_URL"</span>
+export ANTHROPIC_AUTH_TOKEN=<span class="k">"$ALBIREO_KEY"</span>
+export ANTHROPIC_MODEL=<span class="k">"vega"</span>
+claude</pre>
+          <pre class="codeblock"><span class="c"># Codex CLI: ~/.codex/config.toml</span>
+model = <span class="k">"vega"</span>
+model_provider = <span class="k">"albireo"</span>
+
+<span class="br">[</span>model_providers.albireo<span class="br">]</span>
+name = <span class="k">"Albireo"</span>
+env_key = <span class="k">"ALBIREO_KEY"</span>
+wire_api = <span class="k">"responses"</span>
+
+<span class="c"># then run, with your base URL</span>
+codex -c model_providers.albireo.base_url=<span class="k">"$ALBIREO_BASE_URL/v1"</span></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="cursor" aria-labelledby="cursor-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Editors</p>
+<h2 id="cursor-h"><span class="h-ic">{{i:cursor}}</span>Cursor, Cline and OpenCode</h2>
+          <p class="t-lead">Each takes an OpenAI-compatible provider: your base URL, your Albireo key and a pair ID as the model name.</p>
+          <ul class="facts">
+            <li>Cursor covers chat and agent requests, not Tab or Apply</li>
+            <li>Cline and Roo Code: OpenAI Compatible provider</li>
+            <li>OpenCode and Kilo Code: a custom provider entry</li>
+          </ul>
+        </div>
+        <div class="span-6 start-7" id="others">
+          <ol class="setup-list">
+            <li><span class="setup-list__ic">{{i:cursor}}</span><span><b>Cursor</b><em>Settings, Models: turn on Override OpenAI Base URL, paste the base URL and key, add the model <code class="inline-code">vega</code>.</em></span></li>
+            <li><span class="setup-list__ic">{{i:cline}}</span><span><b>Cline</b><em>API Provider: OpenAI Compatible. Base URL, key, and Model ID <code class="inline-code">vega</code>.</em></span></li>
+            <li><span class="setup-list__ic">{{i:opencode}}</span><span><b>OpenCode</b><em>Add an <code class="inline-code">albireo</code> provider with the base URL, then pick <code class="inline-code">albireo/vega</code>.</em></span></li>
+            <li><span class="setup-list__ic">{{i:kilocode}}</span><span><b>Kilo Code and Roo Code</b><em>OpenAI Compatible provider, the same three values.</em></span></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="connect" aria-labelledby="connect-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Your own plan</p>
+<h2 id="connect-h">albireo-connect runs your own plan</h2>
+          <p class="t-lead">A small Go program on your machine. It runs your signed-in <code class="inline-code">claude</code> or <code class="inline-code">codex</code> and links them to your Albireo account over an outbound, encrypted tunnel.</p>
+          <ul class="facts">
+            <li>Your plan's sign-in never leaves your machine</li>
+            <li>Plans are never shared between accounts</li>
+            <li>A capped plan moves to credits before a token streams</li>
+          </ul>
+        </div>
+        <div class="span-6 start-7 stack-4">
+          <pre class="codeblock codeblock--lit"><span class="c"># link the plans you are signed in to</span>
+albireo-connect login
+albireo-connect link claude
+albireo-connect link codex
+
+<span class="c"># see which source each slot uses</span>
+albireo-connect status
+<span class="c">  vega  Lead      Claude plan (local)   in use</span>
+<span class="c">  vega  Sidekick  Albireo credits       in use</span></pre>
+          <p class="t-small connect__note">Runs under your provider's own terms for personal use.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!--CLOSE h="Start on the free tier" p="Set one base URL, use albireo/free, and move to a paid pair when you need it."-->
+{{FOOTER}}
+</body>
+</html>
