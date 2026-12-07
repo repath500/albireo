@@ -1,5 +1,16 @@
 {
   "name": "albireo",
   "private": true,
-  "description": "Albireo marketing site"
+  "type": "module",
+  "description": "Albireo marketing site, auth and account API",
+  "scripts": {
+    "build:site": "python3 build.py"
+  },
+  "devDependencies": {
+    "cf": "^1.0.0-rc.7",
+    "wrangler": "^4.171.0"
+  },
+  "dependencies": {
+    "better-auth": "^1.7.29"
+  }
 }

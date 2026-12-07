@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Sign in to Albireo</title>
+<meta name="description" content="Create an Albireo account or sign in to manage your API keys and free-tier key.">
+<meta property="og:title" content="Sign in to Albireo">
+<meta property="og:description" content="Create an Albireo account or sign in to manage your API keys and free-tier key.">
+<meta name="robots" content="noindex">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="is-article is-app">
+{{NAV}}
+<main id="top">
+  <section class="auth">
+    <div class="wrap auth__grid">
+      <div class="auth__card">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>lead · sidekick</p>
+        <h1 data-auth-title>Sign in to Albireo</h1>
+        <div class="auth__tabs" role="tablist" aria-label="Account">
+          <button type="button" role="tab" id="tab-signin" aria-selected="true" aria-controls="form-signin" data-tab="signin">Sign in</button>
+          <button type="button" role="tab" id="tab-signup" aria-selected="false" aria-controls="form-signup" data-tab="signup">Create account</button>
+        </div>
+        <form class="auth__form" id="form-signin" role="tabpanel" aria-labelledby="tab-signin" data-auth="signin" novalidate>
+          <div class="field"><label for="si-email">Email</label><input id="si-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
+          <div class="field"><label for="si-pass">Password</label><input id="si-pass" name="password" type="password" autocomplete="current-password" required minlength="10"></div>
+          <button class="btn btn--primary" type="submit">Sign in</button>
+          <p class="auth__status" role="status" data-status></p>
+        </form>
+        <form class="auth__form" id="form-signup" role="tabpanel" aria-labelledby="tab-signup" data-auth="signup" novalidate hidden>
+          <div class="field"><label for="su-name">Name</label><input id="su-name" name="name" type="text" autocomplete="name" required></div>
+          <div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
+          <div class="field"><label for="su-pass">Password</label><input id="su-pass" name="password" type="password" autocomplete="new-password" required minlength="10"><p class="field__hint">At least 10 characters.</p></div>
+          <button class="btn btn--primary" type="submit">Create account</button>
+          <p class="auth__status" role="status" data-status></p>
+        </form>
+      </div>
+      <div class="auth__art" aria-hidden="true"><img src="img/muse-double-star.jpg" alt=""></div>
+    </div>
+  </section>
+</main>
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="account.js"></script>
+</body>
+</html>

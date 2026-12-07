@@ -70,3 +70,31 @@ if (heroImg) {
   if (heroImg.complete) placeAnchors(); else heroImg.addEventListener('load', placeAnchors, { once: true });
   addEventListener('resize', placeAnchors, { passive: true });
 }
+
+/* ---------- pricing: savings calculator (EUR per 1M tokens) ---------- */
+const RATES = {
+  mira:   { lead: 'MiniMax M4',    alone: [0.69, 2.68],  us: [0.25, 0.95] },
+  altair: { lead: 'GLM 5.4',       alone: [1.04, 3.46],  us: [0.40, 1.50] },
+  vega:   { lead: 'Sonnet 5.5',    alone: [1.73, 8.65],  us: [0.65, 3.10] },
+  deneb:  { lead: 'Gemini 4 Neon', alone: [2.60, 12.98], us: [1.00, 4.65] },
+  rigel:  { lead: 'Opus 5.5',      alone: [3.46, 17.30], us: [1.95, 8.40] },
+  sirius: { lead: 'Fable 5.2',     alone: [6.92, 34.60], us: [4.35, 21.65] },
+};
+const eur = (n) => '€' + n.toLocaleString('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+document.querySelectorAll('[data-calc]').forEach((form) => {
+  const q = (k) => form.querySelector(`[data-c="${k}"]`);
+  const run = () => {
+    const pair = form.querySelector('input[name="pair"]:checked').value;
+    const tin = +form.in.value, tout = +form.out.value;
+    form.querySelector('#c-in-o').textContent = `${tin}M`;
+    form.querySelector('#c-out-o').textContent = `${tout}M`;
+    const r = RATES[pair];
+    const alone = tin * r.alone[0] + tout * r.alone[1];
+    const us = tin * r.us[0] + tout * r.us[1];
+    q('alone').textContent = eur(alone); q('lead').textContent = r.lead;
+    q('us').textContent = eur(us); q('pairname').textContent = pair;
+    q('save').textContent = eur(alone - us); q('pct').textContent = `${Math.round((1 - us / alone) * 100)}% less`;
+  };
+  form.addEventListener('input', run);
+  run();
+});

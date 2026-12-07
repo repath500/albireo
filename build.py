@@ -5,8 +5,13 @@ root = pathlib.Path(__file__).parent
 src = root / "src"
 part = {n: (src / f"_{n}.html").read_text() for n in ("head", "nav", "footer")}
 
+_n = [0]
 def icon(name):
     svg = (root / "assets/lobe" / f"{name}.svg").read_text()
+    _n[0] += 1
+    ids = re.findall(r'id="([^"]+)"', svg)
+    for i in ids:
+        svg = svg.replace(f'id="{i}"', f'id="{i}-{_n[0]}"').replace(f'url(#{i})', f'url(#{i}-{_n[0]})').replace(f'"#{i}"', f'"#{i}-{_n[0]}"')
     svg = re.sub(r"<title>.*?</title>", "", svg)
     svg = re.sub(r'\s(width|height|style)="[^"]*"', "", svg, count=3)
     return svg.replace("<svg ", '<svg class="lobe" aria-hidden="true" focusable="false" ', 1)
@@ -22,12 +27,22 @@ def expand(html, page):
     cur = "blog" if page.startswith("blog") else page
     html = re.sub(r"\{\{cur:(\w+)\}\}", lambda k: 'aria-current="page"' if k.group(1) == cur and page != "index" else "", html)
     html = re.sub(r"\{\{i:([\w-]+)\}\}", lambda k: icon(k.group(1)), html)
+    html = re.sub(r"\{\{p:([\w-]+)\}\}", lambda k: f'<img class="lobe lobe--img" src="assets/lobe/{k.group(1)}.png" alt="" aria-hidden="true">', html)
     html = re.sub(r"\{\{m:(\w)\}\}", lambda k: f'<span class="mono-ic" aria-hidden="true">{k.group(1)}</span>', html)
     html = re.sub(r' >', '>', html)
     return html
 
+import shutil
+out = root / "public"
+out.mkdir(exist_ok=True)
+for d in ("assets", "img"):
+    shutil.rmtree(out / d, ignore_errors=True)
+    shutil.copytree(root / d, out / d)
+for f in ("favicon.svg", "site.css", "site.js", "account.js"):
+    if (root / f).exists():
+        shutil.copy2(root / f, out / f)
 for f in sorted(src.glob("*.html")):
     if f.name.startswith("_") or f.name.endswith(".old.html"):
         continue
-    (root / f.name).write_text(expand(f.read_text(), f.stem))
+    (out / f.name).write_text(expand(f.read_text(), f.stem))
     print("built", f.name)

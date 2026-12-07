@@ -1,11 +1,22 @@
-export default {
+import { bindings, defineConfig } from "cf/config";
+
+export default defineConfig({
   accountId: "9116535aa6e1905a4af2641797e72054",
   worker: {
     name: "albireo",
+    entrypoint: "./worker/index.ts",
     compatibilityDate: "2026-12-07",
+    compatibilityFlags: ["nodejs_compat"],
     assets: {
       htmlHandling: "auto-trailing-slash",
       notFoundHandling: "none",
     },
+    env: {
+      ASSETS: bindings.assets(),
+      DB: bindings.d1({ name: "albireo-db" }),
+      BETTER_AUTH_URL: bindings.text("https://albireo.founder2app.workers.dev"),
+      BETTER_AUTH_SECRET: bindings.secret(),
+      ENCRYPTION_KEY: bindings.secret(),
+    },
   },
-};
+});

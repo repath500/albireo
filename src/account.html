@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Your Albireo account</title>
+<meta name="description" content="Your Albireo API keys, free-tier key and plan.">
+<meta property="og:title" content="Your Albireo account">
+<meta property="og:description" content="Your Albireo API keys, free-tier key and plan.">
+<meta name="robots" content="noindex">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="is-article is-app">
+{{NAV}}
+<main id="top">
+  <section class="acct" data-account>
+    <div class="wrap">
+      <header class="acct__head">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>account</p>
+        <h1>Hello<span data-me-name></span>.</h1>
+        <p class="acct__email" data-me-email></p>
+        <button class="btn btn--secondary acct__out" type="button" data-signout>Sign out</button>
+      </header>
+
+      <div class="acct__grid">
+        <article class="acct__card">
+          <h2>Albireo API keys</h2>
+          <p>Use a key as <code class="inline-code">ANTHROPIC_AUTH_TOKEN</code> or your OpenAI key. It is shown once; we keep only a hash.</p>
+          <ul class="acct__keys" data-keys></ul>
+          <form class="acct__row" data-newkey>
+            <label class="sr-only" for="k-name">Key name</label>
+            <input id="k-name" name="name" type="text" placeholder="Key name, e.g. laptop" maxlength="60">
+            <button class="btn btn--primary" type="submit">Create a key</button>
+          </form>
+          <div class="acct__reveal" data-reveal hidden>
+            <p>Copy this key now. It will not be shown again.</p>
+            <code data-reveal-key></code>
+            <button class="btn btn--secondary" type="button" data-copy>Copy key</button>
+          </div>
+        </article>
+
+        <article class="acct__card">
+          <h2>Free tier key</h2>
+          <p>Add your OpenRouter key to run <code class="inline-code">albireo/free</code>. It is encrypted before it is stored.</p>
+          <p class="acct__saved" data-or-saved hidden>Saved key ending in <b data-or-last4></b>. <button class="link-btn" type="button" data-or-remove>Remove</button></p>
+          <form class="acct__row" data-orkey>
+            <label class="sr-only" for="or-key">OpenRouter key</label>
+            <input id="or-key" name="key" type="password" placeholder="sk-or-v1-…" autocomplete="off" spellcheck="false">
+            <button class="btn btn--primary" type="submit">Save key</button>
+          </form>
+          <p class="t-small muted"><a class="link" href="https://openrouter.ai/settings/keys">Create an OpenRouter key</a></p>
+        </article>
+
+        <article class="acct__card">
+          <h2>Plans</h2>
+          <p>Billing opens soon. Ask for a plan and we will email you when it is ready.</p>
+          <div class="acct__plans">
+            <button class="btn btn--secondary" type="button" data-plan="credits">Credits from €5</button>
+            <button class="btn btn--secondary" type="button" data-plan="pro">Pro, €35 a month</button>
+            <button class="btn btn--secondary" type="button" data-plan="ultra">Ultra, €75 a month</button>
+          </div>
+          <p class="t-small muted" data-plans-status role="status"></p>
+        </article>
+
+        <article class="acct__card acct__card--setup">
+          <h2>Set up your tool</h2>
+          <pre class="codeblock"><span class="c"># Claude Code</span>
+export ANTHROPIC_BASE_URL=<span class="k">"https://albireo.founder2app.workers.dev"</span>
+export ANTHROPIC_AUTH_TOKEN=<span class="k">"alb_…"</span>
+export ANTHROPIC_MODEL=<span class="k">"albireo/free"</span></pre>
+          <p class="t-small muted">The gateway is still in build; keys will work there when it opens.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="account.js"></script>
+</body>
+</html>

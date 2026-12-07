@@ -5,3 +5,7 @@ node_modules/
 .wrangler/
 .cloudflare/
 dist/
+output
+public/
+.dev.vars
+*.secrets.json

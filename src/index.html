@@ -51,13 +51,13 @@
       <div class="hero__head">
         <div>
           <h1 id="hero-h">Paired coding models for Claude Code</h1>
-          <p class="hero__lead">A Lead model plans and reviews; a Sidekick edits and runs tests. Start on the free tier, or pay from €0.25 per million input tokens.</p>
+          <p class="hero__lead">A Lead model plans and reviews; a Sidekick edits and runs tests. You pay <strong class="hl-save">up to 65% less</strong> than running the Lead alone, from €0.25 per million input tokens.</p>
         </div>
         <div class="btn-row"><a class="btn btn--primary" href="download.html#free">Start for free<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="pricing.html">See the plans</a></div>
       </div>
       <div class="hero__stage" data-anchors>
-        <span class="star-pin star-pin--lead" data-at="0.501,0.379" hidden><span class="star-pin__dot"></span><span class="star-pin__label">Lead · Sonnet 5.5</span></span>
-        <span class="star-pin star-pin--side" data-at="0.484,0.413" hidden><span class="star-pin__label">Sidekick · Qwen4 35B</span><span class="star-pin__dot"></span></span>
+        <span class="star-pin star-pin--lead" data-at="0.501,0.379" hidden><span class="star-pin__dot"></span><span class="star-pin__label">Lead<span class="star-pin__m"> · Sonnet 5.5</span></span></span>
+        <span class="star-pin star-pin--side" data-at="0.484,0.413" hidden><span class="star-pin__label">Sidekick<span class="star-pin__m"> · Qwen4 35B</span></span><span class="star-pin__dot"></span></span>
         <div class="stage-chips" aria-label="Works with">
           <span class="chip">{{i:claudecode-color}}Claude Code</span><span class="chip">{{i:codex-color}}Codex CLI</span><span class="chip">{{i:cursor}}Cursor</span><span class="chip">{{i:cline}}Cline</span><span class="chip">{{i:opencode}}OpenCode</span><span class="chip">{{i:kilocode}}Kilo Code</span><span class="chip">{{i:roocode}}Roo Code</span>
         </div>
@@ -166,7 +166,7 @@
       <dl class="figures">
         <div><dt>Routing on routine turns</dt><dd>0 ms</dd></div>
         <div><dt>Added at p99 by the gateway</dt><dd>&lt;5 ms</dd></div>
-        <div><dt>Paid pairs, plus any pair you choose</dt><dd>6</dd></div>
+        <div><dt>Less than running the Lead model alone</dt><dd>−65%</dd></div>
         <div><dt>On the free tier, with your key</dt><dd>€0</dd></div>
       </dl>
     </div>
@@ -238,8 +238,8 @@
           <div class="free-card ui" role="img" aria-label="The current free pairs: Nemotron 3 Ultra with Particle-1, Nemotron 3 Ultra with Recursive Flint 1.1, and Nemotron 3.5 Super VL with Gemma 4 31B">
             <div class="free-card__head"><span class="free-card__model">model: "albireo/free"</span><span class="free-card__key">{{i:openrouter}} sk-or-v1-••••</span></div>
             <ul class="free-pairs">
-              <li><span class="free-pairs__name">Default</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{m:P}}Particle-1</span><span class="free-pairs__for">Everyday coding</span></li>
-              <li><span class="free-pairs__name">Agent</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{m:R}}Flint 1.1</span><span class="free-pairs__for">Long tool loops</span></li>
+              <li><span class="free-pairs__name">Default</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{p:particle}}Particle-1</span><span class="free-pairs__for">Everyday coding</span></li>
+              <li><span class="free-pairs__name">Agent</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{p:recursive}}Flint 1.1</span><span class="free-pairs__for">Long tool loops</span></li>
               <li><span class="free-pairs__name">Vision</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3.5 VL</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{i:gemma-color}}Gemma 4 31B</span><span class="free-pairs__for">Screenshots, UI</span></li>
             </ul>
             <div class="free-card__foot"><span class="free-card__price">€0.00</span><span>this month · 1M context on the Default pair</span></div>
@@ -256,14 +256,14 @@
           <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Pricing</p>
           <h2 id="tiers-h">Six paid pairs, priced per token. <span class="muted">Or pick your own.</span></h2>
           <ul class="rows tiers">
-            <li><span class="rows__name">mira</span><p><span class="pair-ic">{{i:minimax-color}}{{m:I}}</span>MiniMax M4 + Inkling-2-Mini</p><span class="rows__value">€0.25 / €0.95</span></li>
-            <li><span class="rows__name">altair</span><p><span class="pair-ic">{{i:zhipu-color}}{{m:P}}</span>GLM 5.4 + Particle-1</p><span class="rows__value">€0.40 / €1.50</span></li>
-            <li><span class="rows__name">vega</span><p><span class="pair-ic">{{i:claude-color}}{{i:qwen-color}}</span>Sonnet 5.5 + Qwen4 35B</p><span class="rows__value">€0.65 / €3.10</span></li>
-            <li><span class="rows__name">deneb</span><p><span class="pair-ic">{{i:gemini-color}}{{m:I}}</span>Gemini 4 Neon + Inkling-2-Small</p><span class="rows__value">€1.00 / €4.65</span></li>
-            <li><span class="rows__name">rigel</span><p><span class="pair-ic">{{i:claude-color}}{{i:zhipu-color}}</span>Opus 5.5 + GLM 5.4</p><span class="rows__value">€1.95 / €8.40</span></li>
-            <li><span class="rows__name">sirius</span><p><span class="pair-ic">{{i:claude-color}}{{i:gemini-color}}</span>Fable 5.2 + Gemini 4 Neon</p><span class="rows__value">€4.35 / €21.65</span></li>
+            <li><span class="rows__name">mira</span><p><span class="pair-ic">{{i:minimax-color}}{{p:thinkingmachines}}</span>MiniMax M4 + Inkling-2-Mini</p><span class="save">−65%</span><span class="rows__value">€0.25 / €0.95</span></li>
+            <li><span class="rows__name">altair</span><p><span class="pair-ic">{{i:zai}}{{p:particle}}</span>GLM 5.4 + Particle-1</p><span class="save">−57%</span><span class="rows__value">€0.40 / €1.50</span></li>
+            <li><span class="rows__name">vega</span><p><span class="pair-ic">{{i:claude-color}}{{i:qwen-color}}</span>Sonnet 5.5 + Qwen4 35B</p><span class="save">−64%</span><span class="rows__value">€0.65 / €3.10</span></li>
+            <li><span class="rows__name">deneb</span><p><span class="pair-ic">{{i:gemini-color}}{{p:thinkingmachines}}</span>Gemini 4 Neon + Inkling-2-Small</p><span class="save">−64%</span><span class="rows__value">€1.00 / €4.65</span></li>
+            <li><span class="rows__name">rigel</span><p><span class="pair-ic">{{i:claude-color}}{{i:zai}}</span>Opus 5.5 + GLM 5.4</p><span class="save">−51%</span><span class="rows__value">€1.95 / €8.40</span></li>
+            <li><span class="rows__name">sirius</span><p><span class="pair-ic">{{i:claude-color}}{{i:gemini-color}}</span>Fable 5.2 + Gemini 4 Neon</p><span class="save">−37%</span><span class="rows__value">€4.35 / €21.65</span></li>
           </ul>
-          <p class="t-small tiers__note">Euros per million tokens, input / output. Low, medium and high reasoning on every pair. <a class="link" href="pricing.html">See the plans</a></p>
+          <p class="t-small tiers__note">Euros per million tokens, input / output. Savings against the Lead model alone, at a 70/30 Sidekick split. <a class="link" href="pricing.html">See the plans</a></p>
         </div>
         <div class="frame frame--photo frame--bust span-6 start-7">
           <img class="frame__img" src="img/astronomer-bust.jpg" alt="Engraving of a bearded classical scholar studying a gold armillary sphere" loading="lazy" data-source="client" data-subject="brand engraving">
