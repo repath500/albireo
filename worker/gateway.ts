@@ -93,6 +93,7 @@ export function decideRoute(
   messages: unknown[],
   pair: { id: string; lead: string; sidekick: string },
   effort: "low" | "medium" | "high",
+  dial: "eco" | "balanced" | "max" = "balanced",
 ): RouteDecision {
   const list = (Array.isArray(messages) ? messages : []).filter(
     (m): m is Record<string, unknown> => Boolean(m && typeof m === "object"),
@@ -119,10 +120,16 @@ export function decideRoute(
     return { pairId: pair.id, role: "sidekick", model: pair.sidekick, reason: "tool_continuation", effort };
   }
 
-  // 3. New user prompt boundary: Lead handles architecture/planning/long specs; Sidekick handles routine work.
+  // 3. New user prompt boundary tuned by Eco / Balanced / Max dial.
   const promptText = extractText(last.content);
   const isFirstTurn = list.filter((m) => m.role === "user").length <= 1;
-  if (ARCH_RE.test(promptText) || promptText.length > 700 || (effort === "high" && isFirstTurn)) {
+  const charThreshold = dial === "eco" ? 1400 : dial === "max" ? 300 : 700;
+  if (
+    (dial === "max" && isFirstTurn) ||
+    (dial !== "eco" && ARCH_RE.test(promptText)) ||
+    promptText.length > charThreshold ||
+    (effort === "high" && isFirstTurn && dial !== "eco")
+  ) {
     return { pairId: pair.id, role: "lead", model: pair.lead, reason: "boundary_lead", effort };
   }
 
@@ -143,10 +150,25 @@ async function resolvePairForUser(
   env: GatewayEnv,
   userId: string,
   requestedModel: string,
-): Promise<{ id: string; lead: string; sidekick: string; defaultEffort: "low" | "medium" | "high" } | null> {
-  const { key, inlineSky } = resolvePairKey(requestedModel);
+): Promise<{
+  id: string;
+  lead: string;
+  sidekick: string;
+  defaultEffort: "low" | "medium" | "high";
+  dial: "eco" | "balanced" | "max";
+} | null> {
+  const { key, skySlug, inlineSky } = resolvePairKey(requestedModel);
   if (inlineSky) {
-    return { id: `albireo/sky`, lead: inlineSky.lead, sidekick: inlineSky.sidekick, defaultEffort: "medium" };
+    return { id: requestedModel, lead: inlineSky.lead, sidekick: inlineSky.sidekick, defaultEffort: "medium", dial: "balanced" };
+  }
+  if (key === "sky" && skySlug) {
+    const saved = await env.DB.prepare(
+      `SELECT leadModel, sidekickModel, dial, effort FROM sky_pair WHERE userId = ? AND slug = ?`,
+    ).bind(userId, skySlug).first<{ leadModel: string; sidekickModel: string; dial: string; effort: string }>();
+    if (!saved) return null;
+    const eff = EFFORTS.has(saved.effort) ? (saved.effort as "low" | "medium" | "high") : "medium";
+    const dial = (saved.dial === "eco" || saved.dial === "max" ? saved.dial : "balanced") as "eco" | "balanced" | "max";
+    return { id: `sky/${skySlug}`, lead: saved.leadModel, sidekick: saved.sidekickModel, defaultEffort: eff, dial };
   }
   if (key === "sky") {
     const row = await env.DB.prepare(
@@ -158,14 +180,15 @@ async function resolvePairForUser(
         lead: PAIRS.vega.lead,
         sidekick: PAIRS.vega.sidekick,
         defaultEffort: "medium",
+        dial: "balanced",
       };
     }
     const eff = EFFORTS.has(row.effort) ? (row.effort as "low" | "medium" | "high") : "medium";
-    return { id: "albireo/sky", lead: row.leadModel, sidekick: row.sidekickModel, defaultEffort: eff };
+    return { id: "albireo/sky", lead: row.leadModel, sidekick: row.sidekickModel, defaultEffort: eff, dial: "balanced" };
   }
   const preset = PAIRS[key];
   if (!preset) return null;
-  return { id: preset.id, lead: preset.lead, sidekick: preset.sidekick, defaultEffort: "medium" };
+  return { id: preset.id, lead: preset.lead, sidekick: preset.sidekick, defaultEffort: "medium", dial: "balanced" };
 }
 
 async function logUsage(
@@ -329,7 +352,7 @@ export async function handleGateway(
       ? bodyEffort
       : pair.defaultEffort) as "low" | "medium" | "high";
 
-  const decision = decideRoute(Array.isArray(body.messages) ? body.messages : [], pair, effort);
+  const decision = decideRoute(Array.isArray(body.messages) ? body.messages : [], pair, effort, pair.dial);
 
   // 4. Forward upstream to OpenRouter (native Anthropic /v1/messages OR OpenAI /v1/chat/completions)
   const upstreamUrl = isAnthropic

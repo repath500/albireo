@@ -1,6 +1,6 @@
 // Albireo Worker: static site from ./public, /api for auth & account data, and /v1 for the Fusion Gateway.
 import { betterAuth } from "better-auth";
-import { EFFORTS, SKY_MODELS } from "./catalog";
+import { checkSkyGuardrails, DIALS, EFFORTS, SKY_CATALOG, SKY_MODELS, SOURCES } from "./catalog";
 import { handleGateway, runAccountTest } from "./gateway";
 
 interface Env {
@@ -109,6 +109,10 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     const sky = await env.DB.prepare(
       `SELECT leadModel, sidekickModel, effort, updatedAt FROM custom_pair WHERE userId = ?`,
     ).bind(userId).first();
+    const skyPairs = await env.DB.prepare(
+      `SELECT id, slug, leadModel, sidekickModel, dial, effort, leadSource, sidekickSource, verified, updatedAt
+       FROM sky_pair WHERE userId = ? ORDER BY updatedAt DESC`,
+    ).bind(userId).all();
     const usageStats = await env.DB.prepare(
       `SELECT COUNT(*) AS total,
               SUM(CASE WHEN role = 'sidekick' THEN 1 ELSE 0 END) AS sidekickCalls,
@@ -124,6 +128,8 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
       providerKeys: providers.results,
       waitlist: waitlist.results,
       sky: sky || { leadModel: "anthropic/claude-sonnet-5.5", sidekickModel: "qwen/qwen4-35b-a3b", effort: "medium" },
+      skyPairs: skyPairs.results,
+      skyCatalog: SKY_CATALOG.filter((m) => !m.freeOnly),
       skyModels: SKY_MODELS,
       usage: {
         total: Number((usageStats as Record<string, unknown> | null)?.total ?? 0),
@@ -132,6 +138,51 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
         recent: recentUsage.results,
       },
     });
+  }
+
+  if (path === "/api/sky-pairs" && req.method === "POST") {
+    const body = await readJson(req);
+    const slug = String(body.slug || "").trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-|-$/g, "");
+    const lead = String(body.leadModel || "").trim();
+    const sidekick = String(body.sidekickModel || "").trim();
+    const dial = String(body.dial || "balanced").toLowerCase();
+    const effort = String(body.effort || "medium").toLowerCase();
+    const leadSource = String(body.leadSource || "credits").toLowerCase();
+    const sidekickSource = String(body.sidekickSource || "credits").toLowerCase();
+    if (!slug || slug.length > 40) return json({ error: "slug", message: "Choose a short name like my-stack." }, 400);
+    if (!lead.includes("/") || !sidekick.includes("/")) return json({ error: "model", message: "Pick both a Lead and a Sidekick." }, 400);
+    if (!DIALS.has(dial) || !EFFORTS.has(effort) || !SOURCES.has(leadSource) || !SOURCES.has(sidekickSource)) {
+      return json({ error: "options", message: "Invalid dial, effort, or source." }, 400);
+    }
+    const guard = checkSkyGuardrails(lead, sidekick);
+    if (!guard.ok) return json({ error: "guardrail", message: guard.error }, 400);
+    const t = now();
+    await env.DB.prepare(
+      `INSERT INTO sky_pair (id, userId, slug, leadModel, sidekickModel, dial, effort, leadSource, sidekickSource, verified, createdAt, updatedAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+       ON CONFLICT (userId, slug) DO UPDATE SET
+         leadModel = excluded.leadModel, sidekickModel = excluded.sidekickModel,
+         dial = excluded.dial, effort = excluded.effort,
+         leadSource = excluded.leadSource, sidekickSource = excluded.sidekickSource,
+         verified = 0, updatedAt = excluded.updatedAt`,
+    ).bind(crypto.randomUUID(), userId, slug, lead, sidekick, dial, effort, leadSource, sidekickSource, t, t).run();
+    return json({ ok: true, modelId: `sky/${slug}`, warnings: guard.warnings, verified: false }, 201);
+  }
+
+  const skyDel = path.match(/^\/api\/sky-pairs\/([a-z0-9-]{1,40})$/);
+  if (skyDel && req.method === "DELETE") {
+    await env.DB.prepare(`DELETE FROM sky_pair WHERE userId = ? AND slug = ?`).bind(userId, skyDel[1]).run();
+    return json({ ok: true });
+  }
+
+  const skyVer = path.match(/^\/api\/sky-pairs\/([a-z0-9-]{1,40})\/verify$/);
+  if (skyVer && req.method === "POST") {
+    const res = await runAccountTest(env, ctx, userId, `sky/${skyVer[1]}`);
+    if (res.ok) {
+      await env.DB.prepare(`UPDATE sky_pair SET verified = 1, updatedAt = ? WHERE userId = ? AND slug = ?`)
+        .bind(now(), userId, skyVer[1]).run();
+    }
+    return res;
   }
 
   if (path === "/api/sky" && req.method === "PUT") {

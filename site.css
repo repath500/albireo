@@ -664,3 +664,16 @@ main > section.blog, main > section.auth, main > section.acct { padding-top: cal
   .cmp-table__row > :nth-child(4)::before { content: "Devin Fusion: "; font-weight: 600; color: var(--p-inv-muted); }
   .cmp-table__row > :nth-child(5)::before { content: "Copilot Fusion: "; font-weight: 600; color: var(--p-inv-muted); }
 }
+
+/* ================= Sky section & saved Sky pairs ================= */
+.card--dark { background: rgba(244, 239, 230, .05); border: 1px solid rgba(244, 239, 230, .14); color: #f4efe6; }
+.card--dark p, .card--dark li { color: rgba(244, 239, 230, .82); }
+.acct__sky-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+@media (max-width: 639px) { .acct__sky-grid { grid-template-columns: 1fr; } }
+.sky-warn { padding: 10px 12px; border-radius: 6px; background: rgba(200, 138, 30, .14); color: #8c5a08; font-size: 13px; }
+.sky-item { display: grid !important; grid-template-columns: 1fr !important; gap: 4px !important; }
+.sky-item__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sky-item__head code { font: 500 13px var(--font-mono); color: #111622; }
+.sky-item__acts { display: flex; gap: var(--s-4); }
+.sky-badge { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 4px; background: rgba(200, 138, 30, .16); color: #8c5a08; font: 500 11px/1 var(--font-mono); }
+.sky-badge--ok { background: rgba(20, 130, 75, .14); color: #0f6e3e; }

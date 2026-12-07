@@ -99,22 +99,82 @@ if (acct) {
       if (b && !b.disabled) { b.disabled = true; b.textContent += ' · requested'; }
     });
 
-    // Populate custom `sky` pair selects once
+    // Populate Sky pair catalog & saved named pairs
+    let catalog = Array.isArray(me.skyCatalog) ? me.skyCatalog : [];
     const leadSel = $('[name="leadModel"]');
     const sideSel = $('[name="sidekickModel"]');
-    if (leadSel && sideSel && !leadSel.options.length && Array.isArray(me.skyModels)) {
-      me.skyModels.forEach((m) => {
-        leadSel.add(new Option(m, m));
-        sideSel.add(new Option(m, m));
+    if (leadSel && sideSel && !leadSel.options.length && catalog.length) {
+      catalog.forEach((m) => {
+        const label = `${m.name} ($${m.inputUsd} / $${m.outputUsd})`;
+        leadSel.add(new Option(label, m.id));
+        sideSel.add(new Option(label, m.id));
       });
+      leadSel.value = 'anthropic/claude-opus-5.5';
+      sideSel.value = 'anthropic/claude-haiku-5.5';
     }
-    if (me.sky && leadSel && sideSel) {
-      if (![...leadSel.options].some((o) => o.value === me.sky.leadModel)) leadSel.add(new Option(me.sky.leadModel, me.sky.leadModel));
-      if (![...sideSel.options].some((o) => o.value === me.sky.sidekickModel)) sideSel.add(new Option(me.sky.sidekickModel, me.sky.sidekickModel));
-      leadSel.value = me.sky.leadModel;
-      sideSel.value = me.sky.sidekickModel;
-      const effSel = $('[name="effort"]');
-      if (effSel) effSel.value = me.sky.effort || 'medium';
+    const updateSkyWarn = () => {
+      const wEl = $('[data-sky-warn]');
+      if (!wEl || !leadSel || !sideSel) return;
+      const l = catalog.find((m) => m.id === leadSel.value);
+      const s = catalog.find((m) => m.id === sideSel.value);
+      if (l && s && s.outputUsd >= l.outputUsd && l.outputUsd > 0) {
+        wEl.hidden = false;
+        wEl.textContent = `Warning: ${s.name} ($${s.outputUsd}/M out) costs as much as or more than ${l.name} ($${l.outputUsd}/M out) — this pair will not save money.`;
+      } else {
+        wEl.hidden = true;
+        wEl.textContent = '';
+      }
+    };
+    if (leadSel && sideSel && !leadSel.dataset.wired) {
+      leadSel.dataset.wired = '1';
+      leadSel.addEventListener('change', updateSkyWarn);
+      sideSel.addEventListener('change', updateSkyWarn);
+    }
+    updateSkyWarn();
+
+    const skyList = $('[data-sky-list]');
+    if (skyList) {
+      skyList.innerHTML = '';
+      const pairs = Array.isArray(me.skyPairs) ? me.skyPairs : [];
+      if (!pairs.length) {
+        const li = document.createElement('li'); li.className = 'acct__empty'; li.textContent = 'No saved Sky pairs yet.'; skyList.append(li);
+      } else {
+        pairs.forEach((p) => {
+          const li = document.createElement('li');
+          li.className = 'sky-item';
+          const head = document.createElement('div');
+          head.className = 'sky-item__head';
+          const idCode = document.createElement('code'); idCode.textContent = `sky/${p.slug}`;
+          const badge = document.createElement('span');
+          badge.className = p.verified ? 'sky-badge sky-badge--ok' : 'sky-badge';
+          badge.textContent = p.verified ? 'verified' : 'unverified';
+          head.append(idCode, badge);
+
+          const meta = document.createElement('span');
+          meta.className = 'muted t-small';
+          meta.textContent = `${p.leadModel.split('/')[1] || p.leadModel} (${p.leadSource}) + ${p.sidekickModel.split('/')[1] || p.sidekickModel} (${p.sidekickSource}) · ${p.dial}`;
+
+          const acts = document.createElement('div');
+          acts.className = 'sky-item__acts';
+          const verBtn = document.createElement('button'); verBtn.type = 'button'; verBtn.className = 'link-btn';
+          verBtn.textContent = p.verified ? 'Re-test' : 'Verify';
+          verBtn.addEventListener('click', async () => {
+            verBtn.disabled = true; verBtn.textContent = 'Testing…';
+            const r = await api(`/api/sky-pairs/${p.slug}/verify`, { method: 'POST', body: {} });
+            $('[data-sky-status]').textContent = r.ok && r.data?.ok
+              ? `Verified sky/${p.slug} (${r.data.routed.role} → ${r.data.routed.model}).`
+              : (r.data?.message || r.data?.error || 'Test failed — check your OpenRouter key.');
+            load();
+          });
+          const delBtn = document.createElement('button'); delBtn.type = 'button'; delBtn.className = 'link-btn';
+          delBtn.textContent = 'Remove';
+          delBtn.addEventListener('click', async () => { await api(`/api/sky-pairs/${p.slug}`, { method: 'DELETE' }); load(); });
+          acts.append(verBtn, delBtn);
+
+          li.append(head, meta, acts);
+          skyList.append(li);
+        });
+      }
     }
 
     // Live routing & usage stats
@@ -182,16 +242,22 @@ if (acct) {
     $('[data-plans-status]').textContent = r.ok ? 'Request saved. We will email you when billing opens.' : 'Could not save that request.';
     load();
   }));
-  const skyForm = $('[data-sky]');
+  const skyForm = $('[data-sky-new]');
   if (skyForm) {
     skyForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const status = $('[data-sky-status]');
       const fd = Object.fromEntries(new FormData(skyForm));
       status.textContent = 'Saving…';
-      const r = await api('/api/sky', { method: 'PUT', body: fd });
-      status.textContent = r.ok ? 'Saved. Use model ID albireo/sky.' : 'Could not save sky pair.';
-      if (r.ok) load();
+      const r = await api('/api/sky-pairs', { method: 'POST', body: fd });
+      if (r.ok) {
+        const warn = r.data?.warnings?.length ? ` (${r.data.warnings[0]})` : '';
+        status.textContent = `Saved ${r.data.modelId} as unverified.${warn}`;
+        skyForm.slug.value = '';
+        load();
+      } else {
+        status.textContent = r.data?.message || 'Could not save Sky pair.';
+      }
     });
   }
 

@@ -170,46 +170,104 @@ export const PAIRS: Record<string, FusionPair> = {
   },
 };
 
-// Curated selectable models for custom `albireo/sky` pairs (15 Leads + 15 Sidekicks + Constellations).
-export const SKY_MODELS = [
+export interface SkyModelInfo {
+  slug: string;
+  id: string;
+  name: string;
+  roleHint: "lead" | "sidekick";
+  inputUsd: number;
+  outputUsd: number;
+  supportsTools: boolean;
+  freeOnly?: boolean;
+}
+
+// Curated Sky catalog (15 Leads + 15 Sidekicks) with pricing & tool-calling metadata for guardrails.
+export const SKY_CATALOG: SkyModelInfo[] = [
   // 15 Leads
-  "openai/gpt-6-astra",
-  "anthropic/claude-fable-5.2",
-  "anthropic/claude-opus-5.5",
-  "google/gemini-4-neon",
-  "google/gemini-4-argon",
-  "openai/gpt-6.1-sol",
-  "anthropic/claude-sonnet-5.5",
-  "qwen/qwen4-max",
-  "z-ai/glm-5.3",
-  "z-ai/glm-5.4",
-  "stepfun/step-5",
-  "thinkingmachines/inkling",
-  "minimax/minimax-m4",
-  "nvidia/nemotron-3-ultra:free",
-  "baidu/ernie-5.5-flash-preview:free",
+  { slug: "gpt-6-astra", id: "openai/gpt-6-astra", name: "GPT-6 Astra", roleHint: "lead", inputUsd: 10.0, outputUsd: 50.0, supportsTools: true },
+  { slug: "fable-5.2", id: "anthropic/claude-fable-5.2", name: "Fable 5.2", roleHint: "lead", inputUsd: 8.0, outputUsd: 40.0, supportsTools: true },
+  { slug: "opus-5.5", id: "anthropic/claude-opus-5.5", name: "Opus 5.5", roleHint: "lead", inputUsd: 4.0, outputUsd: 20.0, supportsTools: true },
+  { slug: "gemini-4-neon", id: "google/gemini-4-neon", name: "Gemini 4 Neon", roleHint: "lead", inputUsd: 3.0, outputUsd: 15.0, supportsTools: true },
+  { slug: "gemini-4-argon", id: "google/gemini-4-argon", name: "Gemini 4 Argon", roleHint: "lead", inputUsd: 2.0, outputUsd: 10.0, supportsTools: true },
+  { slug: "gpt-6.1-sol", id: "openai/gpt-6.1-sol", name: "GPT-6.1 Sol", roleHint: "lead", inputUsd: 2.0, outputUsd: 10.0, supportsTools: true },
+  { slug: "sonnet-5.5", id: "anthropic/claude-sonnet-5.5", name: "Sonnet 5.5", roleHint: "lead", inputUsd: 2.0, outputUsd: 10.0, supportsTools: true },
+  { slug: "qwen4-max", id: "qwen/qwen4-max", name: "Qwen4 Max", roleHint: "lead", inputUsd: 1.43, outputUsd: 4.28, supportsTools: true },
+  { slug: "glm-5.3", id: "z-ai/glm-5.3", name: "GLM 5.3", roleHint: "lead", inputUsd: 1.4, outputUsd: 4.4, supportsTools: true },
+  { slug: "glm-5.4", id: "z-ai/glm-5.4", name: "GLM 5.4", roleHint: "lead", inputUsd: 1.2, outputUsd: 4.0, supportsTools: true },
+  { slug: "step-5", id: "stepfun/step-5", name: "Step 5", roleHint: "lead", inputUsd: 1.0, outputUsd: 2.7, supportsTools: true },
+  { slug: "inkling", id: "thinkingmachines/inkling", name: "Inkling", roleHint: "lead", inputUsd: 0.95, outputUsd: 4.05, supportsTools: true },
+  { slug: "minimax-m4", id: "minimax/minimax-m4", name: "MiniMax M4", roleHint: "lead", inputUsd: 0.8, outputUsd: 3.1, supportsTools: true },
+  { slug: "nemotron-3-ultra", id: "nvidia/nemotron-3-ultra:free", name: "Nemotron 3 Ultra (free)", roleHint: "lead", inputUsd: 0, outputUsd: 0, supportsTools: true, freeOnly: true },
+  { slug: "ernie-5.5-flash", id: "baidu/ernie-5.5-flash-preview:free", name: "ERNIE-5.5-Flash-Preview (free)", roleHint: "lead", inputUsd: 0, outputUsd: 0, supportsTools: true, freeOnly: true },
   // 15 Sidekicks
-  "z-ai/glm-5.3-flashx",
-  "deepseek/deepseek-v4.1-flash",
-  "thinkingmachines/inkling-2-small",
-  "anthropic/claude-haiku-5.5",
-  "openai/gpt-6-luna",
-  "inception/mercury-3",
-  "laguna/laguna-s-2.1",
-  "particle-ai/particle-1",
-  "qwen/qwen4-35b-a3b",
-  "z-ai/glm-5.3-prime",
-  "inception/mercury-2.5",
-  "thinkingmachines/inkling-2-mini",
-  "particle-ai/particle-1:free",
-  "recursive/flint-v1.1:free",
-  "nvidia/nemotron-3.5-super-vl:free",
+  { slug: "glm-5.3-flashx", id: "z-ai/glm-5.3-flashx", name: "GLM 5.3 FlashX", roleHint: "sidekick", inputUsd: 0.37, outputUsd: 1.25, supportsTools: true },
+  { slug: "deepseek-v4.1-flash", id: "deepseek/deepseek-v4.1-flash", name: "DeepSeek V4.1 Flash", roleHint: "sidekick", inputUsd: 0.195, outputUsd: 0.66, supportsTools: true },
+  { slug: "inkling-2-small", id: "thinkingmachines/inkling-2-small", name: "Inkling-2-Small", roleHint: "sidekick", inputUsd: 0.15, outputUsd: 0.5, supportsTools: true },
+  { slug: "haiku-5.5", id: "anthropic/claude-haiku-5.5", name: "Haiku 5.5", roleHint: "sidekick", inputUsd: 0.1, outputUsd: 0.5, supportsTools: true },
+  { slug: "gpt-6-luna", id: "openai/gpt-6-luna", name: "GPT-6 Luna", roleHint: "sidekick", inputUsd: 0.1, outputUsd: 0.5, supportsTools: true },
+  { slug: "mercury-3", id: "inception/mercury-3", name: "Mercury 3", roleHint: "sidekick", inputUsd: 0.1, outputUsd: 0.35, supportsTools: true },
+  { slug: "laguna-s-2.1", id: "laguna/laguna-s-2.1", name: "Laguna S 2.1", roleHint: "sidekick", inputUsd: 0.09, outputUsd: 0.18, supportsTools: true },
+  { slug: "particle-1", id: "particle-ai/particle-1", name: "Particle-1", roleHint: "sidekick", inputUsd: 0.07, outputUsd: 0.5, supportsTools: true },
+  { slug: "qwen4-35b-a3b", id: "qwen/qwen4-35b-a3b", name: "Qwen4 35B A3B", roleHint: "sidekick", inputUsd: 0.06, outputUsd: 0.36, supportsTools: true },
+  { slug: "glm-5.3-prime", id: "z-ai/glm-5.3-prime", name: "GLM 5.3 Prime", roleHint: "sidekick", inputUsd: 0.06, outputUsd: 0.2, supportsTools: true },
+  { slug: "mercury-2.5", id: "inception/mercury-2.5", name: "Mercury 2.5", roleHint: "sidekick", inputUsd: 0.04, outputUsd: 0.15, supportsTools: true },
+  { slug: "inkling-2-mini", id: "thinkingmachines/inkling-2-mini", name: "Inkling-2-Mini", roleHint: "sidekick", inputUsd: 0.026, outputUsd: 0.105, supportsTools: true },
+  { slug: "particle-1-free", id: "particle-ai/particle-1:free", name: "Particle-1 (free)", roleHint: "sidekick", inputUsd: 0, outputUsd: 0, supportsTools: true, freeOnly: true },
+  { slug: "flint-1.1-free", id: "recursive/flint-v1.1:free", name: "Recursive Flint 1.1 (free)", roleHint: "sidekick", inputUsd: 0, outputUsd: 0, supportsTools: true, freeOnly: true },
+  { slug: "nemotron-3.5-vl-free", id: "nvidia/nemotron-3.5-super-vl:free", name: "Nemotron 3.5 Super VL (free)", roleHint: "sidekick", inputUsd: 0, outputUsd: 0, supportsTools: true, freeOnly: true },
 ];
 
+export const SKY_MODELS = SKY_CATALOG.map((m) => m.id);
+export const DIALS = new Set(["eco", "balanced", "max"]);
+export const SOURCES = new Set(["credits", "byok", "connect"]);
 export const EFFORTS = new Set(["low", "medium", "high"]);
 
-export function resolvePairKey(modelParam: string): { key: string; inlineSky?: { lead: string; sidekick: string } } {
+const BY_SLUG_OR_ID = new Map<string, SkyModelInfo>();
+for (const m of SKY_CATALOG) {
+  BY_SLUG_OR_ID.set(m.slug.toLowerCase(), m);
+  BY_SLUG_OR_ID.set(m.id.toLowerCase(), m);
+}
+
+export function findSkyModel(ref: string): SkyModelInfo | undefined {
+  return BY_SLUG_OR_ID.get(ref.trim().toLowerCase());
+}
+
+export function checkSkyGuardrails(leadId: string, sidekickId: string): { ok: boolean; error?: string; warnings: string[] } {
+  const lead = findSkyModel(leadId);
+  const sidekick = findSkyModel(sidekickId);
+  const warnings: string[] = [];
+  if (lead && !lead.supportsTools) return { ok: false, error: `${lead.name} cannot call tools and is blocked from Sky.`, warnings };
+  if (sidekick && !sidekick.supportsTools) return { ok: false, error: `${sidekick.name} cannot call tools and is blocked from Sky.`, warnings };
+  if (lead?.freeOnly || sidekick?.freeOnly) {
+    return { ok: false, error: "Free models rotate too often for saved Sky pairs. Use albireo/free instead.", warnings };
+  }
+  if (lead && sidekick && sidekick.outputUsd >= lead.outputUsd && lead.outputUsd > 0) {
+    warnings.push(`${sidekick.name} ($${sidekick.outputUsd}/M out) costs as much as or more than ${lead.name} ($${lead.outputUsd}/M out) — this pair will not save money.`);
+  }
+  return { ok: true, warnings };
+}
+
+export function resolvePairKey(modelParam: string): {
+  key: string;
+  skySlug?: string;
+  inlineSky?: { lead: string; sidekick: string };
+} {
   const raw = (modelParam || "albireo/free").trim();
+
+  // Support `sky/opus-5.5+haiku-5.5` (inline) or `sky/my-stack` (saved named pair)
+  if (raw.startsWith("sky/")) {
+    const rest = raw.slice(4).trim();
+    if (rest.includes("+")) {
+      const [a, b] = rest.split("+").map((s) => s.trim());
+      const lead = findSkyModel(a)?.id || (a.includes("/") ? a : "");
+      const sidekick = findSkyModel(b)?.id || (b.includes("/") ? b : "");
+      if (lead && sidekick) return { key: "sky", inlineSky: { lead, sidekick } };
+    }
+    if (/^[a-z0-9][a-z0-9-]{0,39}$/i.test(rest)) {
+      return { key: "sky", skySlug: rest.toLowerCase() };
+    }
+  }
+
   const stripped = raw.startsWith("albireo/") ? raw.slice("albireo/".length) : raw;
   if (stripped.startsWith("sky:")) {
     const parts = stripped.slice(4).split("+");

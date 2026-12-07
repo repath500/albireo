@@ -63,26 +63,58 @@
         </article>
 
         <article class="acct__card">
-          <h2>Custom pair (<code class="inline-code">albireo/sky</code>)</h2>
-          <p>Mix any Lead and Sidekick from OpenRouter and pick your default reasoning effort.</p>
-          <form class="acct__sky" data-sky>
+          <h2>Sky — draw your own constellation</h2>
+          <p>Call any pair inline as <code class="inline-code">sky/opus-5.5+haiku-5.5</code>, or save a named pair like <code class="inline-code">sky/my-stack</code>. New pairs stay <code class="inline-code">unverified</code> until they pass a quick test run.</p>
+          <ul class="acct__keys" data-sky-list></ul>
+          <form class="acct__sky" data-sky-new>
             <div class="field">
-              <label for="sky-lead">Lead model</label>
-              <select id="sky-lead" name="leadModel"></select>
+              <label for="sky-slug">Short name (becomes <code class="inline-code">sky/&lt;name&gt;</code>)</label>
+              <input id="sky-slug" name="slug" type="text" placeholder="my-stack" maxlength="40" required>
             </div>
-            <div class="field">
-              <label for="sky-side">Sidekick model</label>
-              <select id="sky-side" name="sidekickModel"></select>
+            <div class="acct__sky-grid">
+              <div class="field">
+                <label for="sky-lead">Lead model</label>
+                <select id="sky-lead" name="leadModel"></select>
+              </div>
+              <div class="field">
+                <label for="sky-lead-src">Lead source</label>
+                <select id="sky-lead-src" name="leadSource">
+                  <option value="credits">Credits</option>
+                  <option value="byok">BYOK key</option>
+                  <option value="connect">albireo-connect (plan)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sky-side">Sidekick model</label>
+                <select id="sky-side" name="sidekickModel"></select>
+              </div>
+              <div class="field">
+                <label for="sky-side-src">Sidekick source</label>
+                <select id="sky-side-src" name="sidekickSource">
+                  <option value="credits">Credits</option>
+                  <option value="byok">BYOK key</option>
+                  <option value="connect">albireo-connect (plan)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sky-dial">Escalation dial</label>
+                <select id="sky-dial" name="dial">
+                  <option value="eco">Eco (mostly Sidekick)</option>
+                  <option value="balanced" selected>Balanced</option>
+                  <option value="max">Max (Lead leads)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sky-effort">Reasoning effort</label>
+                <select id="sky-effort" name="effort">
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
             </div>
-            <div class="field">
-              <label for="sky-effort">Default reasoning</label>
-              <select id="sky-effort" name="effort">
-                <option value="low">Low</option>
-                <option value="medium" selected>Medium</option>
-                <option value="high">High</option>
-              </select>
-            </div>
-            <button class="btn btn--primary" type="submit">Save sky pair</button>
+            <p class="sky-warn" data-sky-warn hidden></p>
+            <button class="btn btn--primary" type="submit">Save Sky pair</button>
             <p class="t-small muted" data-sky-status role="status"></p>
           </form>
         </article>
