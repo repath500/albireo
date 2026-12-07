@@ -5,6 +5,7 @@ export interface GatewayEnv {
   DB: D1Database;
   ENCRYPTION_KEY: string;
   BETTER_AUTH_URL: string;
+  OPENROUTER_API_KEY?: string;
 }
 
 export interface RouteDecision {
@@ -265,7 +266,7 @@ export async function handleGateway(
         "access-control-allow-origin": "*",
         "access-control-allow-methods": "GET, POST, OPTIONS",
         "access-control-allow-headers":
-          "authorization, content-type, x-api-key, anthropic-version, anthropic-beta, x-albireo-effort",
+          "authorization, content-type, x-api-key, anthropic-version, anthropic-beta, x-albireo-effort, x-albireo-dial",
       },
     });
   }
@@ -301,11 +302,23 @@ export async function handleGateway(
       .run(),
   );
 
-  // 2. Decrypt user's OpenRouter BYOK key
+  // 2. Resolve OpenRouter key: user's saved BYOK key first, else platform fallback secret.
   const pkRow = await env.DB.prepare(
     `SELECT ciphertext, iv FROM provider_key WHERE userId = ? AND provider = 'openrouter'`,
   ).bind(keyRow.userId).first<{ ciphertext: string; iv: string }>();
-  if (!pkRow) {
+
+  let openRouterKey: string | null = null;
+  if (pkRow) {
+    try {
+      openRouterKey = await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${keyRow.userId}:openrouter`);
+    } catch {
+      return json({ error: { message: "Failed to decrypt saved provider key", type: "server_error" } }, 500);
+    }
+  } else if (env.OPENROUTER_API_KEY) {
+    openRouterKey = env.OPENROUTER_API_KEY;
+  }
+
+  if (!openRouterKey) {
     return json(
       {
         error: {
@@ -315,13 +328,6 @@ export async function handleGateway(
       },
       400,
     );
-  }
-
-  let openRouterKey: string;
-  try {
-    openRouterKey = await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${keyRow.userId}:openrouter`);
-  } catch {
-    return json({ error: { message: "Failed to decrypt saved provider key", type: "server_error" } }, 500);
   }
 
   // 3. Parse body & route pair
@@ -452,14 +458,16 @@ export async function runAccountTest(
   const pkRow = await env.DB.prepare(
     `SELECT ciphertext, iv FROM provider_key WHERE userId = ? AND provider = 'openrouter'`,
   ).bind(userId).first<{ ciphertext: string; iv: string }>();
-  if (!pkRow) {
+
+  const openRouterKey = pkRow
+    ? await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${userId}:openrouter`)
+    : env.OPENROUTER_API_KEY || "";
+  if (!openRouterKey) {
     return json({ error: "no_openrouter_key", message: "Save your OpenRouter key first." }, 400);
   }
 
   const pair = await resolvePairForUser(env, userId, pairId || "albireo/free");
   if (!pair) return json({ error: "bad_pair", message: "Unknown pair." }, 400);
-
-  const openRouterKey = await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${userId}:openrouter`);
   const testMessages = [{ role: "user", content: "Reply with exactly: Albireo online." }];
   const decision = decideRoute(testMessages, pair, pair.defaultEffort);
 

@@ -17,6 +17,7 @@ export default defineConfig({
       BETTER_AUTH_URL: bindings.text("https://albireo.founder2app.workers.dev"),
       BETTER_AUTH_SECRET: bindings.secret(),
       ENCRYPTION_KEY: bindings.secret(),
+      OPENROUTER_API_KEY: bindings.secret(),
     },
   },
 });

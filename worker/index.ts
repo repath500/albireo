@@ -9,6 +9,7 @@ interface Env {
   BETTER_AUTH_URL: string;
   BETTER_AUTH_SECRET: string;
   ENCRYPTION_KEY: string; // base64, 32 bytes
+  OPENROUTER_API_KEY?: string;
 }
 
 const PLANS = new Set(["starter", "pro", "ultra", "credits"]);
