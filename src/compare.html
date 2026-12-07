@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Compare Albireo vs Devin Fusion, Copilot Fusion &amp; Sakana Fugu</title>
+<meta name="description" content="How Albireo compares to Devin Fusion, GitHub Copilot Fusion (HydraFusion), Sakana AI Fugu (Japan), and OpenRouter Auto.">
+<meta property="og:title" content="Albireo vs other Fusion models">
+<meta property="og:description" content="Albireo vs Devin Fusion, GitHub Copilot Fusion, Sakana Fugu (Japan), and OpenRouter.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+</head>
+<body>
+{{NAV}}
+
+<main id="top">
+  <section class="hero hero--plans" data-enter aria-labelledby="cmp-h">
+    <div class="wrap"><div class="hero-text">
+      <div class="plans-head">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>comparisons</p>
+        <h1 id="cmp-h">How Albireo compares to other Fusion models.</h1>
+        <p class="hero__lead">Multi-model fusion is the biggest shift in coding AI—from Cognition's Devin Fusion and GitHub's HydraFusion to Sakana AI's Fugu models in Japan. Here is how they differ, and why we built Albireo to be open, customizable, and yours to control.</p>
+      </div>
+    </div></div>
+  </section>
+
+  <section class="section ground-inverse" id="matrix" aria-labelledby="matrix-h">
+    <div class="wrap">
+      <div class="grid">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Side by side</p>
+        <h2 class="span-8" id="matrix-h">Five fusion systems, one table.</h2>
+      </div>
+      <div class="cmp-table" role="table" aria-label="Comparison of fusion systems">
+        <div class="cmp-table__row cmp-table__row--head" role="row">
+          <span role="columnheader">Capability</span>
+          <span role="columnheader">Albireo</span>
+          <span role="columnheader">Sakana Fugu (Japan)</span>
+          <span role="columnheader">Devin Fusion</span>
+          <span role="columnheader">Copilot Fusion</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Architecture</span>
+          <span role="cell"><strong>Lead + Sidekick</strong> boundary routing + stumble escalation + dual-context ADE</span>
+          <span role="cell"><strong>Conductor / TRINITY</strong> (Thinker + Worker + Verifier pool)</span>
+          <span role="cell"><strong>Dual-agent Lead + Sidekick</strong> with compaction swaps</span>
+          <span role="cell"><strong>HydraFusion</strong> (Single / Cascade / Critique router)</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Pick your exact models</span>
+          <span role="cell"><strong>Yes</strong> — 6 star pairs, 13 Lab Constellations, 15×15 custom <code class="inline-code">sky</code></span>
+          <span role="cell">No — fixed opaque pool (Fugu / Fugu Ultra)</span>
+          <span role="cell">Limited curated pairings inside Devin</span>
+          <span role="cell">No — effort slider only (Standard / High / Max)</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Use inside Claude Code / Codex / OpenCode</span>
+          <span role="cell"><strong>Yes</strong> — native <code class="inline-code">/v1/messages</code> &amp; <code class="inline-code">/v1/chat/completions</code></span>
+          <span role="cell">OpenAI-compatible API endpoint</span>
+          <span role="cell">No — Devin Cloud / Desktop / CLI only</span>
+          <span role="cell">No — GitHub Copilot surfaces only</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Bring your own keys &amp; subscriptions</span>
+          <span role="cell"><strong>Yes</strong> — BYOK (0% markup) + <code class="inline-code">albireo-connect</code> local plan bridge</span>
+          <span role="cell">No — Sakana hosted billing only</span>
+          <span role="cell">No — Devin subscription &amp; ACUs only</span>
+          <span role="cell">No — GitHub Copilot plan only</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Single-lab data control</span>
+          <span role="cell"><strong>Yes</strong> — 13 Constellations (Anthropic, OpenAI, Google, Meta, Z.ai, Qwen…)</span>
+          <span role="cell">No — cross-provider frontier pool</span>
+          <span role="cell">Partial (fixed pairings)</span>
+          <span role="cell">Admin allowlist only</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Free tier</span>
+          <span role="cell"><strong>Yes (€0)</strong> — <code class="inline-code">albireo/free</code> on free models</span>
+          <span role="cell">No</span>
+          <span role="cell">No (from $20/mo)</span>
+          <span role="cell">Limited free quota</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="fugu" aria-labelledby="fugu-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Albireo vs Sakana Fugu (Japan)</p>
+          <h2 id="fugu-h">Fugu proved multi-model fusion beats monoliths. <span class="muted">Albireo makes it transparent and yours.</span></h2>
+          <p class="t-lead">Tokyo-based Sakana AI built <strong>Fugu</strong> and <strong>Fugu Ultra</strong> (on their ICLR 2026 <em>TRINITY</em> and <em>Conductor</em> research) to coordinate Thinker, Worker, and Verifier models behind one OpenAI-compatible API—scoring ~73.7 on SWE-bench Pro.</p>
+        </div>
+        <div class="span-6 start-7 stack-6">
+          <article class="card">
+            <h3>Where Sakana Fugu shines</h3>
+            <p>Strong out-of-the-box collaborative verification on hard reasoning and SWE-bench tasks without needing to configure individual models, plus sovereign Japanese orchestration research.</p>
+          </article>
+          <article class="card">
+            <h3>Where Albireo differs</h3>
+            <ul class="checks">
+              <li><strong>No black box:</strong> You see and choose the exact Lead and Sidekick—and every response header tells you which model ran and why.</li>
+              <li><strong>Built for coding harnesses:</strong> Native Anthropic <code class="inline-code">/v1/messages</code> for Claude Code (preserving <code class="inline-code">cache_control</code> and <code class="inline-code">thinking</code> blocks) alongside OpenAI endpoints.</li>
+              <li><strong>Bring your own keys &amp; subscriptions:</strong> Run your own OpenRouter/lab keys or your Claude/ChatGPT plan with automatic credit failover.</li>
+              <li><strong>37–65% transparent savings:</strong> Clear per-pair rates from €0.10/M, plus €15/€35/€75 subscriptions with 2.7×–4× usage value.</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="devin-copilot" aria-labelledby="dc-h">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Albireo vs Devin Fusion &amp; Copilot Fusion</p>
+        <h2 id="dc-h">Same core breakthroughs—without the walled garden.</h2>
+        <p>Devin Fusion pioneered separate cached Lead + Sidekick contexts and compaction-boundary swaps. GitHub Copilot Fusion (HydraFusion) proved boundary routing and cascades cut costs 36–67%. Both lock you into one vendor's app.</p>
+      </div>
+      <div class="grid byo-cards">
+        <article class="card span-4">
+          <h3>vs. Devin Fusion</h3>
+          <p>Devin keeps Fusion inside Devin Cloud, Desktop, and CLI. Albireo gives you the same Lead + Sidekick split inside <strong>Claude Code, Codex CLI, OpenCode, Cursor, Cline, and our own Cloud workspace</strong>—with 15 Leads × 15 Sidekicks instead of a handful of fixed pairs.</p>
+        </article>
+        <article class="card span-4">
+          <h3>vs. GitHub Copilot Fusion</h3>
+          <p>Copilot Fusion hides which models run behind Standard / High / Max and only works inside GitHub Copilot. Albireo lets you pick <strong>exact pairs or single-lab Constellations</strong>, inspect every routed turn, and use your own keys or subscriptions.</p>
+        </article>
+        <article class="card span-4">
+          <h3>vs. OpenRouter Auto</h3>
+          <p>Generic routers swap models blindly per prompt, breaking prompt caches and hurting coding loops. Albireo keeps mechanical tool continuations sticky on the warm model, escalates on test failures/stumbles, and compacts context off the hot path.</p>
+        </article>
+      </div>
+      <p class="byo-link"><a class="link" href="models.html">Explore all 15 Leads &amp; 15 Sidekicks</a> · <a class="link" href="pricing.html#constellations">See all 13 Constellations</a></p>
+    </div>
+  </section>
+</main>
+
+<!--CLOSE h="Fusion without the lock-in" p="Bring your own key on Free, or start with Starter (€15), Pro (€35) or Ultra (€75)."-->
+{{FOOTER}}
+</body>
+</html>

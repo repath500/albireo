@@ -11,7 +11,7 @@ interface Env {
   ENCRYPTION_KEY: string; // base64, 32 bytes
 }
 
-const PLANS = new Set(["pro", "ultra", "credits"]);
+const PLANS = new Set(["starter", "pro", "ultra", "credits"]);
 const PROVIDERS = new Set(["openrouter"]);
 
 function makeAuth(env: Env) {

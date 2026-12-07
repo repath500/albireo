@@ -633,3 +633,34 @@ main > section.blog, main > section.auth, main > section.acct { padding-top: cal
 .u-role--lead { background: rgba(200, 138, 30, .18); color: #8c5a08; }
 .acct__test { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
 @media (max-width: 639px) { .acct__usage li { grid-template-columns: auto minmax(0, 1fr); } .acct__usage li > :last-child { grid-column: 1 / -1; } }
+
+/* ================= Models catalog (15+15) & Compare Fusion ================= */
+.models-jumps { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
+.rate-table--catalog .rate-table__row { grid-template-columns: 44px 1.35fr 2fr 88px 88px; }
+@media (max-width: 1023px) {
+  .rate-table--catalog .rate-table__row { grid-template-columns: 36px 1.2fr 1.6fr 78px 78px; }
+  .rate-table--catalog .rate-table__row > :nth-child(4) { display: block; }
+}
+@media (max-width: 639px) {
+  .rate-table--catalog .rate-table__row { grid-template-columns: minmax(0, 1fr) auto; gap: 6px var(--s-3); }
+  .rate-table--catalog .rate-table__row > .id { display: none; }
+  .rate-table--catalog .rate-table__row > :nth-child(2) { grid-column: 1 / -1; grid-row: 1; }
+  .rate-table--catalog .rate-table__row > :nth-child(3) { grid-column: 1 / -1; grid-row: 2; color: var(--muted); font-size: 14px; }
+  .rate-table--catalog .rate-table__row > :nth-child(4) { grid-column: 1; grid-row: 3; text-align: left; }
+  .rate-table--catalog .rate-table__row > :nth-child(5) { grid-column: 2; grid-row: 3; text-align: right; }
+  .rate-table--catalog .rate-table__row > :nth-child(4)::before { content: "in "; opacity: .65; }
+  .rate-table--catalog .rate-table__row > :nth-child(5)::before { content: "out "; opacity: .65; }
+}
+
+.cmp-table { display: grid; margin-top: var(--s-7); border-top: 1px solid rgba(244, 239, 230, .16); }
+.cmp-table__row { display: grid; grid-template-columns: 160px repeat(4, minmax(0, 1fr)); gap: var(--s-4); padding: var(--s-4) 0; border-bottom: 1px solid rgba(244, 239, 230, .12); font-size: 14px; line-height: 1.5; }
+.cmp-table__row--head { font: 500 12px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--p-inv-muted); }
+.cmp-k { font-weight: 500; color: #e3b35a; }
+@media (max-width: 1023px) {
+  .cmp-table__row--head { display: none; }
+  .cmp-table__row { grid-template-columns: 1fr; gap: var(--s-2); padding: var(--s-5) 0; }
+  .cmp-table__row > :nth-child(2)::before { content: "Albireo: "; font-weight: 600; color: #e3b35a; }
+  .cmp-table__row > :nth-child(3)::before { content: "Sakana Fugu: "; font-weight: 600; color: var(--p-inv-muted); }
+  .cmp-table__row > :nth-child(4)::before { content: "Devin Fusion: "; font-weight: 600; color: var(--p-inv-muted); }
+  .cmp-table__row > :nth-child(5)::before { content: "Copilot Fusion: "; font-weight: 600; color: var(--p-inv-muted); }
+}
