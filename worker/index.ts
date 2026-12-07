@@ -1,5 +1,7 @@
-// Albireo Worker: static site from ./public, plus /api for auth (Better Auth on D1) and account data.
+// Albireo Worker: static site from ./public, /api for auth & account data, and /v1 for the Fusion Gateway.
 import { betterAuth } from "better-auth";
+import { EFFORTS, SKY_MODELS } from "./catalog";
+import { handleGateway, runAccountTest } from "./gateway";
 
 interface Env {
   DB: D1Database;
@@ -72,7 +74,7 @@ async function readJson(req: Request): Promise<Record<string, unknown>> {
 }
 
 /* ---------- account API ---------- */
-async function account(req: Request, env: Env, url: URL): Promise<Response> {
+async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL): Promise<Response> {
   const auth = makeAuth(env);
   const path = url.pathname;
 
@@ -104,12 +106,56 @@ async function account(req: Request, env: Env, url: URL): Promise<Response> {
       `SELECT provider, last4, updatedAt FROM provider_key WHERE userId = ?`,
     ).bind(userId).all();
     const waitlist = await env.DB.prepare(`SELECT plan, createdAt FROM waitlist WHERE userId = ?`).bind(userId).all();
+    const sky = await env.DB.prepare(
+      `SELECT leadModel, sidekickModel, effort, updatedAt FROM custom_pair WHERE userId = ?`,
+    ).bind(userId).first();
+    const usageStats = await env.DB.prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN role = 'sidekick' THEN 1 ELSE 0 END) AS sidekickCalls,
+              SUM(CASE WHEN role = 'lead' THEN 1 ELSE 0 END) AS leadCalls
+       FROM usage_log WHERE userId = ?`,
+    ).bind(userId).first();
+    const recentUsage = await env.DB.prepare(
+      `SELECT pair, role, model, reason, status, createdAt FROM usage_log WHERE userId = ? ORDER BY createdAt DESC LIMIT 8`,
+    ).bind(userId).all();
     return json({
       user: { id: userId, name: session.user.name, email: session.user.email, createdAt: session.user.createdAt },
       keys: keys.results,
       providerKeys: providers.results,
       waitlist: waitlist.results,
+      sky: sky || { leadModel: "anthropic/claude-sonnet-5.5", sidekickModel: "qwen/qwen4-35b-a3b", effort: "medium" },
+      skyModels: SKY_MODELS,
+      usage: {
+        total: Number((usageStats as Record<string, unknown> | null)?.total ?? 0),
+        sidekickCalls: Number((usageStats as Record<string, unknown> | null)?.sidekickCalls ?? 0),
+        leadCalls: Number((usageStats as Record<string, unknown> | null)?.leadCalls ?? 0),
+        recent: recentUsage.results,
+      },
     });
+  }
+
+  if (path === "/api/sky" && req.method === "PUT") {
+    const body = await readJson(req);
+    const lead = String(body.leadModel || "").trim();
+    const sidekick = String(body.sidekickModel || "").trim();
+    const effort = String(body.effort || "medium").toLowerCase();
+    if (!lead.includes("/") || !sidekick.includes("/") || lead.length > 120 || sidekick.length > 120) {
+      return json({ error: "model" }, 400);
+    }
+    if (!EFFORTS.has(effort)) return json({ error: "effort" }, 400);
+    await env.DB.prepare(
+      `INSERT INTO custom_pair (userId, leadModel, sidekickModel, effort, updatedAt)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (userId) DO UPDATE SET leadModel = excluded.leadModel,
+         sidekickModel = excluded.sidekickModel, effort = excluded.effort, updatedAt = excluded.updatedAt`,
+    ).bind(userId, lead, sidekick, effort, now()).run();
+    return json({ ok: true, leadModel: lead, sidekickModel: sidekick, effort });
+  }
+
+  if (path === "/api/test-gateway" && req.method === "POST") {
+    const body = await readJson(req);
+    const pair = String(body.pair || "albireo/free");
+    return runAccountTest(env, ctx, userId, pair);
   }
 
   if (path === "/api/keys" && req.method === "POST") {
@@ -160,14 +206,22 @@ async function account(req: Request, env: Env, url: URL): Promise<Response> {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname.startsWith("/v1/")) {
+      try {
+        return await handleGateway(req, env, ctx, url);
+      } catch (err) {
+        console.error("gateway error", err);
+        return json({ error: { message: "Gateway error", type: "server_error" } }, 500);
+      }
+    }
     if (url.pathname.startsWith("/api/auth/")) {
       return makeAuth(env).handler(req);
     }
     if (url.pathname.startsWith("/api/")) {
       try {
-        return await account(req, env, url);
+        return await account(req, env, ctx, url);
       } catch (err) {
         console.error("api error", err);
         return json({ error: "server" }, 500);

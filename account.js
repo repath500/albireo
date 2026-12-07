@@ -96,8 +96,57 @@ if (acct) {
     if (or) $('[data-or-last4]').textContent = or.last4;
     me.waitlist.forEach((w) => {
       const b = acct.querySelector(`[data-plan="${w.plan}"]`);
-      if (b) { b.disabled = true; b.textContent += ' · requested'; }
+      if (b && !b.disabled) { b.disabled = true; b.textContent += ' · requested'; }
     });
+
+    // Populate custom `sky` pair selects once
+    const leadSel = $('[name="leadModel"]');
+    const sideSel = $('[name="sidekickModel"]');
+    if (leadSel && sideSel && !leadSel.options.length && Array.isArray(me.skyModels)) {
+      me.skyModels.forEach((m) => {
+        leadSel.add(new Option(m, m));
+        sideSel.add(new Option(m, m));
+      });
+    }
+    if (me.sky && leadSel && sideSel) {
+      if (![...leadSel.options].some((o) => o.value === me.sky.leadModel)) leadSel.add(new Option(me.sky.leadModel, me.sky.leadModel));
+      if (![...sideSel.options].some((o) => o.value === me.sky.sidekickModel)) sideSel.add(new Option(me.sky.sidekickModel, me.sky.sidekickModel));
+      leadSel.value = me.sky.leadModel;
+      sideSel.value = me.sky.sidekickModel;
+      const effSel = $('[name="effort"]');
+      if (effSel) effSel.value = me.sky.effort || 'medium';
+    }
+
+    // Live routing & usage stats
+    if (me.usage) {
+      const tot = me.usage.total || 0;
+      const side = me.usage.sidekickCalls || 0;
+      const lead = me.usage.leadCalls || 0;
+      const tEl = $('[data-u-total]'); if (tEl) tEl.textContent = String(tot);
+      const sEl = $('[data-u-side]'); if (sEl) sEl.textContent = tot ? `${Math.round((side / tot) * 100)}%` : '—';
+      const lEl = $('[data-u-lead]'); if (lEl) lEl.textContent = String(lead);
+      const uList = $('[data-usage-list]');
+      if (uList) {
+        uList.innerHTML = '';
+        if (!me.usage.recent || !me.usage.recent.length) {
+          const li = document.createElement('li'); li.className = 'acct__empty'; li.textContent = 'No gateway calls yet.'; uList.append(li);
+        } else {
+          me.usage.recent.forEach((row) => {
+            const li = document.createElement('li');
+            const badge = document.createElement('span');
+            badge.className = row.role === 'lead' ? 'u-role u-role--lead' : 'u-role';
+            badge.textContent = row.role;
+            const info = document.createElement('code');
+            info.textContent = `${row.pair} → ${row.model}`;
+            const st = document.createElement('span');
+            st.className = 'muted';
+            st.textContent = `${row.reason.replace('_', ' ')} · ${row.status}`;
+            li.append(badge, info, st);
+            uList.append(li);
+          });
+        }
+      }
+    }
   };
 
   const load = async () => {
@@ -133,6 +182,37 @@ if (acct) {
     $('[data-plans-status]').textContent = r.ok ? 'Request saved. We will email you when billing opens.' : 'Could not save that request.';
     load();
   }));
+  const skyForm = $('[data-sky]');
+  if (skyForm) {
+    skyForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const status = $('[data-sky-status]');
+      const fd = Object.fromEntries(new FormData(skyForm));
+      status.textContent = 'Saving…';
+      const r = await api('/api/sky', { method: 'PUT', body: fd });
+      status.textContent = r.ok ? 'Saved. Use model ID albireo/sky.' : 'Could not save sky pair.';
+      if (r.ok) load();
+    });
+  }
+
+  const testBtn = $('[data-test-gw]');
+  if (testBtn) {
+    testBtn.addEventListener('click', async () => {
+      const status = $('[data-test-status]');
+      testBtn.disabled = true;
+      status.textContent = 'Routing test call via albireo/free…';
+      const r = await api('/api/test-gateway', { method: 'POST', body: { pair: 'albireo/free' } });
+      testBtn.disabled = false;
+      if (r.ok && r.data && r.data.ok) {
+        status.textContent = `OK (${r.data.routed.role} → ${r.data.routed.model}): "${r.data.reply}"`;
+        load();
+      } else {
+        const msg = (r.data && (r.data.message || r.data.error)) || `Error ${r.status}`;
+        status.textContent = msg;
+      }
+    });
+  }
+
   $('[data-signout]').addEventListener('click', async () => { await api('/api/auth/sign-out', { method: 'POST', body: {} }); location.href = 'index.html'; });
 
   load();

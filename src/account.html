@@ -50,7 +50,7 @@
           <p class="t-small muted"><a class="link" href="https://openrouter.ai/settings/keys">Create an OpenRouter key</a></p>
         </article>
 
-        <article class="acct__card">
+        <article class="acct__card" id="plans">
           <h2>Plans</h2>
           <p>Billing opens soon. Ask for a plan and we will email you when it is ready.</p>
           <div class="acct__plans">
@@ -61,13 +61,57 @@
           <p class="t-small muted" data-plans-status role="status"></p>
         </article>
 
+        <article class="acct__card">
+          <h2>Custom pair (<code class="inline-code">albireo/sky</code>)</h2>
+          <p>Mix any Lead and Sidekick from OpenRouter and pick your default reasoning effort.</p>
+          <form class="acct__sky" data-sky>
+            <div class="field">
+              <label for="sky-lead">Lead model</label>
+              <select id="sky-lead" name="leadModel"></select>
+            </div>
+            <div class="field">
+              <label for="sky-side">Sidekick model</label>
+              <select id="sky-side" name="sidekickModel"></select>
+            </div>
+            <div class="field">
+              <label for="sky-effort">Default reasoning</label>
+              <select id="sky-effort" name="effort">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+            <button class="btn btn--primary" type="submit">Save sky pair</button>
+            <p class="t-small muted" data-sky-status role="status"></p>
+          </form>
+        </article>
+
+        <article class="acct__card">
+          <h2>Live routing &amp; usage</h2>
+          <p>Recent calls routed through the Albireo gateway on your keys.</p>
+          <div class="acct__stats">
+            <div><span>Total calls</span><b data-u-total>0</b></div>
+            <div><span>Sidekick share</span><b data-u-side>—</b></div>
+            <div><span>Lead escalations</span><b data-u-lead>0</b></div>
+          </div>
+          <ul class="acct__usage" data-usage-list></ul>
+        </article>
+
         <article class="acct__card acct__card--setup">
           <h2>Set up your tool</h2>
-          <pre class="codeblock"><span class="c"># Claude Code</span>
+          <pre class="codeblock"><span class="c"># Claude Code (Anthropic Messages)</span>
 export ANTHROPIC_BASE_URL=<span class="k">"https://albireo.founder2app.workers.dev"</span>
 export ANTHROPIC_AUTH_TOKEN=<span class="k">"alb_…"</span>
-export ANTHROPIC_MODEL=<span class="k">"albireo/free"</span></pre>
-          <p class="t-small muted">The gateway is still in build; keys will work there when it opens.</p>
+export ANTHROPIC_MODEL=<span class="k">"albireo/free"</span>
+
+<span class="c"># OpenCode, Cursor, Cline, Aider (OpenAI Chat)</span>
+export OPENAI_BASE_URL=<span class="k">"https://albireo.founder2app.workers.dev/v1"</span>
+export OPENAI_API_KEY=<span class="k">"alb_…"</span>
+<span class="c"># Model: albireo/free · albireo/vega · albireo/anthropic-i · albireo/sky</span></pre>
+          <div class="acct__test">
+            <button class="btn btn--primary" type="button" data-test-gw>Test gateway now</button>
+            <p class="t-small muted" data-test-status role="status"></p>
+          </div>
         </article>
       </div>
     </div>

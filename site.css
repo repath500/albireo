@@ -605,3 +605,31 @@ main > section.blog, main > section.auth, main > section.acct { padding-top: cal
   .app.ui { height: 480px; }
 }
 @media (min-width: 640px) and (max-width: 1023px) { .app.ui { height: 640px; } }
+
+/* ================= Constellations light table & Account gateway widgets ================= */
+.rate-table--light .rate-table__row { border-bottom-color: var(--line); }
+.rate-table--light .rate-table__row--head { color: var(--muted); }
+.rate-table--light .id { color: #111622; }
+.rate-table--light .sv { background: rgba(200, 138, 30, .14); color: #8c5a08; }
+.rate-table--const .rate-table__row { grid-template-columns: 164px 1.15fr 1.15fr 1fr 68px 80px 80px; }
+@media (max-width: 1023px) { .rate-table--const .rate-table__row { grid-template-columns: 148px 1fr 1fr 64px 76px 76px; } }
+@media (max-width: 639px) {
+  .rate-table--const .rate-table__row { grid-template-columns: minmax(0, 1fr) auto; }
+  .rate-table--light .rate-table__row > :nth-child(6)::before,
+  .rate-table--light .rate-table__row > :nth-child(7)::before { color: var(--muted); }
+}
+
+.acct__sky { display: grid; gap: var(--s-3); }
+.acct__sky .field { display: grid; gap: 6px; }
+.acct__sky select { height: 46px; padding: 0 12px; border: 1px solid color-mix(in oklab, #111622 18%, transparent); border-radius: 6px; background: #fff; font: 400 14px var(--font-mono); color: #111622; width: 100%; }
+.acct__stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); padding: var(--s-4); background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+.acct__stats > div { display: grid; gap: 2px; }
+.acct__stats span { font-size: 12px; color: var(--muted); }
+.acct__stats b { font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1.1; }
+.acct__usage { list-style: none; margin: 0; padding: 0; display: grid; }
+.acct__usage li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; padding: var(--s-2) 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+.acct__usage code { font: 400 12px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.u-role { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: 4px; background: rgba(20, 70, 184, .12); color: #1446b8; font: 500 11px/1 var(--font-mono); text-transform: uppercase; }
+.u-role--lead { background: rgba(200, 138, 30, .18); color: #8c5a08; }
+.acct__test { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+@media (max-width: 639px) { .acct__usage li { grid-template-columns: auto minmax(0, 1fr); } .acct__usage li > :last-child { grid-column: 1 / -1; } }

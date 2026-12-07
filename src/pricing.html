@@ -50,7 +50,7 @@
           <h3>Pro</h3>
           <p class="plan__for">For daily solo coding</p>
           <p class="price"><span class="t-stat">€35</span><span class="muted">a month</span></p>
-          <a class="btn btn--secondary" href="mailto:hello@albireo.example?subject=Albireo%20Pro">Request Pro</a>
+          <a class="btn btn--secondary" href="account.html#plans">Request Pro</a>
           <ul class="checks">
             <li>€100 of usage each month</li>
             <li>mira, altair and vega</li>
@@ -62,7 +62,7 @@
           <h3>Ultra</h3>
           <p class="plan__for">For long agent runs</p>
           <p class="price"><span class="t-stat">€75</span><span class="muted">a month</span></p>
-          <a class="btn btn--secondary" href="mailto:hello@albireo.example?subject=Albireo%20Ultra">Request Ultra</a>
+          <a class="btn btn--secondary" href="account.html#plans">Request Ultra</a>
           <ul class="checks">
             <li>€300 of usage each month</li>
             <li>Everything in Pro, plus deneb</li>
@@ -150,6 +150,32 @@
         <div class="rate-table__row" role="row"><span role="cell" class="id">sky</span><span role="cell">Any Lead</span><span role="cell">Any Sidekick</span><span role="cell">Custom pair</span><span role="cell" class="sv">·</span><span role="cell" class="n">Per model</span><span role="cell" class="n">Per model</span></div>
       </div>
       <p class="t-small rates__how" id="reasoning">Every pair runs at low, medium or high reasoning, with no reasoning-off mode. Reasoning tokens bill as output at the pair's rate.</p>
+    </div>
+  </section>
+
+  <section class="section" id="constellations" aria-labelledby="const-h">
+    <div class="wrap">
+      <div class="grid">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Constellations</p>
+        <h2 class="span-6" id="const-h">Single-lab editions. <span class="muted">Same family, Lead and Sidekick.</span></h2>
+        <p class="span-5 start-8 t-small rates__how">Prefer to keep prompts inside one lab? Each Constellation pairs a flagship and a fast companion from the same lab, priced with the same 30/70 formula plus 10% margin. Model ID: <code class="inline-code">albireo/&lt;edition&gt;</code>.</p>
+      </div>
+      <div class="rate-table rate-table--light rate-table--const" role="table" aria-label="Constellations single-lab editions">
+        <div class="rate-table__row rate-table__row--head" role="row"><span role="columnheader">Model ID</span><span role="columnheader">Lead</span><span role="columnheader">Sidekick</span><span role="columnheader">Lab</span><span role="columnheader">Saves</span><span role="columnheader">Input</span><span role="columnheader">Output</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">anthropic-i</span><span role="cell" class="m">{{i:claude-color}}Opus 5.5</span><span role="cell" class="m">{{i:claude-color}}Haiku 5.5</span><span role="cell">Anthropic</span><span role="cell" class="sv">−65%</span><span role="cell" class="n">€1.25</span><span role="cell" class="n">€6.05</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">anthropic-ii</span><span role="cell" class="m">{{i:claude-color}}Fable 5.2</span><span role="cell" class="m">{{i:claude-color}}Sonnet 5.5</span><span role="cell">Anthropic</span><span role="cell" class="sv">−48%</span><span role="cell" class="n">€3.65</span><span role="cell" class="n">€18.10</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">openai-i</span><span role="cell" class="m">{{i:openai}}GPT-6.2 Astra</span><span role="cell" class="m">{{i:openai}}GPT-6.1 Terra</span><span role="cell">OpenAI</span><span role="cell" class="sv">−57%</span><span role="cell" class="n">€2.95</span><span role="cell" class="n">€14.75</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">openai-ii</span><span role="cell" class="m">{{i:openai}}GPT-6.2 Sol</span><span role="cell" class="m">{{i:openai}}GPT-6 Luna</span><span role="cell">OpenAI</span><span role="cell" class="sv">−63%</span><span role="cell" class="n">€0.65</span><span role="cell" class="n">€3.20</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">google-i</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Neon</span><span role="cell" class="m">{{i:gemini-color}}Hydrogen</span><span role="cell">Google</span><span role="cell" class="sv">−28%</span><span role="cell" class="n">€1.90</span><span role="cell" class="n">€9.30</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">google-ii</span><span role="cell" class="m">{{i:gemini-color}}Hydrogen</span><span role="cell" class="m">{{i:gemini-color}}3.5 Flash-Lite</span><span role="cell">Google</span><span role="cell" class="sv">−41%</span><span role="cell" class="n">€0.65</span><span role="cell" class="n">€3.85</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">meta-i</span><span role="cell" class="m">{{i:meta-color}}Muse Wonder</span><span role="cell" class="m">{{i:meta-color}}Muse Spark 1.3</span><span role="cell">Meta</span><span role="cell" class="sv">−51%</span><span role="cell" class="n">€2.00</span><span role="cell" class="n">€8.55</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">meta-ii</span><span role="cell" class="m">{{i:meta-color}}Muse Spark 1.3</span><span role="cell" class="m">{{i:meta-color}}Muse Ember</span><span role="cell">Meta</span><span role="cell" class="sv">−58%</span><span role="cell" class="n">€0.45</span><span role="cell" class="n">€1.55</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">zai-i</span><span role="cell" class="m">{{i:zai}}GLM 5.4</span><span role="cell" class="m">{{i:zai}}GLM 5.3 Flash</span><span role="cell">Z.ai</span><span role="cell" class="sv">−65%</span><span role="cell" class="n">€0.40</span><span role="cell" class="n">€1.20</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">qwen-i</span><span role="cell" class="m">{{i:qwen-color}}Qwen4 Max</span><span role="cell" class="m">{{i:qwen-color}}Qwen4 35B A3B</span><span role="cell">Qwen</span><span role="cell" class="sv">−62%</span><span role="cell" class="n">€0.45</span><span role="cell" class="n">€1.40</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">minimax-i</span><span role="cell" class="m">{{i:minimax-color}}MiniMax M4</span><span role="cell" class="m">{{i:minimax-color}}M3.1 Flash</span><span role="cell">MiniMax</span><span role="cell" class="sv">−53%</span><span role="cell" class="n">€0.35</span><span role="cell" class="n">€1.25</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">tencent-i</span><span role="cell" class="m">{{i:hunyuan-color}}Hy4</span><span role="cell" class="m">{{i:hunyuan-color}}Hy4 Flash</span><span role="cell">Tencent</span><span role="cell" class="sv">−54%</span><span role="cell" class="n">€0.20</span><span role="cell" class="n">€0.50</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">thinking-machines-i</span><span role="cell" class="m">{{p:thinkingmachines}}Inkling 2 Small</span><span role="cell" class="m">{{p:thinkingmachines}}Inkling 2 Mini</span><span role="cell">Thinking Machines</span><span role="cell" class="sv">−42%</span><span role="cell" class="n">€0.10</span><span role="cell" class="n">€0.25</span></div>
+      </div>
     </div>
   </section>
 
