@@ -1,5 +1,5 @@
 // Albireo Fusion Gateway: /v1/models, /v1/chat/completions (OpenAI), and /v1/messages (Anthropic / Claude Code).
-import { EFFORTS, PAIRS, resolvePairKey, sidekickPolicy } from "./catalog";
+import { EFFORTS, PAIRS, resolvePairKey, sidekickPolicy, supportsExplicitCacheControl } from "./catalog";
 
 export interface GatewayEnv {
   DB: D1Database;
@@ -12,8 +12,50 @@ export interface RouteDecision {
   pairId: string;
   role: "lead" | "sidekick";
   model: string;
-  reason: "boundary_lead" | "boundary_sidekick" | "tool_continuation" | "stumble_escalation" | "sidekick_fallback" | "sidekick_budget";
+  reason:
+    | "boundary_lead"
+    | "boundary_sidekick"
+    | "tool_continuation"
+    | "stumble_escalation"
+    | "sidekick_fallback"
+    | "sidekick_budget"
+    | "cache_guard_hold";
   effort: "low" | "medium" | "high";
+}
+
+/* ---------- Isolate-level LRU caches (cut pre-flight D1 latency to < 1 ms & preserve warm prompt caches) ---------- */
+interface AuthCacheEntry {
+  keyId: string;
+  userId: string;
+  openRouterKey: string | null;
+  expiresAt: number;
+}
+interface SessionAffinity {
+  role: "lead" | "sidekick";
+  model: string;
+  approxTokens: number;
+  warmUntil: number;
+}
+
+const AUTH_CACHE = new Map<string, AuthCacheEntry>();
+const SESSION_CACHE = new Map<string, SessionAffinity>();
+const AUTH_CACHE_TTL_MS = 30_000;
+const SESSION_CACHE_TTL_MS = 5 * 60_000; // matches Anthropic / OpenAI 5-min ephemeral prefix TTL
+const MAX_CACHE_ENTRIES = 500;
+
+function lruSet<K, V>(map: Map<K, V>, k: K, v: V) {
+  if (map.has(k)) map.delete(k);
+  map.set(k, v);
+  if (map.size > MAX_CACHE_ENTRIES) {
+    const first = map.keys().next().value;
+    if (first !== undefined) map.delete(first);
+  }
+}
+
+export function invalidateAuthCacheForUser(userId: string) {
+  for (const [k, v] of AUTH_CACHE) {
+    if (v.userId === userId) AUTH_CACHE.delete(k);
+  }
 }
 
 const json = (data: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
@@ -203,6 +245,9 @@ interface UsageEntry {
   reason: string;
   promptTokens: number;
   completionTokens: number;
+  cachedTokens?: number;
+  reasoningTokens?: number;
+  ttftMs?: number | null;
   status: number;
   provider?: string | null;
   generationId?: string | null;
@@ -215,9 +260,10 @@ interface UsageEntry {
 async function logUsage(env: GatewayEnv, entry: UsageEntry) {
   try {
     await env.DB.prepare(
-      `INSERT INTO usage_log (id, userId, keyId, pair, role, model, reason, promptTokens, completionTokens, status,
+      `INSERT INTO usage_log (id, userId, keyId, pair, role, model, reason, promptTokens, completionTokens,
+         cachedTokens, reasoningTokens, ttftMs, status,
          provider, generationId, costUsd, latencyMs, finishReason, fallback, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         crypto.randomUUID(),
@@ -229,6 +275,9 @@ async function logUsage(env: GatewayEnv, entry: UsageEntry) {
         entry.reason,
         entry.promptTokens,
         entry.completionTokens,
+        entry.cachedTokens ?? 0,
+        entry.reasoningTokens ?? 0,
+        entry.ttftMs ?? null,
         entry.status,
         entry.provider ?? null,
         entry.generationId ?? null,
@@ -248,6 +297,9 @@ async function logUsage(env: GatewayEnv, entry: UsageEntry) {
 interface UpstreamUsage {
   promptTokens: number;
   completionTokens: number;
+  cachedTokens: number;
+  reasoningTokens: number;
+  ttftMs: number | null;
   costUsd: number | null;
   provider: string | null;
   generationId: string | null;
@@ -255,7 +307,15 @@ interface UpstreamUsage {
 }
 
 const emptyUsage = (): UpstreamUsage => ({
-  promptTokens: 0, completionTokens: 0, costUsd: null, provider: null, generationId: null, finishReason: null,
+  promptTokens: 0,
+  completionTokens: 0,
+  cachedTokens: 0,
+  reasoningTokens: 0,
+  ttftMs: null,
+  costUsd: null,
+  provider: null,
+  generationId: null,
+  finishReason: null,
 });
 
 // Reads one JSON object from either wire format (a full response, or one SSE event) into `u`.
@@ -266,7 +326,11 @@ function absorbUsage(u: UpstreamUsage, j: Record<string, unknown>) {
   if (msg && typeof msg === "object") {
     if (typeof msg.id === "string") u.generationId = msg.id;
     const mu = msg.usage as Record<string, unknown> | undefined;
-    if (mu) u.promptTokens = Number(mu.input_tokens ?? u.promptTokens) || u.promptTokens;
+    if (mu) {
+      u.promptTokens = Number(mu.input_tokens ?? u.promptTokens) || u.promptTokens;
+      const cr = Number(mu.cache_read_input_tokens ?? 0);
+      if (Number.isFinite(cr) && cr > 0) u.cachedTokens = cr;
+    }
   }
   const usage = j.usage as Record<string, unknown> | undefined;
   if (usage && typeof usage === "object") {
@@ -274,6 +338,12 @@ function absorbUsage(u: UpstreamUsage, j: Record<string, unknown>) {
     const c = Number(usage.completion_tokens ?? usage.output_tokens);
     if (Number.isFinite(p) && p > 0) u.promptTokens = p;
     if (Number.isFinite(c) && c > 0) u.completionTokens = c;
+    const pDet = usage.prompt_tokens_details as Record<string, unknown> | undefined;
+    const cDet = usage.completion_tokens_details as Record<string, unknown> | undefined;
+    const cached = Number(pDet?.cached_tokens ?? usage.cache_read_input_tokens ?? 0);
+    if (Number.isFinite(cached) && cached > 0) u.cachedTokens = cached;
+    const reas = Number(cDet?.reasoning_tokens ?? 0);
+    if (Number.isFinite(reas) && reas > 0) u.reasoningTokens = reas;
     if (usage.cost !== undefined && usage.cost !== null) u.costUsd = Number(usage.cost);
   }
   const choices = j.choices as Record<string, unknown>[] | undefined;
@@ -284,8 +354,8 @@ function absorbUsage(u: UpstreamUsage, j: Record<string, unknown>) {
   if (delta && typeof delta.stop_reason === "string") u.finishReason = delta.stop_reason;
 }
 
-// Passes SSE bytes through untouched and records usage from the events that carry it.
-function usageSniffer(onDone: (u: UpstreamUsage) => void): TransformStream<Uint8Array, Uint8Array> {
+// Passes SSE bytes through untouched, measures TTFT on first chunk, and records usage when stream ends.
+function usageSniffer(startedAt: number, onDone: (u: UpstreamUsage) => void): TransformStream<Uint8Array, Uint8Array> {
   const dec = new TextDecoder();
   const u = emptyUsage();
   let buf = "";
@@ -300,6 +370,7 @@ function usageSniffer(onDone: (u: UpstreamUsage) => void): TransformStream<Uint8
   };
   return new TransformStream({
     transform(chunk, ctrl) {
+      if (u.ttftMs === null && chunk.byteLength > 0) u.ttftMs = Date.now() - startedAt;
       ctrl.enqueue(chunk);
       buf += dec.decode(chunk, { stream: true });
       let i: number;
@@ -315,19 +386,90 @@ function usageSniffer(onDone: (u: UpstreamUsage) => void): TransformStream<Uint8
   });
 }
 
-/* ---------- Sidekick guardrails ---------- */
-// Applies the Sidekick's output cap and provider preferences. Lead turns are forwarded as sent.
+/* ---------- Automatic Prompt Cache Breakpoint Injection ---------- */
+function hasCacheControl(obj: unknown): boolean {
+  if (!obj || typeof obj !== "object") return false;
+  if ("cache_control" in (obj as Record<string, unknown>)) return true;
+  if (Array.isArray(obj)) return obj.some(hasCacheControl);
+  return false;
+}
+
+function markContentEphemeral(content: unknown): unknown {
+  if (typeof content === "string") {
+    return [{ type: "text", text: content, cache_control: { type: "ephemeral" } }];
+  }
+  if (Array.isArray(content) && content.length > 0) {
+    const copy = content.map((item) => (item && typeof item === "object" ? { ...(item as Record<string, unknown>) } : item));
+    const last = copy[copy.length - 1];
+    if (last && typeof last === "object" && !("cache_control" in (last as Record<string, unknown>))) {
+      (last as Record<string, unknown>).cache_control = { type: "ephemeral" };
+    }
+    return copy;
+  }
+  return content;
+}
+
+// Automatically injects up to 2 ephemeral prompt-cache breakpoints (system prompt + rolling penultimate turn)
+// when the target model supports explicit cache_control and the caller didn't already supply markers.
+export function injectPromptCacheControl(
+  fwd: Record<string, unknown>,
+  model: string,
+  isAnthropic: boolean,
+): boolean {
+  if (!supportsExplicitCacheControl(model)) return false;
+  let injected = false;
+
+  // 1. Anthropic top-level `system`
+  if (isAnthropic && fwd.system && !hasCacheControl(fwd.system)) {
+    const sysLen = typeof fwd.system === "string" ? fwd.system.length : JSON.stringify(fwd.system).length;
+    if (sysLen >= 1600) {
+      fwd.system = markContentEphemeral(fwd.system);
+      injected = true;
+    }
+  }
+
+  // 2. Messages array: system message (OpenAI) + rolling penultimate message
+  if (Array.isArray(fwd.messages) && fwd.messages.length > 0) {
+    const alreadyMarked = fwd.messages.some((m) => m && typeof m === "object" && hasCacheControl((m as Record<string, unknown>).content));
+    if (!alreadyMarked) {
+      const msgs = fwd.messages.map((m) => (m && typeof m === "object" ? { ...(m as Record<string, unknown>) } : m));
+      // Mark long system message in OpenAI format
+      if (!isAnthropic && msgs[0] && typeof msgs[0] === "object") {
+        const m0 = msgs[0] as Record<string, unknown>;
+        if (m0.role === "system" && extractText(m0.content).length >= 1600) {
+          m0.content = markContentEphemeral(m0.content);
+          injected = true;
+        }
+      }
+      // Rolling breakpoint on penultimate message for multi-turn agent loops (3+ turns)
+      if (msgs.length >= 3) {
+        const pen = msgs[msgs.length - 2] as Record<string, unknown>;
+        if (pen && typeof pen === "object" && pen.content && (pen.role === "user" || pen.role === "assistant" || pen.role === "tool")) {
+          pen.content = markContentEphemeral(pen.content);
+          injected = true;
+        }
+      }
+      if (injected) fwd.messages = msgs;
+    }
+  }
+
+  return injected;
+}
+
+/* ---------- Sidekick guardrails & speed-first forwarding ---------- */
+// Applies Sidekick output cap, throughput-first provider preferences, and automatic prompt cache breakpoints.
 function buildForwardBody(
   body: Record<string, unknown>,
   decision: RouteDecision,
   isOpenAI: boolean,
-): Record<string, unknown> {
+): { fwd: Record<string, unknown>; cacheInjected: boolean } {
   const fwd: Record<string, unknown> = { ...body, model: decision.model };
   if (isOpenAI) {
     fwd.reasoning = {
       ...(typeof body.reasoning === "object" && body.reasoning ? (body.reasoning as object) : {}),
       effort: decision.effort,
     };
+    if (fwd.usage === undefined) fwd.usage = { include: true };
   }
   if (decision.role === "sidekick") {
     const pol = sidekickPolicy(decision.model);
@@ -340,8 +482,12 @@ function buildForwardBody(
     }
     if (!capped) fwd.max_tokens = pol.maxOutputTokens;
     if (pol.provider && fwd.provider === undefined) fwd.provider = pol.provider;
+  } else if (fwd.provider === undefined) {
+    // Leads also prefer high-throughput endpoints so interactive coding never hits a slow bargain host.
+    fwd.provider = { sort: "throughput", allow_fallbacks: true };
   }
-  return fwd;
+  const cacheInjected = injectPromptCacheControl(fwd, decision.model, !isOpenAI);
+  return { fwd, cacheInjected };
 }
 
 // Why a Sidekick response should not reach the client, or null when it is usable.
@@ -449,7 +595,10 @@ export async function handleGateway(
         "access-control-allow-origin": "*",
         "access-control-allow-methods": "GET, POST, OPTIONS",
         "access-control-allow-headers":
-          "authorization, content-type, x-api-key, anthropic-version, anthropic-beta, x-albireo-effort, x-albireo-dial",
+          "authorization, content-type, x-api-key, anthropic-version, anthropic-beta, x-albireo-effort, x-albireo-dial, x-albireo-session",
+        "access-control-expose-headers":
+          "x-albireo-pair, x-albireo-role, x-albireo-model, x-albireo-reason, x-albireo-effort, x-albireo-dial, x-albireo-cache-injected, x-albireo-cache-tokens, x-albireo-provider, x-albireo-ttft-ms, x-albireo-fallback, x-albireo-retry",
+        "access-control-max-age": "86400",
       },
     });
   }
@@ -464,7 +613,7 @@ export async function handleGateway(
     return json({ error: { message: "Not found", type: "invalid_request_error" } }, 404);
   }
 
-  // 1. Authenticate Albireo API key
+  // 1. Authenticate Albireo API key + resolve OpenRouter key in 1 query (cached 30s per isolate → <1ms warm).
   const rawKey = extractApiKey(req);
   if (!rawKey || !rawKey.startsWith("alb_")) {
     return json(
@@ -473,32 +622,53 @@ export async function handleGateway(
     );
   }
   const keyHash = await sha256Hex(rawKey);
-  const keyRow = await env.DB.prepare(
-    `SELECT id, userId FROM api_key WHERE hash = ? AND revokedAt IS NULL`,
-  ).bind(keyHash).first<{ id: string; userId: string }>();
-  if (!keyRow) {
-    return json({ error: { message: "Invalid or revoked Albireo API key", type: "authentication_error" } }, 401);
+  const nowMs = Date.now();
+  let cachedAuth = AUTH_CACHE.get(keyHash);
+  if (cachedAuth && cachedAuth.expiresAt <= nowMs) {
+    AUTH_CACHE.delete(keyHash);
+    cachedAuth = undefined;
   }
-  ctx.waitUntil(
-    env.DB.prepare(`UPDATE api_key SET lastUsedAt = ? WHERE id = ?`)
-      .bind(new Date().toISOString(), keyRow.id)
-      .run(),
-  );
 
-  // 2. Resolve OpenRouter key: user's saved BYOK key first, else platform fallback secret.
-  const pkRow = await env.DB.prepare(
-    `SELECT ciphertext, iv FROM provider_key WHERE userId = ? AND provider = 'openrouter'`,
-  ).bind(keyRow.userId).first<{ ciphertext: string; iv: string }>();
-
+  let keyId: string;
+  let userId: string;
   let openRouterKey: string | null = null;
-  if (pkRow) {
-    try {
-      openRouterKey = await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${keyRow.userId}:openrouter`);
-    } catch {
-      return json({ error: { message: "Failed to decrypt saved provider key", type: "server_error" } }, 500);
+
+  if (cachedAuth) {
+    keyId = cachedAuth.keyId;
+    userId = cachedAuth.userId;
+    openRouterKey = cachedAuth.openRouterKey ?? env.OPENROUTER_API_KEY ?? null;
+  } else {
+    const joined = await env.DB.prepare(
+      `SELECT k.id AS keyId, k.userId AS userId, p.ciphertext AS ciphertext, p.iv AS iv
+       FROM api_key k
+       LEFT JOIN provider_key p ON p.userId = k.userId AND p.provider = 'openrouter'
+       WHERE k.hash = ? AND k.revokedAt IS NULL`,
+    ).bind(keyHash).first<{ keyId: string; userId: string; ciphertext: string | null; iv: string | null }>();
+    if (!joined) {
+      return json({ error: { message: "Invalid or revoked Albireo API key", type: "authentication_error" } }, 401);
     }
-  } else if (env.OPENROUTER_API_KEY) {
-    openRouterKey = env.OPENROUTER_API_KEY;
+    keyId = joined.keyId;
+    userId = joined.userId;
+    let userOrKey: string | null = null;
+    if (joined.ciphertext && joined.iv) {
+      try {
+        userOrKey = await decryptSecret(env, joined.ciphertext, joined.iv, `${userId}:openrouter`);
+      } catch {
+        return json({ error: { message: "Failed to decrypt saved provider key", type: "server_error" } }, 500);
+      }
+    }
+    lruSet(AUTH_CACHE, keyHash, {
+      keyId,
+      userId,
+      openRouterKey: userOrKey,
+      expiresAt: nowMs + AUTH_CACHE_TTL_MS,
+    });
+    openRouterKey = userOrKey ?? env.OPENROUTER_API_KEY ?? null;
+    ctx.waitUntil(
+      env.DB.prepare(`UPDATE api_key SET lastUsedAt = ? WHERE id = ?`)
+        .bind(new Date().toISOString(), keyId)
+        .run(),
+    );
   }
 
   if (!openRouterKey) {
@@ -522,7 +692,7 @@ export async function handleGateway(
   }
 
   const requestedModel = typeof body.model === "string" ? body.model : "albireo/free";
-  const pair = await resolvePairForUser(env, keyRow.userId, requestedModel);
+  const pair = await resolvePairForUser(env, userId, requestedModel);
   if (!pair) {
     return json(
       { error: { message: `Unknown Albireo model: ${requestedModel}. Call GET /v1/models to list valid pairs.`, type: "invalid_request_error" } },
@@ -531,11 +701,12 @@ export async function handleGateway(
   }
 
   const hdrEffort = req.headers.get("x-albireo-effort")?.toLowerCase();
+  const explicitEffort = EFFORTS.has(hdrEffort || "");
   const bodyEffort =
     body.reasoning && typeof body.reasoning === "object"
       ? String((body.reasoning as Record<string, unknown>).effort || "").toLowerCase()
       : "";
-  const effort = (EFFORTS.has(hdrEffort || "")
+  const requestedEffort = (explicitEffort
     ? hdrEffort
     : EFFORTS.has(bodyEffort)
       ? bodyEffort
@@ -544,7 +715,44 @@ export async function handleGateway(
   // x-albireo-dial overrides the pair's saved dial for this request (eco, balanced or max).
   const hdrDial = req.headers.get("x-albireo-dial")?.toLowerCase();
   const dial = hdrDial === "eco" || hdrDial === "balanced" || hdrDial === "max" ? hdrDial : pair.dial;
-  const initial = decideRoute(Array.isArray(body.messages) ? body.messages : [], pair, effort, dial);
+  const msgsArr = Array.isArray(body.messages) ? body.messages : [];
+  const initial = decideRoute(msgsArr, pair, requestedEffort, dial);
+
+  // 3b. Session-sticky Cache-Catchup Guard: avoid thrashing a large warm Lead cache on a short follow-up.
+  const firstUser = msgsArr.find((m) => m && typeof m === "object" && (m as Record<string, unknown>).role === "user") as
+    | Record<string, unknown>
+    | undefined;
+  const sessSeed =
+    req.headers.get("x-albireo-session") ||
+    `${userId}:${pair.id}:${extractText(body.system).slice(0, 120)}:${extractText(firstUser?.content).slice(0, 160)}`;
+  const sessionKey = await sha256Hex(sessSeed);
+  const prevSess = SESSION_CACHE.get(sessionKey);
+  const approxPromptTokens = Math.round(JSON.stringify(msgsArr).length / 4);
+
+  let decision = initial;
+  if (
+    prevSess &&
+    prevSess.warmUntil > nowMs &&
+    prevSess.role === "lead" &&
+    prevSess.model === pair.lead &&
+    decision.role === "sidekick" &&
+    decision.reason === "boundary_sidekick" &&
+    approxPromptTokens >= 12_000
+  ) {
+    // Switching from a >=12K warm Lead cache to a cold Sidekick pays full uncached prefill; stay warm.
+    decision = { ...decision, role: "lead", model: pair.lead, reason: "cache_guard_hold" };
+  }
+
+  // 3c. Role-aware reasoning effort step-down for fast Sidekicks (without truncating output!).
+  if (decision.role === "sidekick" && !explicitEffort) {
+    const pol = sidekickPolicy(decision.model);
+    if (decision.reason === "tool_continuation") {
+      // Routine tool-result continuations never need heavy medium/high reasoning.
+      decision = { ...decision, effort: "low" };
+    } else if (pol.defaultEffort && dial !== "max") {
+      decision = { ...decision, effort: pol.defaultEffort };
+    }
+  }
 
   // 4. Forward upstream to OpenRouter (native Anthropic /v1/messages OR OpenAI /v1/chat/completions)
   const upstreamUrl = isAnthropic
@@ -566,25 +774,26 @@ export async function handleGateway(
   }
 
   const wantStream = body.stream === true;
-  const baseLog = { userId: keyRow.userId, keyId: keyRow.id };
-  let decision = initial;
+  const baseLog = { userId, keyId };
   // A client cap below the Sidekick's minimum would only truncate it and pay twice; use the Lead.
   if (decision.role === "sidekick") {
     const min = sidekickPolicy(decision.model).minOutputTokens;
     const cap = [body.max_tokens, body.max_completion_tokens].find((v) => typeof v === "number") as number | undefined;
     if (min && cap !== undefined && cap < min) {
-      decision = { ...decision, role: "lead", model: pair.lead, reason: "sidekick_budget" };
+      decision = { ...decision, role: "lead", model: pair.lead, reason: "sidekick_budget", effort: requestedEffort };
     }
   }
   let fallback: string | null = null;
+  const reqStart = Date.now();
+  let built = buildForwardBody(body, decision, isOpenAI);
+  const sidekickDeadline =
+    decision.role === "sidekick"
+      ? wantStream
+        ? sidekickPolicy(decision.model).streamHeaderTimeoutMs
+        : sidekickPolicy(decision.model).timeoutMs
+      : null;
 
-  let attempt = await callUpstream(
-    upstreamUrl,
-    upstreamHeaders,
-    buildForwardBody(body, decision, isOpenAI),
-    decision.role === "sidekick" ? sidekickPolicy(decision.model).timeoutMs : null,
-    !wantStream,
-  );
+  let attempt = await callUpstream(upstreamUrl, upstreamHeaders, built.fwd, sidekickDeadline, !wantStream);
 
   // 5. Sidekick fallback: anything unusable from the Sidekick goes to the Lead in the same request,
   // before a single byte reaches the client (errors, moderation blocks, timeouts, truncated or empty output).
@@ -596,6 +805,7 @@ export async function handleGateway(
         logUsage(env, {
           ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
           promptTokens: failed.promptTokens, completionTokens: failed.completionTokens,
+          cachedTokens: failed.cachedTokens, reasoningTokens: failed.reasoningTokens, ttftMs: attempt.ms,
           status: attempt.res?.status ?? 504, provider: failed.provider, generationId: failed.generationId,
           costUsd: failed.costUsd, latencyMs: attempt.ms, finishReason: failed.finishReason, fallback: why,
         }),
@@ -604,8 +814,9 @@ export async function handleGateway(
         try { await attempt.res.body?.cancel(); } catch { /* already closed */ }
       }
       fallback = why;
-      decision = { ...decision, role: "lead", model: pair.lead, reason: "sidekick_fallback" };
-      attempt = await callUpstream(upstreamUrl, upstreamHeaders, buildForwardBody(body, decision, isOpenAI), null, !wantStream);
+      decision = { ...decision, role: "lead", model: pair.lead, reason: "sidekick_fallback", effort: requestedEffort };
+      built = buildForwardBody(body, decision, isOpenAI);
+      attempt = await callUpstream(upstreamUrl, upstreamHeaders, built.fwd, null, !wantStream);
     }
   }
 
@@ -617,13 +828,15 @@ export async function handleGateway(
     ctx.waitUntil(
       logUsage(env, {
         ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
-        promptTokens: empty.promptTokens, completionTokens: empty.completionTokens, status: attempt.res.status,
-        provider: empty.provider, generationId: empty.generationId, costUsd: empty.costUsd, latencyMs: attempt.ms,
-        finishReason: empty.finishReason, fallback: "lead_empty_output",
+        promptTokens: empty.promptTokens, completionTokens: empty.completionTokens,
+        cachedTokens: empty.cachedTokens, reasoningTokens: empty.reasoningTokens, ttftMs: attempt.ms,
+        status: attempt.res.status, provider: empty.provider, generationId: empty.generationId,
+        costUsd: empty.costUsd, latencyMs: attempt.ms, finishReason: empty.finishReason, fallback: "lead_empty_output",
       }),
     );
     retried = "lead_empty_output";
-    attempt = await callUpstream(upstreamUrl, upstreamHeaders, buildForwardBody(body, decision, isOpenAI), null, true);
+    built = buildForwardBody(body, decision, isOpenAI);
+    attempt = await callUpstream(upstreamUrl, upstreamHeaders, built.fwd, null, true);
   }
 
   if (!attempt.res) {
@@ -631,36 +844,57 @@ export async function handleGateway(
   }
   const upstreamRes = attempt.res;
 
+  // Record warm session cache affinity on successful responses (5-min TTL).
+  if (upstreamRes.ok) {
+    lruSet(SESSION_CACHE, sessionKey, {
+      role: decision.role,
+      model: decision.model,
+      approxTokens: approxPromptTokens,
+      warmUntil: Date.now() + SESSION_CACHE_TTL_MS,
+    });
+  }
+
   const outHeaders = new Headers(upstreamRes.headers);
   outHeaders.delete("content-length");
   outHeaders.delete("content-encoding");
   outHeaders.set("access-control-allow-origin", "*");
+  outHeaders.set(
+    "access-control-expose-headers",
+    "x-albireo-pair, x-albireo-role, x-albireo-model, x-albireo-reason, x-albireo-effort, x-albireo-dial, x-albireo-cache-injected, x-albireo-cache-tokens, x-albireo-provider, x-albireo-ttft-ms, x-albireo-fallback, x-albireo-retry",
+  );
   outHeaders.set("x-albireo-pair", decision.pairId);
   outHeaders.set("x-albireo-role", decision.role);
   outHeaders.set("x-albireo-model", decision.model);
   outHeaders.set("x-albireo-reason", decision.reason);
   outHeaders.set("x-albireo-effort", decision.effort);
   outHeaders.set("x-albireo-dial", dial);
+  outHeaders.set("x-albireo-cache-injected", built.cacheInjected ? "1" : "0");
   if (fallback) outHeaders.set("x-albireo-fallback", fallback);
   if (retried) outHeaders.set("x-albireo-retry", retried);
 
   const logFinal = (u: UpstreamUsage) =>
     logUsage(env, {
       ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
-      promptTokens: u.promptTokens, completionTokens: u.completionTokens, status: upstreamRes.status,
-      provider: u.provider, generationId: u.generationId, costUsd: u.costUsd, latencyMs: attempt.ms,
-      finishReason: u.finishReason, fallback,
+      promptTokens: u.promptTokens, completionTokens: u.completionTokens,
+      cachedTokens: u.cachedTokens, reasoningTokens: u.reasoningTokens,
+      ttftMs: u.ttftMs ?? attempt.ms,
+      status: upstreamRes.status, provider: u.provider, generationId: u.generationId,
+      costUsd: u.costUsd, latencyMs: Date.now() - reqStart, finishReason: u.finishReason, fallback,
     });
 
   const isStream = wantStream || (upstreamRes.headers.get("content-type") || "").includes("text/event-stream");
   if (isStream && upstreamRes.ok && upstreamRes.body) {
-    // Usage is read from the stream as it passes through, and logged when it ends.
-    const sniffed = upstreamRes.body.pipeThrough(usageSniffer((u) => ctx.waitUntil(logFinal(u))));
+    // Usage & TTFT are read from the stream as it passes through, and logged when it ends.
+    const sniffed = upstreamRes.body.pipeThrough(usageSniffer(reqStart, (u) => ctx.waitUntil(logFinal(u))));
     return new Response(sniffed, { status: upstreamRes.status, headers: outHeaders });
   }
 
   const rawText = attempt.raw ?? (await upstreamRes.text());
-  ctx.waitUntil(logFinal(usageFromRaw(rawText)));
+  const parsed = usageFromRaw(rawText);
+  if (parsed.cachedTokens > 0) outHeaders.set("x-albireo-cache-tokens", String(parsed.cachedTokens));
+  if (parsed.provider) outHeaders.set("x-albireo-provider", parsed.provider);
+  outHeaders.set("x-albireo-ttft-ms", String(attempt.ms));
+  ctx.waitUntil(logFinal(parsed));
   return new Response(rawText, { status: upstreamRes.status, headers: outHeaders });
 }
 

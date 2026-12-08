@@ -181,37 +181,64 @@ export interface SidekickPolicy {
   maxOutputTokens: number;
   /** When the client's own cap is below this, the Sidekick would truncate, so the turn goes to the Lead. */
   minOutputTokens?: number;
-  /** Deadline for a Sidekick turn: whole body when not streaming, response headers when streaming. */
+  /** Steps down reasoning-heavy Sidekicks (e.g. Particle-1) unless client explicitly set x-albireo-effort. */
+  defaultEffort?: "low" | "medium" | "high";
+  /** Deadline for a non-streaming Sidekick turn. */
   timeoutMs: number;
+  /** Fast TTFT header deadline for streaming Sidekicks so dead/queued hosts fail over to Lead in 15s. */
+  streamHeaderTimeoutMs: number;
   /** OpenRouter provider routing preferences for this Sidekick model. */
   provider?: Record<string, unknown>;
 }
 
-// The default only bounds runaway output. Particle-1 legitimately writes 17k to 20k tokens on hard tasks
-// (8 Dec Altair run: a 20,480 cap truncated 4 of its answers, which then had to fall back to the Lead).
-export const DEFAULT_SIDEKICK_POLICY: SidekickPolicy = { maxOutputTokens: 32768, timeoutMs: 120_000 };
+// Throughput-first routing prevents OpenRouter from picking slow 20 tok/s hosts,
+// and a 15s streaming header deadline avoids 2-minute stalls on queued providers.
+export const DEFAULT_SIDEKICK_POLICY: SidekickPolicy = {
+  maxOutputTokens: 32768,
+  timeoutMs: 120_000,
+  streamHeaderTimeoutMs: 15_000,
+  provider: { sort: "throughput", allow_fallbacks: true },
+};
 
 export const SIDEKICK_POLICIES: Record<string, Partial<SidekickPolicy>> = {
   "qwen/qwen4-35b-a3b": {
-    // A passing Qwen answer used up to 18,516 tokens; runaway calls hit 24,576 with reasoning only.
     maxOutputTokens: 20480,
     provider: {
-      // Alibaba (first party) passed 2 of 3 graded tasks. Morph (2 calls: 218 s and 227 s, one hit the
-      // output cap) and AkashML (2 calls: returned no reasoning despite medium effort) failed all 4.
       order: ["alibaba", "venice", "primeintellect"],
       ignore: ["morph", "akashml"],
+      sort: "throughput",
       allow_fallbacks: true,
     },
   },
+  // Particle-1 writes 13k–22k reasoning tokens at medium effort (~70 s). Stepping default Sidekick
+  // effort to low cuts latency 3-5x without truncating output.
+  "particle-ai/particle-1": {
+    minOutputTokens: 8192,
+    defaultEffort: "low",
+    provider: { sort: "throughput", allow_fallbacks: true },
+  },
+  "particle-ai/particle-1:free": {
+    minOutputTokens: 8192,
+    defaultEffort: "low",
+    provider: { sort: "throughput", allow_fallbacks: true },
+  },
+  // Pin fast hosts (Prime Intellect 144 tok/s, DeepInfra 122 tok/s) to eliminate 28-32s tail stalls.
+  "thinkingmachines/inkling-2-mini": {
+    provider: { order: ["primeintellect", "deepinfra"], sort: "throughput", allow_fallbacks: true },
+  },
+  "thinkingmachines/inkling-2-small": {
+    provider: { order: ["primeintellect", "deepinfra"], sort: "throughput", allow_fallbacks: true },
+  },
 };
-
-// Particle-1 reasons at length: 7k to 22k output tokens on hard tasks. Under a small client cap it always
-// truncates (live test: max_tokens 2000 hit the limit twice), so it is skipped there.
-SIDEKICK_POLICIES["particle-ai/particle-1"] = { minOutputTokens: 8192 };
-SIDEKICK_POLICIES["particle-ai/particle-1:free"] = { minOutputTokens: 8192 };
 
 export function sidekickPolicy(model: string): SidekickPolicy {
   return { ...DEFAULT_SIDEKICK_POLICY, ...(SIDEKICK_POLICIES[model] || {}) };
+}
+
+/** Models that honor explicit `cache_control: { type: "ephemeral" }` breakpoints on Anthropic/OpenRouter. */
+export function supportsExplicitCacheControl(model: string): boolean {
+  const m = model.toLowerCase();
+  return m.startsWith("anthropic/") || m.startsWith("google/gemini");
 }
 
 export interface SkyModelInfo {

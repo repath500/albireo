@@ -1,7 +1,7 @@
 // Albireo Worker: static site from ./public, /api for auth & account data, and /v1 for the Fusion Gateway.
 import { betterAuth } from "better-auth";
 import { checkSkyGuardrails, DIALS, EFFORTS, SKY_CATALOG, SKY_MODELS, SOURCES } from "./catalog";
-import { handleGateway, runAccountTest } from "./gateway";
+import { handleGateway, invalidateAuthCacheForUser, runAccountTest } from "./gateway";
 
 interface Env {
   DB: D1Database;
@@ -228,6 +228,7 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
   if (del && req.method === "DELETE") {
     await env.DB.prepare(`UPDATE api_key SET revokedAt = ? WHERE id = ? AND userId = ? AND revokedAt IS NULL`)
       .bind(now(), del[1], userId).run();
+    invalidateAuthCacheForUser(userId);
     return json({ ok: true });
   }
 
@@ -246,10 +247,12 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
          ON CONFLICT (userId, provider) DO UPDATE SET ciphertext = excluded.ciphertext, iv = excluded.iv,
            last4 = excluded.last4, updatedAt = excluded.updatedAt`,
       ).bind(crypto.randomUUID(), userId, provider, ciphertext, iv, key.slice(-4), t, t).run();
+      invalidateAuthCacheForUser(userId);
       return json({ ok: true, provider, last4: key.slice(-4) });
     }
     if (req.method === "DELETE") {
       await env.DB.prepare(`DELETE FROM provider_key WHERE userId = ? AND provider = ?`).bind(userId, provider).run();
+      invalidateAuthCacheForUser(userId);
       return json({ ok: true });
     }
   }
