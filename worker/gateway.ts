@@ -1,5 +1,5 @@
 // Albireo Fusion Gateway: /v1/models, /v1/chat/completions (OpenAI), and /v1/messages (Anthropic / Claude Code).
-import { EFFORTS, PAIRS, resolvePairKey } from "./catalog";
+import { EFFORTS, PAIRS, resolvePairKey, sidekickPolicy } from "./catalog";
 
 export interface GatewayEnv {
   DB: D1Database;
@@ -12,7 +12,7 @@ export interface RouteDecision {
   pairId: string;
   role: "lead" | "sidekick";
   model: string;
-  reason: "boundary_lead" | "boundary_sidekick" | "tool_continuation" | "stumble_escalation";
+  reason: "boundary_lead" | "boundary_sidekick" | "tool_continuation" | "stumble_escalation" | "sidekick_fallback";
   effort: "low" | "medium" | "high";
 }
 
@@ -124,7 +124,9 @@ export function decideRoute(
   // 3. New user prompt boundary tuned by Eco / Balanced / Max dial.
   const promptText = extractText(last.content);
   const isFirstTurn = list.filter((m) => m.role === "user").length <= 1;
-  const charThreshold = dial === "eco" ? 1400 : dial === "max" ? 300 : 700;
+  // Balanced: the first prompt of a task is planning, so anything beyond a short ask goes to the Lead.
+  // In the 8 Dec stress runs Qwen solved only 5 of 19 first-turn tasks alone (584 to 646 characters).
+  const charThreshold = dial === "eco" ? 1400 : dial === "max" || isFirstTurn ? 300 : 700;
   if (
     (dial === "max" && isFirstTurn) ||
     (dial !== "eco" && ARCH_RE.test(promptText)) ||
@@ -192,24 +194,30 @@ async function resolvePairForUser(
   return { id: preset.id, lead: preset.lead, sidekick: preset.sidekick, defaultEffort: "medium", dial: "balanced" };
 }
 
-async function logUsage(
-  env: GatewayEnv,
-  entry: {
-    userId: string;
-    keyId: string | null;
-    pair: string;
-    role: string;
-    model: string;
-    reason: string;
-    promptTokens: number;
-    completionTokens: number;
-    status: number;
-  },
-) {
+interface UsageEntry {
+  userId: string;
+  keyId: string | null;
+  pair: string;
+  role: string;
+  model: string;
+  reason: string;
+  promptTokens: number;
+  completionTokens: number;
+  status: number;
+  provider?: string | null;
+  generationId?: string | null;
+  costUsd?: number | null;
+  latencyMs?: number | null;
+  finishReason?: string | null;
+  fallback?: string | null;
+}
+
+async function logUsage(env: GatewayEnv, entry: UsageEntry) {
   try {
     await env.DB.prepare(
-      `INSERT INTO usage_log (id, userId, keyId, pair, role, model, reason, promptTokens, completionTokens, status, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO usage_log (id, userId, keyId, pair, role, model, reason, promptTokens, completionTokens, status,
+         provider, generationId, costUsd, latencyMs, finishReason, fallback, createdAt)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         crypto.randomUUID(),
@@ -222,12 +230,187 @@ async function logUsage(
         entry.promptTokens,
         entry.completionTokens,
         entry.status,
+        entry.provider ?? null,
+        entry.generationId ?? null,
+        entry.costUsd ?? null,
+        entry.latencyMs ?? null,
+        entry.finishReason ?? null,
+        entry.fallback ?? null,
         new Date().toISOString(),
       )
       .run();
   } catch (err) {
     console.error("usage_log write failed", err);
   }
+}
+
+/* ---------- Upstream usage parsing ---------- */
+interface UpstreamUsage {
+  promptTokens: number;
+  completionTokens: number;
+  costUsd: number | null;
+  provider: string | null;
+  generationId: string | null;
+  finishReason: string | null;
+}
+
+const emptyUsage = (): UpstreamUsage => ({
+  promptTokens: 0, completionTokens: 0, costUsd: null, provider: null, generationId: null, finishReason: null,
+});
+
+// Reads one JSON object from either wire format (a full response, or one SSE event) into `u`.
+function absorbUsage(u: UpstreamUsage, j: Record<string, unknown>) {
+  if (typeof j.provider === "string") u.provider = j.provider;
+  if (typeof j.id === "string" && !u.generationId) u.generationId = j.id;
+  const msg = j.message as Record<string, unknown> | undefined; // Anthropic message_start
+  if (msg && typeof msg === "object") {
+    if (typeof msg.id === "string") u.generationId = msg.id;
+    const mu = msg.usage as Record<string, unknown> | undefined;
+    if (mu) u.promptTokens = Number(mu.input_tokens ?? u.promptTokens) || u.promptTokens;
+  }
+  const usage = j.usage as Record<string, unknown> | undefined;
+  if (usage && typeof usage === "object") {
+    const p = Number(usage.prompt_tokens ?? usage.input_tokens);
+    const c = Number(usage.completion_tokens ?? usage.output_tokens);
+    if (Number.isFinite(p) && p > 0) u.promptTokens = p;
+    if (Number.isFinite(c) && c > 0) u.completionTokens = c;
+    if (usage.cost !== undefined && usage.cost !== null) u.costUsd = Number(usage.cost);
+  }
+  const choices = j.choices as Record<string, unknown>[] | undefined;
+  const fr = Array.isArray(choices) && choices[0] ? choices[0].finish_reason : undefined;
+  if (typeof fr === "string") u.finishReason = fr;
+  if (typeof j.stop_reason === "string") u.finishReason = j.stop_reason;
+  const delta = j.delta as Record<string, unknown> | undefined;
+  if (delta && typeof delta.stop_reason === "string") u.finishReason = delta.stop_reason;
+}
+
+// Passes SSE bytes through untouched and records usage from the events that carry it.
+function usageSniffer(onDone: (u: UpstreamUsage) => void): TransformStream<Uint8Array, Uint8Array> {
+  const dec = new TextDecoder();
+  const u = emptyUsage();
+  let buf = "";
+  const scan = (line: string) => {
+    if (!line.startsWith("data:")) return;
+    const data = line.slice(5).trim();
+    if (!data || data === "[DONE]") return;
+    if (!/"usage"|"finish_reason":"|"stop_reason":"|"message_start"|"provider"/.test(data)) return;
+    try {
+      absorbUsage(u, JSON.parse(data) as Record<string, unknown>);
+    } catch { /* partial or non-JSON event */ }
+  };
+  return new TransformStream({
+    transform(chunk, ctrl) {
+      ctrl.enqueue(chunk);
+      buf += dec.decode(chunk, { stream: true });
+      let i: number;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        scan(buf.slice(0, i).trim());
+        buf = buf.slice(i + 1);
+      }
+    },
+    flush() {
+      if (buf) scan(buf.trim());
+      onDone(u);
+    },
+  });
+}
+
+/* ---------- Sidekick guardrails ---------- */
+// Applies the Sidekick's output cap and provider preferences. Lead turns are forwarded as sent.
+function buildForwardBody(
+  body: Record<string, unknown>,
+  decision: RouteDecision,
+  isOpenAI: boolean,
+): Record<string, unknown> {
+  const fwd: Record<string, unknown> = { ...body, model: decision.model };
+  if (isOpenAI) {
+    fwd.reasoning = {
+      ...(typeof body.reasoning === "object" && body.reasoning ? (body.reasoning as object) : {}),
+      effort: decision.effort,
+    };
+  }
+  if (decision.role === "sidekick") {
+    const pol = sidekickPolicy(decision.model);
+    let capped = false;
+    for (const k of ["max_tokens", "max_completion_tokens"]) {
+      if (typeof fwd[k] === "number") {
+        fwd[k] = Math.min(fwd[k] as number, pol.maxOutputTokens);
+        capped = true;
+      }
+    }
+    if (!capped) fwd.max_tokens = pol.maxOutputTokens;
+    if (pol.provider && fwd.provider === undefined) fwd.provider = pol.provider;
+  }
+  return fwd;
+}
+
+// Why a Sidekick response should not reach the client, or null when it is usable.
+// Auth and credit errors (401, 402) are returned as they are: the Lead would fail the same way.
+export function sidekickFailure(status: number, raw: string | null): string | null {
+  if (status === 401 || status === 402) return null;
+  if (status < 200 || status >= 300) return `upstream_${status}`;
+  if (raw === null) return null; // streaming: only the status is known before bytes reach the client
+  let j: Record<string, unknown>;
+  try {
+    j = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return "unparseable_response";
+  }
+  if (j.error) return "upstream_error";
+  if (Array.isArray(j.choices)) {
+    const c = j.choices[0] as Record<string, unknown> | undefined;
+    if (!c) return "no_choices";
+    if (c.finish_reason === "length") return "output_limit";
+    const m = (c.message || {}) as Record<string, unknown>;
+    const hasTools = Array.isArray(m.tool_calls) && m.tool_calls.length > 0;
+    if (!hasTools && !String(m.content ?? "").trim()) return "empty_output";
+    return null;
+  }
+  if (Array.isArray(j.content)) {
+    if (j.stop_reason === "max_tokens") return "output_limit";
+    if (j.content.length === 0) return "empty_output";
+    return null;
+  }
+  return "no_choices";
+}
+
+interface UpstreamAttempt {
+  res: Response | null;
+  raw: string | null;
+  error: string | null;
+  ms: number;
+}
+
+// One upstream call. With a deadline, the timer covers the whole body when not streaming
+// and only the response headers when streaming, so a live stream is never cut off.
+async function callUpstream(
+  url: string,
+  headers: Headers,
+  fwd: Record<string, unknown>,
+  timeoutMs: number | null,
+  readBody: boolean,
+): Promise<UpstreamAttempt> {
+  const ac = new AbortController();
+  const timer = timeoutMs ? setTimeout(() => ac.abort(), timeoutMs) : null;
+  const t0 = Date.now();
+  try {
+    const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(fwd), signal: ac.signal });
+    const raw = readBody ? await res.text() : null;
+    return { res, raw, error: null, ms: Date.now() - t0 };
+  } catch (err) {
+    return { res: null, raw: null, error: ac.signal.aborted ? "sidekick_timeout" : "upstream_unreachable", ms: Date.now() - t0 };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function usageFromRaw(raw: string | null): UpstreamUsage {
+  const u = emptyUsage();
+  if (!raw) return u;
+  try {
+    absorbUsage(u, JSON.parse(raw) as Record<string, unknown>);
+  } catch { /* non-JSON upstream */ }
+  return u;
 }
 
 /* ---------- Public /v1/models ---------- */
@@ -358,20 +541,12 @@ export async function handleGateway(
       ? bodyEffort
       : pair.defaultEffort) as "low" | "medium" | "high";
 
-  const decision = decideRoute(Array.isArray(body.messages) ? body.messages : [], pair, effort, pair.dial);
+  const initial = decideRoute(Array.isArray(body.messages) ? body.messages : [], pair, effort, pair.dial);
 
   // 4. Forward upstream to OpenRouter (native Anthropic /v1/messages OR OpenAI /v1/chat/completions)
   const upstreamUrl = isAnthropic
     ? "https://openrouter.ai/api/v1/messages"
     : "https://openrouter.ai/api/v1/chat/completions";
-
-  const forwardBody: Record<string, unknown> = {
-    ...body,
-    model: decision.model,
-  };
-  if (isOpenAI) {
-    forwardBody.reasoning = { ...(typeof body.reasoning === "object" && body.reasoning ? (body.reasoning as object) : {}), effort: decision.effort };
-  }
 
   const upstreamHeaders = new Headers({
     "content-type": "application/json",
@@ -387,64 +562,93 @@ export async function handleGateway(
     if (ab) upstreamHeaders.set("anthropic-beta", ab);
   }
 
-  const upstreamRes = await fetch(upstreamUrl, {
-    method: "POST",
-    headers: upstreamHeaders,
-    body: JSON.stringify(forwardBody),
-  });
+  const wantStream = body.stream === true;
+  const baseLog = { userId: keyRow.userId, keyId: keyRow.id };
+  let decision = initial;
+  let fallback: string | null = null;
+
+  let attempt = await callUpstream(
+    upstreamUrl,
+    upstreamHeaders,
+    buildForwardBody(body, decision, isOpenAI),
+    decision.role === "sidekick" ? sidekickPolicy(decision.model).timeoutMs : null,
+    !wantStream,
+  );
+
+  // 5. Sidekick fallback: anything unusable from the Sidekick goes to the Lead in the same request,
+  // before a single byte reaches the client (errors, moderation blocks, timeouts, truncated or empty output).
+  if (decision.role === "sidekick") {
+    const why = attempt.res ? sidekickFailure(attempt.res.status, wantStream ? null : attempt.raw) : attempt.error;
+    if (why) {
+      const failed = usageFromRaw(attempt.raw);
+      ctx.waitUntil(
+        logUsage(env, {
+          ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
+          promptTokens: failed.promptTokens, completionTokens: failed.completionTokens,
+          status: attempt.res?.status ?? 504, provider: failed.provider, generationId: failed.generationId,
+          costUsd: failed.costUsd, latencyMs: attempt.ms, finishReason: failed.finishReason, fallback: why,
+        }),
+      );
+      if (attempt.res && wantStream) {
+        try { await attempt.res.body?.cancel(); } catch { /* already closed */ }
+      }
+      fallback = why;
+      decision = { ...decision, role: "lead", model: pair.lead, reason: "sidekick_fallback" };
+      attempt = await callUpstream(upstreamUrl, upstreamHeaders, buildForwardBody(body, decision, isOpenAI), null, !wantStream);
+    }
+  }
+
+  // 6. A Lead reply with no text and no tool calls (seen on 2 of 5 escalations on 8 Dec: reasoning only,
+  // end_turn) is retried once on the Lead. Streams are already reaching the client, so they pass as sent.
+  let retried: string | null = null;
+  if (decision.role === "lead" && !wantStream && attempt.res?.ok && sidekickFailure(200, attempt.raw) === "empty_output") {
+    const empty = usageFromRaw(attempt.raw);
+    ctx.waitUntil(
+      logUsage(env, {
+        ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
+        promptTokens: empty.promptTokens, completionTokens: empty.completionTokens, status: attempt.res.status,
+        provider: empty.provider, generationId: empty.generationId, costUsd: empty.costUsd, latencyMs: attempt.ms,
+        finishReason: empty.finishReason, fallback: "lead_empty_output",
+      }),
+    );
+    retried = "lead_empty_output";
+    attempt = await callUpstream(upstreamUrl, upstreamHeaders, buildForwardBody(body, decision, isOpenAI), null, true);
+  }
+
+  if (!attempt.res) {
+    return json({ error: { message: "Upstream provider unreachable", type: "api_error" } }, 502);
+  }
+  const upstreamRes = attempt.res;
 
   const outHeaders = new Headers(upstreamRes.headers);
+  outHeaders.delete("content-length");
+  outHeaders.delete("content-encoding");
   outHeaders.set("access-control-allow-origin", "*");
   outHeaders.set("x-albireo-pair", decision.pairId);
   outHeaders.set("x-albireo-role", decision.role);
   outHeaders.set("x-albireo-model", decision.model);
   outHeaders.set("x-albireo-reason", decision.reason);
   outHeaders.set("x-albireo-effort", decision.effort);
+  if (fallback) outHeaders.set("x-albireo-fallback", fallback);
+  if (retried) outHeaders.set("x-albireo-retry", retried);
 
-  const isStream = body.stream === true || (upstreamRes.headers.get("content-type") || "").includes("text/event-stream");
-  if (isStream || !upstreamRes.ok) {
-    ctx.waitUntil(
-      logUsage(env, {
-        userId: keyRow.userId,
-        keyId: keyRow.id,
-        pair: decision.pairId,
-        role: decision.role,
-        model: decision.model,
-        reason: decision.reason,
-        promptTokens: 0,
-        completionTokens: 0,
-        status: upstreamRes.status,
-      }),
-    );
-    return new Response(upstreamRes.body, { status: upstreamRes.status, headers: outHeaders });
+  const logFinal = (u: UpstreamUsage) =>
+    logUsage(env, {
+      ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
+      promptTokens: u.promptTokens, completionTokens: u.completionTokens, status: upstreamRes.status,
+      provider: u.provider, generationId: u.generationId, costUsd: u.costUsd, latencyMs: attempt.ms,
+      finishReason: u.finishReason, fallback,
+    });
+
+  const isStream = wantStream || (upstreamRes.headers.get("content-type") || "").includes("text/event-stream");
+  if (isStream && upstreamRes.ok && upstreamRes.body) {
+    // Usage is read from the stream as it passes through, and logged when it ends.
+    const sniffed = upstreamRes.body.pipeThrough(usageSniffer((u) => ctx.waitUntil(logFinal(u))));
+    return new Response(sniffed, { status: upstreamRes.status, headers: outHeaders });
   }
 
-  // Non-streaming: parse usage tokens cleanly before returning.
-  const rawText = await upstreamRes.text();
-  let promptTokens = 0;
-  let completionTokens = 0;
-  try {
-    const parsed = JSON.parse(rawText) as Record<string, unknown>;
-    const u = parsed.usage as Record<string, unknown> | undefined;
-    if (u) {
-      promptTokens = Number(u.prompt_tokens ?? u.input_tokens ?? 0) || 0;
-      completionTokens = Number(u.completion_tokens ?? u.output_tokens ?? 0) || 0;
-    }
-  } catch { /* non-JSON upstream */ }
-
-  ctx.waitUntil(
-    logUsage(env, {
-      userId: keyRow.userId,
-      keyId: keyRow.id,
-      pair: decision.pairId,
-      role: decision.role,
-      model: decision.model,
-      reason: decision.reason,
-      promptTokens,
-      completionTokens,
-      status: upstreamRes.status,
-    }),
-  );
+  const rawText = attempt.raw ?? (await upstreamRes.text());
+  ctx.waitUntil(logFinal(usageFromRaw(rawText)));
   return new Response(rawText, { status: upstreamRes.status, headers: outHeaders });
 }
 

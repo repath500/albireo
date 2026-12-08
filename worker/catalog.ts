@@ -170,6 +170,39 @@ export const PAIRS: Record<string, FusionPair> = {
   },
 };
 
+/* ---------- Sidekick guardrails ----------
+ * Applied only when the router sends a turn to the Sidekick. Tuned from the 8 Dec 2026 Vega stress
+ * run (bench/results_vega_stress): a passing Qwen answer used 18,516 output tokens and took 92.5 s,
+ * while the runaway calls hit the 24,576-token cap or ran 218 to 227 s and failed. Provider choices
+ * come from 9 Qwen calls, so treat them as provisional and re-check them with each benchmark run.
+ */
+export interface SidekickPolicy {
+  /** Upper bound on output tokens for a Sidekick turn; lowers the client's value, never raises it. */
+  maxOutputTokens: number;
+  /** Deadline for a Sidekick turn: whole body when not streaming, response headers when streaming. */
+  timeoutMs: number;
+  /** OpenRouter provider routing preferences for this Sidekick model. */
+  provider?: Record<string, unknown>;
+}
+
+export const DEFAULT_SIDEKICK_POLICY: SidekickPolicy = { maxOutputTokens: 20480, timeoutMs: 120_000 };
+
+export const SIDEKICK_POLICIES: Record<string, Partial<SidekickPolicy>> = {
+  "qwen/qwen4-35b-a3b": {
+    provider: {
+      // Alibaba (first party) passed 2 of 3 graded tasks. Morph (2 calls: 218 s and 227 s, one hit the
+      // output cap) and AkashML (2 calls: returned no reasoning despite medium effort) failed all 4.
+      order: ["alibaba", "venice", "primeintellect"],
+      ignore: ["morph", "akashml"],
+      allow_fallbacks: true,
+    },
+  },
+};
+
+export function sidekickPolicy(model: string): SidekickPolicy {
+  return { ...DEFAULT_SIDEKICK_POLICY, ...(SIDEKICK_POLICIES[model] || {}) };
+}
+
 export interface SkyModelInfo {
   slug: string;
   id: string;
