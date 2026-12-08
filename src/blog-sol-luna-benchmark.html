@@ -21,6 +21,7 @@
     </header>
 
     <div class="post__body">
+<div class="callout"><span class="callout__dots" aria-hidden="true"><i></i><i></i></span><p>The full data is on the <a class="link" href="benchmark.html">benchmark page</a>: every token by kind, the harness and its settings, all 25 calls with their generation IDs, and the files to rerun it. One thing to know before reading on: in this run the Sidekick passed every task first time, so the Lead was never called.</p></div>
       <p>Following our <a class="link" href="blog-inkling-benchmark.html">Inkling-2-Small benchmark</a>, we ran the exact same 12 executable Python coding tasks on our <strong>OpenAI II</strong> Constellation: <code>openai/gpt-6.2-sol</code> solo vs. <code>openai/gpt-6.2-sol</code> (Lead) + <code>openai/gpt-6-luna</code> (Sidekick), both at <code>medium</code> reasoning effort.</p>
       <p>To measure real-world coding-harness economics, every call included a realistic ~1,400-token shared repository style &amp; architecture prefix (above OpenAI's 1,024-token prefix-caching threshold), and we logged OpenRouter's exact reported <code>cached_tokens</code>, <code>reasoning_tokens</code>, <code>cost</code>, latency, throughput, and verifiable generation IDs.</p>
 

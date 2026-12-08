@@ -35,7 +35,7 @@ def expand(html, page):
 import shutil
 out = root / "public"
 out.mkdir(exist_ok=True)
-for d in ("assets", "img"):
+for d in ("assets", "img", "benchmark-data"):
     shutil.rmtree(out / d, ignore_errors=True)
     shutil.copytree(root / d, out / d)
 for f in ("favicon.svg", "site.css", "site.js", "account.js"):

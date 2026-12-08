@@ -1,0 +1,722 @@
+{
+  "benchmark": "Albireo Inkling-2-Small Solo vs Inkling-2-Small + Inkling-2-Mini Fusion",
+  "date": "2026-12-07T22:31:26Z",
+  "lead_model": "thinkingmachines/inkling-2-small",
+  "sidekick_model": "thinkingmachines/inkling-2-mini",
+  "solo_summary": {
+    "tasks": 12,
+    "passed": 7,
+    "pass_rate_pct": 58.3,
+    "pass_at_1": 3,
+    "escalated": 0,
+    "total_cost_usd": 0.031347,
+    "total_latency_s": 163.06,
+    "avg_latency_s": 13.59,
+    "prompt_tokens": 5060,
+    "completion_tokens": 35530
+  },
+  "fusion_summary": {
+    "tasks": 12,
+    "passed": 7,
+    "pass_rate_pct": 58.3,
+    "pass_at_1": 5,
+    "escalated": 7,
+    "total_cost_usd": 0.013403,
+    "total_latency_s": 228.86,
+    "avg_latency_s": 19.07,
+    "prompt_tokens": 4340,
+    "completion_tokens": 34131
+  },
+  "solo": [
+    {
+      "task_id": "01_merge_intervals",
+      "difficulty": "easy",
+      "passed": true,
+      "attempts": 2,
+      "escalated": false,
+      "error": "",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 117,
+          "completion_tokens": 2048,
+          "cost_usd": 0.00104155,
+          "latency_s": 8.044
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 405,
+          "completion_tokens": 668,
+          "cost_usd": 0.0007895,
+          "latency_s": 2.368
+        }
+      ],
+      "total_cost_usd": 0.00183105,
+      "total_latency_s": 10.412,
+      "total_prompt_tokens": 522,
+      "total_completion_tokens": 2716
+    },
+    {
+      "task_id": "02_lru_cache",
+      "difficulty": "easy",
+      "passed": true,
+      "attempts": 1,
+      "escalated": false,
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 138,
+          "completion_tokens": 632,
+          "cost_usd": 0.0006734,
+          "latency_s": 1.459
+        }
+      ],
+      "total_cost_usd": 0.0006734,
+      "total_latency_s": 1.459,
+      "total_prompt_tokens": 138,
+      "total_completion_tokens": 632
+    },
+    {
+      "task_id": "03_semver_sort",
+      "difficulty": "easy",
+      "passed": true,
+      "attempts": 2,
+      "escalated": false,
+      "error": "",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 143,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0020909,
+          "latency_s": 8.471
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 287,
+          "completion_tokens": 1823,
+          "cost_usd": 0.0019091,
+          "latency_s": 5.684
+        }
+      ],
+      "total_cost_usd": 0.004,
+      "total_latency_s": 14.155,
+      "total_prompt_tokens": 430,
+      "total_completion_tokens": 3871
+    },
+    {
+      "task_id": "04_token_bucket",
+      "difficulty": "medium",
+      "passed": true,
+      "attempts": 1,
+      "escalated": false,
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 167,
+          "completion_tokens": 1487,
+          "cost_usd": 0.0015371,
+          "latency_s": 5.596
+        }
+      ],
+      "total_cost_usd": 0.0015371,
+      "total_latency_s": 5.596,
+      "total_prompt_tokens": 167,
+      "total_completion_tokens": 1487
+    },
+    {
+      "task_id": "05_topo_sort_cycle",
+      "difficulty": "medium",
+      "passed": true,
+      "attempts": 1,
+      "escalated": false,
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 142,
+          "completion_tokens": 1282,
+          "cost_usd": 0.0013246,
+          "latency_s": 3.555
+        }
+      ],
+      "total_cost_usd": 0.0013246,
+      "total_latency_s": 3.555,
+      "total_prompt_tokens": 142,
+      "total_completion_tokens": 1282
+    },
+    {
+      "task_id": "06_rle_escape",
+      "difficulty": "medium",
+      "passed": false,
+      "attempts": 2,
+      "escalated": false,
+      "error": "/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmp5b0mi1qe.py:4: SyntaxWarning: \"\\9\" is an invalid escape sequence. Such sequences will not work in the future. Did you mean \"\\\\9\"? A raw string is also an option.\n  cases = [\"\", \"a\", \"abc\", \"12345\", \"aaaaaaa\", \"111111111122222\", \"\\\\\\\\a10b\", \"aaabbbccccdddddeeeee11111\", \"0\\0\\999999\"]\nTraceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmp5b0mi1qe.py\", line 6, in <module>\n    enc = rle_encode(c)\n          ^^^^^^^^^^\nNameError: name 'rle_encode' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 124,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0020852,
+          "latency_s": 5.089
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 416,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0010864,
+          "latency_s": 17.857
+        }
+      ],
+      "total_cost_usd": 0.0031716,
+      "total_latency_s": 22.946,
+      "total_prompt_tokens": 540,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "07_glob_match",
+      "difficulty": "medium",
+      "passed": true,
+      "attempts": 2,
+      "escalated": false,
+      "error": "",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 140,
+          "completion_tokens": 2048,
+          "cost_usd": 0.00209,
+          "latency_s": 8.773
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 293,
+          "completion_tokens": 1854,
+          "cost_usd": 0.00097095,
+          "latency_s": 10.272
+        }
+      ],
+      "total_cost_usd": 0.0030609499999999998,
+      "total_latency_s": 19.045,
+      "total_prompt_tokens": 433,
+      "total_completion_tokens": 3902
+    },
+    {
+      "task_id": "08_expr_eval",
+      "difficulty": "hard",
+      "passed": false,
+      "attempts": 2,
+      "escalated": false,
+      "error": "Traceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmpxawvmarj.py\", line 4, in <module>\n    assert abs(eval_expr(\"2 + 3 * 4\") - 14) < 1e-9\n               ^^^^^^^^^\nNameError: name 'eval_expr' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 208,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0010552,
+          "latency_s": 18.194
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 366,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0021578,
+          "latency_s": 8.135
+        }
+      ],
+      "total_cost_usd": 0.003213,
+      "total_latency_s": 26.329,
+      "total_prompt_tokens": 574,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "09_json_patch",
+      "difficulty": "hard",
+      "passed": false,
+      "attempts": 2,
+      "escalated": false,
+      "error": "Traceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmppktbcc27.py\", line 5, in <module>\n    r = apply_patch(d, [\n        ^^^^^^^^^^^\nNameError: name 'apply_patch' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 170,
+          "completion_tokens": 2048,
+          "cost_usd": 0.002099,
+          "latency_s": 6.409
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 311,
+          "completion_tokens": 2048,
+          "cost_usd": 0.002034235,
+          "latency_s": 18.95
+        }
+      ],
+      "total_cost_usd": 0.004133235000000001,
+      "total_latency_s": 25.359,
+      "total_prompt_tokens": 481,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "10_cron_next",
+      "difficulty": "hard",
+      "passed": false,
+      "attempts": 2,
+      "escalated": false,
+      "error": "Traceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmp34amv9te.py\", line 4, in <module>\n    assert next_cron(\"*/15 * * * *\", (2026, 12, 7, 10, 0)) == (2026, 12, 7, 10, 15)\n           ^^^^^^^^^\nNameError: name 'next_cron' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 242,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0021206,
+          "latency_s": 4.591
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 421,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0021743,
+          "latency_s": 6.528
+        }
+      ],
+      "total_cost_usd": 0.0042949,
+      "total_latency_s": 11.119,
+      "total_prompt_tokens": 663,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "11_mini_diff",
+      "difficulty": "hard",
+      "passed": false,
+      "attempts": 2,
+      "escalated": false,
+      "error": "Traceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmpt0bb1ru7.py\", line 18, in <module>\n    assert apply_unified_diff(orig, patch) == \"a\\nB1\\nB2\\nc\\nd\\ne\\nF\\n\"\n           ^^^^^^^^^^^^^^^^^^\nNameError: name 'apply_unified_diff' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 160,
+          "completion_tokens": 2048,
+          "cost_usd": 0.002096,
+          "latency_s": 8.207
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 330,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0010735,
+          "latency_s": 10.603
+        }
+      ],
+      "total_cost_usd": 0.0031695000000000004,
+      "total_latency_s": 18.81,
+      "total_prompt_tokens": 490,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "12_dijkstra_k_stops",
+      "difficulty": "medium",
+      "passed": true,
+      "attempts": 2,
+      "escalated": false,
+      "error": "",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 162,
+          "completion_tokens": 522,
+          "cost_usd": 0.0005706,
+          "latency_s": 1.809
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 318,
+          "completion_tokens": 638,
+          "cost_usd": 0.0003667,
+          "latency_s": 2.465
+        }
+      ],
+      "total_cost_usd": 0.0009373000000000001,
+      "total_latency_s": 4.274,
+      "total_prompt_tokens": 480,
+      "total_completion_tokens": 1160
+    }
+  ],
+  "fusion": [
+    {
+      "task_id": "01_merge_intervals",
+      "difficulty": "easy",
+      "passed": true,
+      "attempts": 1,
+      "escalated": false,
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 117,
+          "completion_tokens": 978,
+          "cost_usd": 0.00024174,
+          "latency_s": 4.247
+        }
+      ],
+      "total_cost_usd": 0.00024174,
+      "total_latency_s": 4.247,
+      "total_prompt_tokens": 117,
+      "total_completion_tokens": 978
+    },
+    {
+      "task_id": "02_lru_cache",
+      "difficulty": "easy",
+      "passed": true,
+      "attempts": 1,
+      "escalated": false,
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 138,
+          "completion_tokens": 709,
+          "cost_usd": 0.00017844,
+          "latency_s": 4.06
+        }
+      ],
+      "total_cost_usd": 0.00017844,
+      "total_latency_s": 4.06,
+      "total_prompt_tokens": 138,
+      "total_completion_tokens": 709
+    },
+    {
+      "task_id": "03_semver_sort",
+      "difficulty": "easy",
+      "passed": true,
+      "attempts": 2,
+      "escalated": true,
+      "error": "",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 143,
+          "completion_tokens": 2048,
+          "cost_usd": 0.00020629125,
+          "latency_s": 26.695
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 285,
+          "completion_tokens": 1726,
+          "cost_usd": 0.00090575,
+          "latency_s": 4.65
+        }
+      ],
+      "total_cost_usd": 0.00111204125,
+      "total_latency_s": 31.345,
+      "total_prompt_tokens": 428,
+      "total_completion_tokens": 3774
+    },
+    {
+      "task_id": "04_token_bucket",
+      "difficulty": "medium",
+      "passed": true,
+      "attempts": 1,
+      "escalated": false,
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 167,
+          "completion_tokens": 1782,
+          "cost_usd": 0.0004377,
+          "latency_s": 10.007
+        }
+      ],
+      "total_cost_usd": 0.0004377,
+      "total_latency_s": 10.007,
+      "total_prompt_tokens": 167,
+      "total_completion_tokens": 1782
+    },
+    {
+      "task_id": "05_topo_sort_cycle",
+      "difficulty": "medium",
+      "passed": true,
+      "attempts": 1,
+      "escalated": false,
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 142,
+          "completion_tokens": 1375,
+          "cost_usd": 0.00033852,
+          "latency_s": 6.11
+        }
+      ],
+      "total_cost_usd": 0.00033852,
+      "total_latency_s": 6.11,
+      "total_prompt_tokens": 142,
+      "total_completion_tokens": 1375
+    },
+    {
+      "task_id": "06_rle_escape",
+      "difficulty": "medium",
+      "passed": false,
+      "attempts": 2,
+      "escalated": true,
+      "error": "/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmpcyxk2nh5.py:4: SyntaxWarning: \"\\9\" is an invalid escape sequence. Such sequences will not work in the future. Did you mean \"\\\\9\"? A raw string is also an option.\n  cases = [\"\", \"a\", \"abc\", \"12345\", \"aaaaaaa\", \"111111111122222\", \"\\\\\\\\a10b\", \"aaabbbccccdddddeeeee11111\", \"0\\0\\999999\"]\nTraceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmpcyxk2nh5.py\", line 6, in <module>\n    enc = rle_encode(c)\n          ^^^^^^^^^^\nNameError: name 'rle_encode' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 124,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0002079,
+          "latency_s": 13.16
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 416,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0021728,
+          "latency_s": 8.743
+        }
+      ],
+      "total_cost_usd": 0.0023807,
+      "total_latency_s": 21.903,
+      "total_prompt_tokens": 540,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "07_glob_match",
+      "difficulty": "medium",
+      "passed": true,
+      "attempts": 2,
+      "escalated": true,
+      "error": "",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 140,
+          "completion_tokens": 2048,
+          "cost_usd": 0.000206217,
+          "latency_s": 25.925
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 295,
+          "completion_tokens": 1573,
+          "cost_usd": 0.0016615,
+          "latency_s": 6.854
+        }
+      ],
+      "total_cost_usd": 0.001867717,
+      "total_latency_s": 32.779,
+      "total_prompt_tokens": 435,
+      "total_completion_tokens": 3621
+    },
+    {
+      "task_id": "08_expr_eval",
+      "difficulty": "hard",
+      "passed": false,
+      "attempts": 2,
+      "escalated": true,
+      "error": "Traceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmpmckoxada.py\", line 4, in <module>\n    assert abs(eval_expr(\"2 + 3 * 4\") - 14) < 1e-9\n               ^^^^^^^^^\nNameError: name 'eval_expr' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 208,
+          "completion_tokens": 2048,
+          "cost_usd": 0.000504,
+          "latency_s": 11.682
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 367,
+          "completion_tokens": 2048,
+          "cost_usd": 0.00107905,
+          "latency_s": 9.817
+        }
+      ],
+      "total_cost_usd": 0.00158305,
+      "total_latency_s": 21.499,
+      "total_prompt_tokens": 575,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "09_json_patch",
+      "difficulty": "hard",
+      "passed": false,
+      "attempts": 2,
+      "escalated": true,
+      "error": "Traceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmprv52q_td.py\", line 5, in <module>\n    r = apply_patch(d, [\n        ^^^^^^^^^^^\nNameError: name 'apply_patch' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 170,
+          "completion_tokens": 2048,
+          "cost_usd": 0.00020905,
+          "latency_s": 11.143
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 311,
+          "completion_tokens": 2048,
+          "cost_usd": 0.00107065,
+          "latency_s": 8.429
+        }
+      ],
+      "total_cost_usd": 0.0012797,
+      "total_latency_s": 19.572,
+      "total_prompt_tokens": 481,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "10_cron_next",
+      "difficulty": "hard",
+      "passed": false,
+      "attempts": 2,
+      "escalated": true,
+      "error": "Traceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmppkl086xv.py\", line 4, in <module>\n    assert next_cron(\"*/15 * * * *\", (2026, 12, 7, 10, 0)) == (2026, 12, 7, 10, 15)\n           ^^^^^^^^^\nNameError: name 'next_cron' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 242,
+          "completion_tokens": 2048,
+          "cost_usd": 0.00021085,
+          "latency_s": 16.886
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 422,
+          "completion_tokens": 2048,
+          "cost_usd": 0.0010873,
+          "latency_s": 10.541
+        }
+      ],
+      "total_cost_usd": 0.00129815,
+      "total_latency_s": 27.427,
+      "total_prompt_tokens": 664,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "11_mini_diff",
+      "difficulty": "hard",
+      "passed": false,
+      "attempts": 2,
+      "escalated": true,
+      "error": "Traceback (most recent call last):\n  File \"/Users/repathkhan/.t3/userdata/antigravity-tmp/ac0a3dfd6ddd/run-7i135V/tmpskpk7ojh.py\", line 18, in <module>\n    assert apply_unified_diff(orig, patch) == \"a\\nB1\\nB2\\nc\\nd\\ne\\nF\\n\"\n           ^^^^^^^^^^^^^^^^^^\nNameError: name 'apply_unified_diff' is not defined",
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 160,
+          "completion_tokens": 2048,
+          "cost_usd": 0.00050112,
+          "latency_s": 11.302
+        },
+        {
+          "attempt": 2,
+          "role": "lead",
+          "model": "thinkingmachines/inkling-2-small",
+          "prompt_tokens": 331,
+          "completion_tokens": 2048,
+          "cost_usd": 0.002039935,
+          "latency_s": 10.442
+        }
+      ],
+      "total_cost_usd": 0.002541055,
+      "total_latency_s": 21.744,
+      "total_prompt_tokens": 491,
+      "total_completion_tokens": 4096
+    },
+    {
+      "task_id": "12_dijkstra_k_stops",
+      "difficulty": "medium",
+      "passed": true,
+      "attempts": 1,
+      "escalated": false,
+      "calls": [
+        {
+          "attempt": 1,
+          "role": "sidekick",
+          "model": "thinkingmachines/inkling-2-mini",
+          "prompt_tokens": 162,
+          "completion_tokens": 1412,
+          "cost_usd": 0.0001437975,
+          "latency_s": 28.164
+        }
+      ],
+      "total_cost_usd": 0.0001437975,
+      "total_latency_s": 28.164,
+      "total_prompt_tokens": 162,
+      "total_completion_tokens": 1412
+    }
+  ]
+}
