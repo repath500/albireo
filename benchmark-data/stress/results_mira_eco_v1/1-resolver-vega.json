@@ -1,0 +1,67 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python\ndef resolve(index, roots):\n    constraints = {}\n    for dep, (mn, mx) in roots.items():\n        constraints.setdefault(dep, []).append((mn, mx))\n    result = _search(index, constraints, {})\n    if result is None:\n        raise ValueError(\"unsatisfiable dependency set\")\n    return result\n\n\ndef _available(index, name, bounds):\n    versions = index.get(name, {})\n    ok = [v for v in versions\n          if all(mn <= v < mx for mn, mx in bounds)]\n    ok.sort(reverse=True)\n    return ok\n\n\ndef _search(index, constraints, assign):\n    # Inconsistent assigned versions prune immediately.\n    for name, version in assign.items():\n        for mn, mx in constraints.get(name, ()):\n            if not (mn <= version < mx):\n                return None\n    # Empty domain prune for any required package.\n    for name, bounds in constraints.items():\n        if not _available(index, name, bounds):\n            return None\n    unassigned = [n for n in constraints if n not in assign]\n    if not unassigned:\n        return dict(assign)\n    name = min(unassigned)\n    candidates = _available(index, name, constraints[name])\n    for version in candidates:\n        new_assign = dict(assign)\n        new_assign[name] = version\n        new_constraints = {p: list(b) for p, b in constraints.items()}\n        for dep, (mn, mx) in index[name][version].items():\n            new_constraints.setdefault(dep, []).append((mn, mx))\n        result = _search(index, new_constraints, new_assign)\n        if result is not None:\n            return result\n    return None\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796709005-22PH6HKE1IEB6wbwpjQL",
+      "response_model": "thinkingmachines/inkling-2-mini",
+      "model": "thinkingmachines/inkling-2-mini",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 311,
+        "completion_tokens": 3975,
+        "total_tokens": 4286,
+        "cost": 0.000960372,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.000960372,
+          "upstream_inference_prompt_cost": 6.372e-06,
+          "upstream_inference_completions_cost": 0.000954
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3601,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 25.085,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "def resolve(index, roots):\n    constraints = {}\n    for dep, (mn, mx) in roots.items():\n        constraints.setdefault(dep, []).append((mn, mx))\n    result = _search(index, constraints, {})\n    if result is None:\n        raise ValueError(\"unsatisfiable dependency set\")\n    return result\n\n\ndef _available(index, name, bounds):\n    versions = index.get(name, {})\n    ok = [v for v in versions\n          if all(mn <= v < mx for mn, mx in bounds)]\n    ok.sort(reverse=True)\n    return ok\n\n\ndef _search(index, constraints, assign):\n    # Inconsistent assigned versions prune immediately.\n    for name, version in assign.items():\n        for mn, mx in constraints.get(name, ()):\n            if not (mn <= version < mx):\n                return None\n    # Empty domain prune for any required package.\n    for name, bounds in constraints.items():\n        if not _available(index, name, bounds):\n            return None\n    unassigned = [n for n in constraints if n not in assign]\n    if not unassigned:\n        return dict(assign)\n    name = min(unassigned)\n    candidates = _available(index, name, constraints[name])\n    for version in candidates:\n        new_assign = dict(assign)\n        new_assign[name] = version\n        new_constraints = {p: list(b) for p, b in constraints.items()}\n        for dep, (mn, mx) in index[name][version].items():\n            new_constraints.setdefault(dep, []).append((mn, mx))\n        result = _search(index, new_constraints, new_assign)\n        if result is not None:\n            return result\n    return None\n"
+      },
+      "output_sha256": "7bb3b452f4935bbff8744662334449aa1319353810546762f9570c5cee27aaf2",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 25.431,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

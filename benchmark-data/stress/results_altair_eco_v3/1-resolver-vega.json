@@ -1,0 +1,67 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python resolver.py\ndef resolve(index, roots):\n    def merge_constraint(constraints, name, lo, hi):\n        lo = int(lo)\n        hi = int(hi)\n        if name in constraints:\n            old_lo, old_hi = constraints[name]\n            lo = max(lo, old_lo)\n            hi = min(hi, old_hi)\n        if lo >= hi:\n            return False\n        constraints[name] = (lo, hi)\n        return True\n\n    initial_constraints = {}\n    for name, (lo, hi) in roots.items():\n        if not merge_constraint(initial_constraints, name, lo, hi):\n            raise ValueError(\"unsatisfiable root constraint\")\n\n    stack = [(initial_constraints, {})]\n\n    while stack:\n        constraints, assigned = stack.pop()\n\n        consistent = True\n        for name, (lo, hi) in constraints.items():\n            if name in assigned:\n                version = assigned[name]\n                if version < lo or version >= hi:\n                    consistent = False\n                    break\n            else:\n                versions = index.get(name)\n                if not versions:\n                    consistent = False\n                    break\n                if not any(lo <= version < hi for version in versions):\n                    consistent = False\n                    break\n\n        if not consistent:\n            continue\n\n        pending = [name for name in constraints if name not in assigned]\n        if not pending:\n            return assigned\n\n        name = min(pending)\n        lo, hi = constraints[name]\n\n        available = sorted(\n            (version for version in index.get(name, {}) if lo <= version < hi),\n            reverse=True,\n        )\n\n        # Push in ascending order so the highest version is explored first.\n        for version in reversed(available):\n            new_constraints = dict(constraints)\n            new_assigned = dict(assigned)\n            new_assigned[name] = version\n\n            ok = True\n            for dep, (dep_lo, dep_hi) in index[name][version].items():\n                dep_lo = int(dep_lo)\n                dep_hi = int(dep_hi)\n\n                if dep in new_constraints:\n                    old_lo, old_hi = new_constraints[dep]\n                    new_lo = max(old_lo, dep_lo)\n                    new_hi = min(old_hi, dep_hi)\n                else:\n                    new_lo, new_hi = dep_lo, dep_hi\n\n                if new_lo >= new_hi:\n                    ok = False\n                    break\n\n                new_constraints[dep] = (new_lo, new_hi)\n\n            if ok:\n                stack.append((new_constraints, new_assigned))\n\n    raise ValueError(\"unsatisfiable dependencies\")\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796707588-LHBKiEPEfxbWny2C8j9m",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 357,
+        "completion_tokens": 7971,
+        "total_tokens": 8328,
+        "cost": 0.00401049,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00401049,
+          "upstream_inference_prompt_cost": 2.499e-05,
+          "upstream_inference_completions_cost": 0.0039855
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 7397,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 35.081,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "def resolve(index, roots):\n    def merge_constraint(constraints, name, lo, hi):\n        lo = int(lo)\n        hi = int(hi)\n        if name in constraints:\n            old_lo, old_hi = constraints[name]\n            lo = max(lo, old_lo)\n            hi = min(hi, old_hi)\n        if lo >= hi:\n            return False\n        constraints[name] = (lo, hi)\n        return True\n\n    initial_constraints = {}\n    for name, (lo, hi) in roots.items():\n        if not merge_constraint(initial_constraints, name, lo, hi):\n            raise ValueError(\"unsatisfiable root constraint\")\n\n    stack = [(initial_constraints, {})]\n\n    while stack:\n        constraints, assigned = stack.pop()\n\n        consistent = True\n        for name, (lo, hi) in constraints.items():\n            if name in assigned:\n                version = assigned[name]\n                if version < lo or version >= hi:\n                    consistent = False\n                    break\n            else:\n                versions = index.get(name)\n                if not versions:\n                    consistent = False\n                    break\n                if not any(lo <= version < hi for version in versions):\n                    consistent = False\n                    break\n\n        if not consistent:\n            continue\n\n        pending = [name for name in constraints if name not in assigned]\n        if not pending:\n            return assigned\n\n        name = min(pending)\n        lo, hi = constraints[name]\n\n        available = sorted(\n            (version for version in index.get(name, {}) if lo <= version < hi),\n            reverse=True,\n        )\n\n        # Push in ascending order so the highest version is explored first.\n        for version in reversed(available):\n            new_constraints = dict(constraints)\n            new_assigned = dict(assigned)\n            new_assigned[name] = version\n\n            ok = True\n            for dep, (dep_lo, dep_hi) in index[name][version].items():\n                dep_lo = int(dep_lo)\n                dep_hi = int(dep_hi)\n\n                if dep in new_constraints:\n                    old_lo, old_hi = new_constraints[dep]\n                    new_lo = max(old_lo, dep_lo)\n                    new_hi = min(old_hi, dep_hi)\n                else:\n                    new_lo, new_hi = dep_lo, dep_hi\n\n                if new_lo >= new_hi:\n                    ok = False\n                    break\n\n                new_constraints[dep] = (new_lo, new_hi)\n\n            if ok:\n                stack.append((new_constraints, new_assigned))\n\n    raise ValueError(\"unsatisfiable dependencies\")\n"
+      },
+      "output_sha256": "c9b3680e1a91255da699ac9c35fbd93d877f7bebe46ad56075a71ed7badbdd26",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 35.41,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

@@ -1,0 +1,67 @@
+{
+  "task": "wallclock",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\nwallclock.py\nfrom datetime import datetime, time, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n_UTC = timezone.utc\n_DAYS_BEFORE = 3\n_DAYS_AFTER = 17\n\n\ndef _validated_members(values, name, minimum, maximum):\n    try:\n        members = set(values)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} must be a set of integers\") from exc\n\n    if not members:\n        raise ValueError(f\"{name} must not be empty\")\n\n    for value in members:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if not minimum <= value <= maximum:\n            raise ValueError(\n                f\"{name} values must be between {minimum} and {maximum}\"\n            )\n\n    return sorted(members)\n\n\ndef _instant_for_local(naive, zone, fold):\n    local = naive.replace(tzinfo=zone, fold=fold)\n    instant = local.astimezone(_UTC)\n\n    # ZoneInfo deliberately converts nonexistent wall times to imaginary\n    # instants. Round-tripping distinguishes those from real local times.\n    round_trip = instant.astimezone(zone).replace(tzinfo=None)\n    if round_trip != naive:\n        return None\n    return instant\n\n\ndef _instants_for_local(naive, zone):\n    first = _instant_for_local(naive, zone, 0)\n    second = _instant_for_local(naive, zone, 1)\n\n    if first is not None:\n        yield first\n    if second is not None and second != first:\n        yield second\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the first scheduled instant strictly after ``after`` in UTC.\n\n    ``weekdays`` uses Monday=0 and ``minutes`` contains local minutes after\n    midnight. Both repeated occurrences of an ambiguous local time are\n    candidates; nonexistent local times are discarded.\n    \"\"\"\n    try:\n        local_zone = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:\n        raise ValueError(f\"invalid IANA time zone: {zone!r}\") from exc\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    valid_weekdays = _validated_members(weekdays, \"weekdays\", 0, 6)\n    valid_minutes = _validated_members(minutes, \"minutes\", 0, 1439)\n    weekday_set = set(valid_weekdays)\n\n    after_utc = after.astimezone(_UTC)\n    local_after = after_utc.astimezone(local_zone)\n    start_date = local_after.date() - timedelta(days=_DAYS_BEFORE)\n\n    best = None\n\n    def consider_date(day):\n        nonlocal best\n        if day.weekday() not in weekday_set:\n            return\n\n        for minute in valid_minutes:\n            naive = datetime.combine(day, time(minute // 60, minute % 60))\n            for instant in _instants_for_local(naive, local_zone):\n                if instant > after_utc and (best is None or instant < best):\n                    best = instant\n\n    # A weekly local schedule needs only a small local-calendar horizon.\n    # The dates before ``after`` cover backward transitions that can repeat\n    # part of an earlier wall date; the extra later dates cover skipped slots.\n    day = start_date\n    for _ in range(_DAYS_BEFORE + _DAYS_AFTER + 1):\n        consider_date(day)\n        day += timedelta(days=1)\n\n    # This is unreachable for ordinary IANA zones, but permits unusual TZif\n    # data containing a longer run of nonexistent scheduled wall times.\n    while best is None:\n        for _ in range(7):\n            consider_date(day)\n            day += timedelta(days=1)\n\n    return best\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709095-WEjRVtP0TXvaBIhR5i4E",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "sidekick_fallback",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 468,
+        "completion_tokens": 9687,
+        "total_tokens": 10155,
+        "cost": 0.0301521,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 336,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0301521,
+          "upstream_inference_prompt_cost": 0.0001224,
+          "upstream_inference_completions_cost": 0.0300297
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8819,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 259.809,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "from datetime import datetime, time, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n_UTC = timezone.utc\n_DAYS_BEFORE = 3\n_DAYS_AFTER = 17\n\n\ndef _validated_members(values, name, minimum, maximum):\n    try:\n        members = set(values)\n    except (TypeError, ValueError) as exc:\n        raise ValueError(f\"{name} must be a set of integers\") from exc\n\n    if not members:\n        raise ValueError(f\"{name} must not be empty\")\n\n    for value in members:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if not minimum <= value <= maximum:\n            raise ValueError(\n                f\"{name} values must be between {minimum} and {maximum}\"\n            )\n\n    return sorted(members)\n\n\ndef _instant_for_local(naive, zone, fold):\n    local = naive.replace(tzinfo=zone, fold=fold)\n    instant = local.astimezone(_UTC)\n\n    # ZoneInfo deliberately converts nonexistent wall times to imaginary\n    # instants. Round-tripping distinguishes those from real local times.\n    round_trip = instant.astimezone(zone).replace(tzinfo=None)\n    if round_trip != naive:\n        return None\n    return instant\n\n\ndef _instants_for_local(naive, zone):\n    first = _instant_for_local(naive, zone, 0)\n    second = _instant_for_local(naive, zone, 1)\n\n    if first is not None:\n        yield first\n    if second is not None and second != first:\n        yield second\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the first scheduled instant strictly after ``after`` in UTC.\n\n    ``weekdays`` uses Monday=0 and ``minutes`` contains local minutes after\n    midnight. Both repeated occurrences of an ambiguous local time are\n    candidates; nonexistent local times are discarded.\n    \"\"\"\n    try:\n        local_zone = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:\n        raise ValueError(f\"invalid IANA time zone: {zone!r}\") from exc\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    valid_weekdays = _validated_members(weekdays, \"weekdays\", 0, 6)\n    valid_minutes = _validated_members(minutes, \"minutes\", 0, 1439)\n    weekday_set = set(valid_weekdays)\n\n    after_utc = after.astimezone(_UTC)\n    local_after = after_utc.astimezone(local_zone)\n    start_date = local_after.date() - timedelta(days=_DAYS_BEFORE)\n\n    best = None\n\n    def consider_date(day):\n        nonlocal best\n        if day.weekday() not in weekday_set:\n            return\n\n        for minute in valid_minutes:\n            naive = datetime.combine(day, time(minute // 60, minute % 60))\n            for instant in _instants_for_local(naive, local_zone):\n                if instant > after_utc and (best is None or instant < best):\n                    best = instant\n\n    # A weekly local schedule needs only a small local-calendar horizon.\n    # The dates before ``after`` cover backward transitions that can repeat\n    # part of an earlier wall date; the extra later dates cover skipped slots.\n    day = start_date\n    for _ in range(_DAYS_BEFORE + _DAYS_AFTER + 1):\n        consider_date(day)\n        day += timedelta(days=1)\n\n    # This is unreachable for ordinary IANA zones, but permits unusual TZif\n    # data containing a longer run of nonexistent scheduled wall times.\n    while best is None:\n        for _ in range(7):\n            consider_date(day)\n            day += timedelta(days=1)\n\n    return best\n"
+      },
+      "output_sha256": "3f9edff72eac00bc1f245fffe126d0f53d4ac66006ce5bb9a957eb1f5f579587",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 260.159,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 1
+}

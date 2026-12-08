@@ -1,0 +1,141 @@
+{
+  "task": "resolver",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python\nresolver.py\nfrom bisect import bisect_left\nfrom collections.abc import Mapping\nfrom dataclasses import dataclass\n\nDependencyBounds = tuple[int, int]\nDependencyMap = Mapping[str, DependencyBounds]\nPackageVersions = Mapping[int, DependencyMap]\n\n_MISSING = object()\n\n\n@dataclass\nclass _Frame:\n    name: str\n    candidates: list[int]\n    trail_size: int\n    next_index: int = 0\n\n\ndef resolve(\n    index: Mapping[str, PackageVersions],\n    roots: DependencyMap,\n) -> dict[str, int]:\n    \"\"\"Resolve all packages reachable from the root dependency constraints.\n\n    Required packages are selected in lexicographic order. For each selected\n    package, versions are tried in descending order. Constraints discovered\n    later in the search are applied to packages that may already be assigned.\n    \"\"\"\n    assigned: dict[str, int] = {}\n    bounds: dict[str, DependencyBounds] = {}\n    trail: list[tuple[bool, str, object]] = []\n    sorted_versions: dict[str, list[int]] = {}\n\n    def available_versions(name: str) -> list[int] | None:\n        versions = sorted_versions.get(name)\n        if versions is None:\n            package = index.get(name)\n            if package is None:\n                return None\n            versions = sorted(package)\n            sorted_versions[name] = versions\n        return versions\n\n    def domain_has_version(\n        name: str,\n        lower: int,\n        upper: int,\n    ) -> bool:\n        versions = available_versions(name)\n        if versions is None:\n            return False\n        start = bisect_left(versions, lower)\n        stop = bisect_left(versions, upper)\n        return start < stop\n\n    def rollback(size: int) -> None:\n        while len(trail) > size:\n            is_assignment, name, previous = trail.pop()\n            if is_assignment:\n                del assigned[name]\n            elif previous is _MISSING:\n                del bounds[name]\n            else:\n                bounds[name] = previous  # type: ignore[assignment]\n\n    def add_constraint(\n        dependency: str,\n        lower: int,\n        upper: int,\n    ) -> bool:\n        previous = bounds.get(dependency, _MISSING)\n        if previous is _MISSING:\n            new_bounds = (lower, upper)\n        else:\n            old_lower, old_upper = previous  # type: ignore[misc]\n            new_bounds = (max(old_lower, lower), min(old_upper, upper))\n\n        bounds[dependency] = new_bounds\n        trail.append((False, dependency, previous))\n\n        new_lower, new_upper = new_bounds\n        if new_lower >= new_upper:\n            return False\n\n        if dependency in assigned:\n            version = assigned[dependency]\n            return new_lower <= version < new_upper\n\n        return domain_has_version(dependency, new_lower, new_upper)\n\n    for dependency, (lower, upper) in roots.items():\n        if not add_constraint(dependency, lower, upper):\n            raise ValueError(\"dependencies cannot be satisfied\")\n\n    def next_required_package() -> str | None:\n        selected: str | None = None\n        for name in bounds:\n            if name not in assigned and (selected is None or name < selected):\n                selected = name\n        return selected\n\n    frames: list[_Frame] = []\n\n    while True:\n        if not frames:\n            name = next_required_package()\n            if name is None:\n                return dict(assigned)\n\n            lower, upper = bounds[name]\n            versions = available_versions(name)\n            if versions is None:\n                raise ValueError(\"dependencies cannot be satisfied\")\n\n            start = bisect_left(versions, lower)\n            stop = bisect_left(versions, upper)\n            candidates = versions[start:stop]\n            candidates.reverse()\n            if not candidates:\n                raise ValueError(\"dependencies cannot be satisfied\")\n\n            frames.append(_Frame(name, candidates, len(trail)))\n\n        frame = frames[-1]\n        if frame.next_index == len(frame.candidates):\n            rollback(frame.trail_size)\n            frames.pop()\n            if not frames:\n                raise ValueError(\"dependencies cannot be satisfied\")\n            continue\n\n        version = frame.candidates[frame.next_index]\n        frame.next_index += 1\n        trail_size = len(trail)\n\n        assigned[frame.name] = version\n        trail.append((True, frame.name, _MISSING))\n\n        viable = True\n        for dependency, (lower, upper) in index[frame.name][version].items():\n            if not add_constraint(dependency, lower, upper):\n                viable = False\n                break\n\n        if not viable:\n            rollback(trail_size)\n            continue\n\n        name = next_required_package()\n        if name is None:\n            return dict(assigned)\n\n        lower, upper = bounds[name]\n        versions = available_versions(name)\n        if versions is None:\n            rollback(trail_size)\n            continue\n\n        start = bisect_left(versions, lower)\n        stop = bisect_left(versions, upper)\n        candidates = versions[start:stop]\n        candidates.reverse()\n        if not candidates:\n            rollback(trail_size)\n            continue\n\n        frames.append(_Frame(name, candidates, len(trail)))\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796708775-sFrQVAlnszF9bzafPuHH",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 459,
+        "completion_tokens": 9663,
+        "total_tokens": 10122,
+        "cost": 0.0300705,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 336,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0300705,
+          "upstream_inference_prompt_cost": 0.0001152,
+          "upstream_inference_completions_cost": 0.0299553
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8588,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 133.908,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_backtrack",
+            "exception": "KeyError: 'a'"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "resolver.py": "from bisect import bisect_left\nfrom collections.abc import Mapping\nfrom dataclasses import dataclass\n\nDependencyBounds = tuple[int, int]\nDependencyMap = Mapping[str, DependencyBounds]\nPackageVersions = Mapping[int, DependencyMap]\n\n_MISSING = object()\n\n\n@dataclass\nclass _Frame:\n    name: str\n    candidates: list[int]\n    trail_size: int\n    next_index: int = 0\n\n\ndef resolve(\n    index: Mapping[str, PackageVersions],\n    roots: DependencyMap,\n) -> dict[str, int]:\n    \"\"\"Resolve all packages reachable from the root dependency constraints.\n\n    Required packages are selected in lexicographic order. For each selected\n    package, versions are tried in descending order. Constraints discovered\n    later in the search are applied to packages that may already be assigned.\n    \"\"\"\n    assigned: dict[str, int] = {}\n    bounds: dict[str, DependencyBounds] = {}\n    trail: list[tuple[bool, str, object]] = []\n    sorted_versions: dict[str, list[int]] = {}\n\n    def available_versions(name: str) -> list[int] | None:\n        versions = sorted_versions.get(name)\n        if versions is None:\n            package = index.get(name)\n            if package is None:\n                return None\n            versions = sorted(package)\n            sorted_versions[name] = versions\n        return versions\n\n    def domain_has_version(\n        name: str,\n        lower: int,\n        upper: int,\n    ) -> bool:\n        versions = available_versions(name)\n        if versions is None:\n            return False\n        start = bisect_left(versions, lower)\n        stop = bisect_left(versions, upper)\n        return start < stop\n\n    def rollback(size: int) -> None:\n        while len(trail) > size:\n            is_assignment, name, previous = trail.pop()\n            if is_assignment:\n                del assigned[name]\n            elif previous is _MISSING:\n                del bounds[name]\n            else:\n                bounds[name] = previous  # type: ignore[assignment]\n\n    def add_constraint(\n        dependency: str,\n        lower: int,\n        upper: int,\n    ) -> bool:\n        previous = bounds.get(dependency, _MISSING)\n        if previous is _MISSING:\n            new_bounds = (lower, upper)\n        else:\n            old_lower, old_upper = previous  # type: ignore[misc]\n            new_bounds = (max(old_lower, lower), min(old_upper, upper))\n\n        bounds[dependency] = new_bounds\n        trail.append((False, dependency, previous))\n\n        new_lower, new_upper = new_bounds\n        if new_lower >= new_upper:\n            return False\n\n        if dependency in assigned:\n            version = assigned[dependency]\n            return new_lower <= version < new_upper\n\n        return domain_has_version(dependency, new_lower, new_upper)\n\n    for dependency, (lower, upper) in roots.items():\n        if not add_constraint(dependency, lower, upper):\n            raise ValueError(\"dependencies cannot be satisfied\")\n\n    def next_required_package() -> str | None:\n        selected: str | None = None\n        for name in bounds:\n            if name not in assigned and (selected is None or name < selected):\n                selected = name\n        return selected\n\n    frames: list[_Frame] = []\n\n    while True:\n        if not frames:\n            name = next_required_package()\n            if name is None:\n                return dict(assigned)\n\n            lower, upper = bounds[name]\n            versions = available_versions(name)\n            if versions is None:\n                raise ValueError(\"dependencies cannot be satisfied\")\n\n            start = bisect_left(versions, lower)\n            stop = bisect_left(versions, upper)\n            candidates = versions[start:stop]\n            candidates.reverse()\n            if not candidates:\n                raise ValueError(\"dependencies cannot be satisfied\")\n\n            frames.append(_Frame(name, candidates, len(trail)))\n\n        frame = frames[-1]\n        if frame.next_index == len(frame.candidates):\n            rollback(frame.trail_size)\n            frames.pop()\n            if not frames:\n                raise ValueError(\"dependencies cannot be satisfied\")\n            continue\n\n        version = frame.candidates[frame.next_index]\n        frame.next_index += 1\n        trail_size = len(trail)\n\n        assigned[frame.name] = version\n        trail.append((True, frame.name, _MISSING))\n\n        viable = True\n        for dependency, (lower, upper) in index[frame.name][version].items():\n            if not add_constraint(dependency, lower, upper):\n                viable = False\n                break\n\n        if not viable:\n            rollback(trail_size)\n            continue\n\n        name = next_required_package()\n        if name is None:\n            return dict(assigned)\n\n        lower, upper = bounds[name]\n        versions = available_versions(name)\n        if versions is None:\n            rollback(trail_size)\n            continue\n\n        start = bisect_left(versions, lower)\n        stop = bisect_left(versions, upper)\n        candidates = versions[start:stop]\n        candidates.reverse()\n        if not candidates:\n            rollback(trail_size)\n            continue\n\n        frames.append(_Frame(name, candidates, len(trail)))\n"
+      },
+      "output_sha256": "515580b932e09bdee93e05d24053e26fc93857f8e7193153cbece3d687a901c4",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_generated",
+            "exception": "KeyError: 'a'"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nresolver.py\nfrom bisect import bisect_left\nfrom collections.abc import Mapping\nfrom dataclasses import dataclass\n\nDependencyBounds = tuple[int, int]\nDependencyMap = Mapping[str, DependencyBounds]\nPackageVersions = Mapping[int, DependencyMap]\n\n_MISSING = object()\n\n\n@dataclass\nclass _Frame:\n    name: str\n    candidates: list[int]\n    trail_size: int\n    next_index: int = 0\n\n\ndef resolve(\n    index: Mapping[str, PackageVersions],\n    roots: DependencyMap,\n) -> dict[str, int]:\n    \"\"\"Resolve all packages reachable from the root dependency constraints.\n\n    Required packages are selected in lexicographic order. For each selected\n    package, versions are tried in descending order. Constraints discovered\n    later in the search are also applied to packages that have already been\n    assigned.\n    \"\"\"\n    assigned: dict[str, int] = {}\n    bounds: dict[str, DependencyBounds] = {}\n    trail: list[tuple[bool, str, object]] = []\n    sorted_versions: dict[str, list[int]] = {}\n\n    def available_versions(name: str) -> list[int] | None:\n        versions = sorted_versions.get(name)\n        if versions is not None:\n            return versions\n\n        package = index.get(name)\n        if package is None:\n            return None\n\n        versions = sorted(package)\n        sorted_versions[name] = versions\n        return versions\n\n    def domain_has_version(name: str, lower: int, upper: int) -> bool:\n        versions = available_versions(name)\n        if versions is None:\n            return False\n\n        start = bisect_left(versions, lower)\n        stop = bisect_left(versions, upper)\n        return start < stop\n\n    def rollback(size: int) -> None:\n        while len(trail) > size:\n            is_assignment, name, previous = trail.pop()\n            if is_assignment:\n                assigned.pop(name, None)\n            elif previous is _MISSING:\n                bounds.pop(name, None)\n            else:\n                bounds[name] = previous  # type: ignore[assignment]\n\n    def add_constraint(\n        dependency: str,\n        lower: int,\n        upper: int,\n    ) -> bool:\n        previous = bounds.get(dependency, _MISSING)\n        if previous is _MISSING:\n            new_bounds = (lower, upper)\n        else:\n            old_lower, old_upper = previous  # type: ignore[misc]\n            new_bounds = (\n                max(old_lower, lower),\n                min(old_upper, upper),\n            )\n\n        bounds[dependency] = new_bounds\n        trail.append((False, dependency, previous))\n\n        new_lower, new_upper = new_bounds\n        if new_lower >= new_upper:\n            return False\n\n        version = assigned.get(dependency)\n        if version is not None:\n            return new_lower <= version < new_upper\n\n        return domain_has_version(dependency, new_lower, new_upper)\n\n    for dependency, (lower, upper) in roots.items():\n        if not add_constraint(dependency, lower, upper):\n            raise ValueError(\"dependencies cannot be satisfied\")\n\n    def next_required_package() -> str | None:\n        selected: str | None = None\n        for name in bounds:\n            if name not in assigned and (selected is None or name < selected):\n                selected = name\n        return selected\n\n    def candidates_for(name: str) -> list[int] | None:\n        versions = available_versions(name)\n        if versions is None:\n            return None\n\n        lower, upper = bounds[name]\n        start = bisect_left(versions, lower)\n        stop = bisect_left(versions, upper)\n        candidates = versions[start:stop]\n        candidates.reverse()\n        return candidates\n\n    frames: list[_Frame] = []\n\n    while True:\n        if not frames:\n            name = next_required_package()\n            if name is None:\n                return dict(assigned)\n\n            candidates = candidates_for(name)\n            if not candidates:\n                raise ValueError(\"dependencies cannot be satisfied\")\n\n            frames.append(_Frame(name, candidates, len(trail)))\n\n        frame = frames[-1]\n        if frame.next_index == len(frame.candidates):\n            rollback(frame.trail_size)\n            frames.pop()\n            if not frames:\n                raise ValueError(\"dependencies cannot be satisfied\")\n            continue\n\n        version = frame.candidates[frame.next_index]\n        frame.next_index += 1\n        trail_size = len(trail)\n\n        assigned[frame.name] = version\n        trail.append((True, frame.name, _MISSING))\n\n        package = index.get(frame.name)\n        dependencies = package.get(version) if package is not None else None\n\n        viable = dependencies is not None\n        if viable:\n            for dependency, (lower, upper) in dependencies.items():\n                if not add_constraint(dependency, lower, upper):\n                    viable = False\n                    break\n\n        if not viable:\n            rollback(trail_size)\n            continue\n\n        name = next_required_package()\n        if name is None:\n            return dict(assigned)\n\n        candidates = candidates_for(name)\n        if not candidates:\n            rollback(trail_size)\n            continue\n\n        frames.append(_Frame(name, candidates, len(trail)))\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796708909-Xm2N69WRpuotOQvgypeC",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1598,
+        "completion_tokens": 5456,
+        "total_tokens": 7054,
+        "cost": 0.018,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.018,
+          "upstream_inference_prompt_cost": 0.0010864,
+          "upstream_inference_completions_cost": 0.0169136
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 4382,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 72.51,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_backtrack",
+            "exception": "ValueError: dependencies cannot be satisfied"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "resolver.py": "from bisect import bisect_left\nfrom collections.abc import Mapping\nfrom dataclasses import dataclass\n\nDependencyBounds = tuple[int, int]\nDependencyMap = Mapping[str, DependencyBounds]\nPackageVersions = Mapping[int, DependencyMap]\n\n_MISSING = object()\n\n\n@dataclass\nclass _Frame:\n    name: str\n    candidates: list[int]\n    trail_size: int\n    next_index: int = 0\n\n\ndef resolve(\n    index: Mapping[str, PackageVersions],\n    roots: DependencyMap,\n) -> dict[str, int]:\n    \"\"\"Resolve all packages reachable from the root dependency constraints.\n\n    Required packages are selected in lexicographic order. For each selected\n    package, versions are tried in descending order. Constraints discovered\n    later in the search are also applied to packages that have already been\n    assigned.\n    \"\"\"\n    assigned: dict[str, int] = {}\n    bounds: dict[str, DependencyBounds] = {}\n    trail: list[tuple[bool, str, object]] = []\n    sorted_versions: dict[str, list[int]] = {}\n\n    def available_versions(name: str) -> list[int] | None:\n        versions = sorted_versions.get(name)\n        if versions is not None:\n            return versions\n\n        package = index.get(name)\n        if package is None:\n            return None\n\n        versions = sorted(package)\n        sorted_versions[name] = versions\n        return versions\n\n    def domain_has_version(name: str, lower: int, upper: int) -> bool:\n        versions = available_versions(name)\n        if versions is None:\n            return False\n\n        start = bisect_left(versions, lower)\n        stop = bisect_left(versions, upper)\n        return start < stop\n\n    def rollback(size: int) -> None:\n        while len(trail) > size:\n            is_assignment, name, previous = trail.pop()\n            if is_assignment:\n                assigned.pop(name, None)\n            elif previous is _MISSING:\n                bounds.pop(name, None)\n            else:\n                bounds[name] = previous  # type: ignore[assignment]\n\n    def add_constraint(\n        dependency: str,\n        lower: int,\n        upper: int,\n    ) -> bool:\n        previous = bounds.get(dependency, _MISSING)\n        if previous is _MISSING:\n            new_bounds = (lower, upper)\n        else:\n            old_lower, old_upper = previous  # type: ignore[misc]\n            new_bounds = (\n                max(old_lower, lower),\n                min(old_upper, upper),\n            )\n\n        bounds[dependency] = new_bounds\n        trail.append((False, dependency, previous))\n\n        new_lower, new_upper = new_bounds\n        if new_lower >= new_upper:\n            return False\n\n        version = assigned.get(dependency)\n        if version is not None:\n            return new_lower <= version < new_upper\n\n        return domain_has_version(dependency, new_lower, new_upper)\n\n    for dependency, (lower, upper) in roots.items():\n        if not add_constraint(dependency, lower, upper):\n            raise ValueError(\"dependencies cannot be satisfied\")\n\n    def next_required_package() -> str | None:\n        selected: str | None = None\n        for name in bounds:\n            if name not in assigned and (selected is None or name < selected):\n                selected = name\n        return selected\n\n    def candidates_for(name: str) -> list[int] | None:\n        versions = available_versions(name)\n        if versions is None:\n            return None\n\n        lower, upper = bounds[name]\n        start = bisect_left(versions, lower)\n        stop = bisect_left(versions, upper)\n        candidates = versions[start:stop]\n        candidates.reverse()\n        return candidates\n\n    frames: list[_Frame] = []\n\n    while True:\n        if not frames:\n            name = next_required_package()\n            if name is None:\n                return dict(assigned)\n\n            candidates = candidates_for(name)\n            if not candidates:\n                raise ValueError(\"dependencies cannot be satisfied\")\n\n            frames.append(_Frame(name, candidates, len(trail)))\n\n        frame = frames[-1]\n        if frame.next_index == len(frame.candidates):\n            rollback(frame.trail_size)\n            frames.pop()\n            if not frames:\n                raise ValueError(\"dependencies cannot be satisfied\")\n            continue\n\n        version = frame.candidates[frame.next_index]\n        frame.next_index += 1\n        trail_size = len(trail)\n\n        assigned[frame.name] = version\n        trail.append((True, frame.name, _MISSING))\n\n        package = index.get(frame.name)\n        dependencies = package.get(version) if package is not None else None\n\n        viable = dependencies is not None\n        if viable:\n            for dependency, (lower, upper) in dependencies.items():\n                if not add_constraint(dependency, lower, upper):\n                    viable = False\n                    break\n\n        if not viable:\n            rollback(trail_size)\n            continue\n\n        name = next_required_package()\n        if name is None:\n            return dict(assigned)\n\n        candidates = candidates_for(name)\n        if not candidates:\n            rollback(trail_size)\n            continue\n\n        frames.append(_Frame(name, candidates, len(trail)))\n"
+      },
+      "output_sha256": "d68e4e32d61ee1ab24ebf1cd2055aff626b2b43bc79bd580664f0b6063a246c7",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_generated",
+            "exception": "ValueError: dependencies cannot be satisfied"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 207.117,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

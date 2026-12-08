@@ -1,0 +1,67 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python resolver.py\ndef resolve(index, roots):\n    \"\"\"\n    Resolve package versions according to index and root constraints.\n\n    index: {package: {version: {dependency: (min_inclusive, max_exclusive)}}}\n    roots: {package: (min_inclusive, max_exclusive)}\n\n    Returns {package: version}. Raises ValueError if resolution is impossible.\n    \"\"\"\n    # Aggregate intersection bounds for every currently required package.\n    bounds = {}\n\n    for name, (lo, hi) in roots.items():\n        old = bounds.get(name)\n        if old is None:\n            bounds[name] = (lo, hi)\n        else:\n            bounds[name] = (max(old[0], lo), min(old[1], hi))\n\n    assignment = {}\n    history = []\n\n    def add_bound(name, lo, hi):\n        old = bounds.get(name)\n        if old is None:\n            bounds[name] = (lo, hi)\n            history.append((name, None))\n        else:\n            bounds[name] = (max(old[0], lo), min(old[1], hi))\n            history.append((name, old))\n\n    def undo(mark):\n        while len(history) > mark:\n            name, old = history.pop()\n            if old is None:\n                del bounds[name]\n            else:\n                bounds[name] = old\n\n    def search():\n        # Any assigned version must satisfy all constraints known so far.\n        for name, version in assignment.items():\n            lo, hi = bounds[name]\n            if not (lo <= version < hi):\n                return None\n\n        # Prune empty domains immediately.\n        for name, (lo, hi) in bounds.items():\n            if lo >= hi:\n                return None\n            if name not in assignment:\n                versions = index.get(name)\n                if not versions:\n                    return None\n                if not any(lo <= version < hi for version in versions):\n                    return None\n\n        unassigned = [name for name in bounds if name not in assignment]\n        if not unassigned:\n            return dict(assignment)\n\n        # Lexicographically smallest currently required unassigned package.\n        name = min(unassigned)\n        versions_map = index.get(name)\n        if not versions_map:\n            return None\n\n        lo, hi = bounds[name]\n        available = sorted(\n            (version for version in versions_map if lo <= version < hi),\n            reverse=True,\n        )\n\n        for version in available:\n            mark = len(history)\n            assignment[name] = version\n\n            inconsistent = False\n            for dep_name, (dep_lo, dep_hi) in versions_map[version].items():\n                add_bound(dep_name, dep_lo, dep_hi)\n                bound_lo, bound_hi = bounds[dep_name]\n                if bound_lo >= bound_hi:\n                    inconsistent = True\n                    break\n\n            if not inconsistent:\n                result = search()\n                if result is not None:\n                    return result\n\n            undo(mark)\n            del assignment[name]\n\n        return None\n\n    result = search()\n    if result is None:\n        raise ValueError(\"package constraints are unsatisfiable\")\n    return result\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796707523-Kv8nlxq6DnBynwvyQoSM",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 357,
+        "completion_tokens": 6468,
+        "total_tokens": 6825,
+        "cost": 0.00325899,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00325899,
+          "upstream_inference_prompt_cost": 2.499e-05,
+          "upstream_inference_completions_cost": 0.003234
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 5810,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 32.623,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "def resolve(index, roots):\n    \"\"\"\n    Resolve package versions according to index and root constraints.\n\n    index: {package: {version: {dependency: (min_inclusive, max_exclusive)}}}\n    roots: {package: (min_inclusive, max_exclusive)}\n\n    Returns {package: version}. Raises ValueError if resolution is impossible.\n    \"\"\"\n    # Aggregate intersection bounds for every currently required package.\n    bounds = {}\n\n    for name, (lo, hi) in roots.items():\n        old = bounds.get(name)\n        if old is None:\n            bounds[name] = (lo, hi)\n        else:\n            bounds[name] = (max(old[0], lo), min(old[1], hi))\n\n    assignment = {}\n    history = []\n\n    def add_bound(name, lo, hi):\n        old = bounds.get(name)\n        if old is None:\n            bounds[name] = (lo, hi)\n            history.append((name, None))\n        else:\n            bounds[name] = (max(old[0], lo), min(old[1], hi))\n            history.append((name, old))\n\n    def undo(mark):\n        while len(history) > mark:\n            name, old = history.pop()\n            if old is None:\n                del bounds[name]\n            else:\n                bounds[name] = old\n\n    def search():\n        # Any assigned version must satisfy all constraints known so far.\n        for name, version in assignment.items():\n            lo, hi = bounds[name]\n            if not (lo <= version < hi):\n                return None\n\n        # Prune empty domains immediately.\n        for name, (lo, hi) in bounds.items():\n            if lo >= hi:\n                return None\n            if name not in assignment:\n                versions = index.get(name)\n                if not versions:\n                    return None\n                if not any(lo <= version < hi for version in versions):\n                    return None\n\n        unassigned = [name for name in bounds if name not in assignment]\n        if not unassigned:\n            return dict(assignment)\n\n        # Lexicographically smallest currently required unassigned package.\n        name = min(unassigned)\n        versions_map = index.get(name)\n        if not versions_map:\n            return None\n\n        lo, hi = bounds[name]\n        available = sorted(\n            (version for version in versions_map if lo <= version < hi),\n            reverse=True,\n        )\n\n        for version in available:\n            mark = len(history)\n            assignment[name] = version\n\n            inconsistent = False\n            for dep_name, (dep_lo, dep_hi) in versions_map[version].items():\n                add_bound(dep_name, dep_lo, dep_hi)\n                bound_lo, bound_hi = bounds[dep_name]\n                if bound_lo >= bound_hi:\n                    inconsistent = True\n                    break\n\n            if not inconsistent:\n                result = search()\n                if result is not None:\n                    return result\n\n            undo(mark)\n            del assignment[name]\n\n        return None\n\n    result = search()\n    if result is None:\n        raise ValueError(\"package constraints are unsatisfiable\")\n    return result\n"
+      },
+      "output_sha256": "72bd90495aef52dd3e78ba5f76bc0e76544cdde3a74bf59cbb2ec4ab9649129e",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 32.968,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

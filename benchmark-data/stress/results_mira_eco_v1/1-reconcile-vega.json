@@ -1,0 +1,67 @@
+{
+  "task": "reconcile",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python reconcile.py\n\"\"\"Reconcile two independently sorted edit streams against a common base.\"\"\"\n\nfrom operator import index\n\n__all__ = [\"merge\"]\n\n\ndef _coordinate(value, side_name):\n    try:\n        return index(value)\n    except TypeError as exc:\n        raise ValueError(f\"{side_name} edit coordinates must be integers\") from exc\n\n\ndef _normalize_edits(edits, base_length, side_name):\n    \"\"\"Copy edit records while validating their coordinates and ordering.\"\"\"\n    try:\n        iterator = iter(edits)\n    except TypeError as exc:\n        raise ValueError(f\"{side_name} edits must be iterable\") from exc\n\n    normalized = []\n    previous_start = None\n    last_span = None\n\n    for raw_edit in iterator:\n        try:\n            start, end, replacement = raw_edit\n        except (TypeError, ValueError) as exc:\n            raise ValueError(\n                f\"each {side_name} edit must contain start, end, and replacement\"\n            ) from exc\n\n        start = _coordinate(start, side_name)\n        end = _coordinate(end, side_name)\n\n        if not 0 <= start <= end <= base_length:\n            raise ValueError(f\"{side_name} edit coordinates are out of range\")\n\n        if previous_start is not None and start <= previous_start:\n            raise ValueError(f\"{side_name} edit starts must be strictly increasing\")\n        previous_start = start\n\n        if start < end:\n            if last_span is not None and start < last_span[1]:\n                raise ValueError(f\"{side_name} edits must not overlap\")\n            last_span = (start, end)\n        elif last_span is not None and last_span[0] < start < last_span[1]:\n            raise ValueError(f\"{side_name} edits must not overlap\")\n\n        normalized.append((start, end, replacement))\n\n    return normalized\n\n\ndef _same_edit(first, second):\n    return (\n        first[0] == second[0]\n        and first[1] == second[1]\n        and first[2] == second[2]\n    )\n\n\ndef _spans_overlap(first, second):\n    return max(first[0], second[0]) < min(first[1], second[1])\n\n\ndef merge(base, left, right):\n    \"\"\"Apply the non-conflicting edits from ``left`` and ``right`` to ``base``.\n\n    Edits are ``(start, end, replacement_list)`` tuples in original base\n    coordinates.  The returned list is newly allocated; neither the base nor\n    either edit stream is modified.\n    \"\"\"\n    base_length = len(base)\n    left_edits = _normalize_edits(left, base_length, \"left\")\n    right_edits = _normalize_edits(right, base_length, \"right\")\n\n    result = []\n    cursor = 0\n    active_spans = []\n    left_index = 0\n    right_index = 0\n\n    while left_index < len(left_edits) or right_index < len(right_edits):\n        if left_index == len(left_edits):\n            position = right_edits[right_index][0]\n        elif right_index == len(right_edits):\n            position = left_edits[left_index][0]\n        else:\n            position = min(\n                left_edits[left_index][0],\n                right_edits[right_index][0],\n            )\n\n        events = []\n        if left_index < len(left_edits) and left_edits[left_index][0] == position:\n            events.append(left_edits[left_index])\n            left_index += 1\n        if right_index < len(right_edits) and right_edits[right_index][0] == position:\n            events.append(right_edits[right_index])\n            right_index += 1\n\n        # Spans ending here do not overlap an insertion or span starting here.\n        active_spans[:] = [\n            span for span in active_spans if span[1] > position\n        ]\n\n        insertion = None\n        for event in events:\n            if event[0] != event[1]:\n                continue\n            if insertion is None:\n                insertion = event\n            elif not _same_edit(insertion, event):\n                raise ValueError(\"different insertions at the same position conflict\")\n\n        if insertion is not None:\n            for span in active_spans:\n                if span[0] < position < span[1]:\n                    raise ValueError(\"an insertion strictly inside a span conflicts\")\n            result.extend(base[cursor:position])\n            result.extend(insertion[2])\n            cursor = position\n\n        # Insertions at this position have already been emitted, so they\n        # correctly precede any span beginning at the same position.\n        for event in events:\n            if event[0] == event[1]:\n                continue\n\n            duplicate = False\n            for span in active_spans:\n                if not _spans_overlap(span, event):\n                    continue\n                if _same_edit(span, event):\n                    duplicate = True\n                else:\n                    raise ValueError(\"overlapping nonempty spans conflict\")\n\n            if duplicate:\n                continue\n\n            active_spans.append(event)\n            result.extend(base[cursor:event[0]])\n            result.extend(event[2])\n            cursor = event[1]\n\n    result.extend(base[cursor:])\n    return result\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709622-0QeORf7gt8puDN7s4INY",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "sidekick_fallback",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 469,
+        "completion_tokens": 10068,
+        "total_tokens": 10537,
+        "cost": 0.031394,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.031394,
+          "upstream_inference_prompt_cost": 0.0001832,
+          "upstream_inference_completions_cost": 0.0312108
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8973,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 257.106,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "reconcile.py": "\"\"\"Reconcile two independently sorted edit streams against a common base.\"\"\"\n\nfrom operator import index\n\n__all__ = [\"merge\"]\n\n\ndef _coordinate(value, side_name):\n    try:\n        return index(value)\n    except TypeError as exc:\n        raise ValueError(f\"{side_name} edit coordinates must be integers\") from exc\n\n\ndef _normalize_edits(edits, base_length, side_name):\n    \"\"\"Copy edit records while validating their coordinates and ordering.\"\"\"\n    try:\n        iterator = iter(edits)\n    except TypeError as exc:\n        raise ValueError(f\"{side_name} edits must be iterable\") from exc\n\n    normalized = []\n    previous_start = None\n    last_span = None\n\n    for raw_edit in iterator:\n        try:\n            start, end, replacement = raw_edit\n        except (TypeError, ValueError) as exc:\n            raise ValueError(\n                f\"each {side_name} edit must contain start, end, and replacement\"\n            ) from exc\n\n        start = _coordinate(start, side_name)\n        end = _coordinate(end, side_name)\n\n        if not 0 <= start <= end <= base_length:\n            raise ValueError(f\"{side_name} edit coordinates are out of range\")\n\n        if previous_start is not None and start <= previous_start:\n            raise ValueError(f\"{side_name} edit starts must be strictly increasing\")\n        previous_start = start\n\n        if start < end:\n            if last_span is not None and start < last_span[1]:\n                raise ValueError(f\"{side_name} edits must not overlap\")\n            last_span = (start, end)\n        elif last_span is not None and last_span[0] < start < last_span[1]:\n            raise ValueError(f\"{side_name} edits must not overlap\")\n\n        normalized.append((start, end, replacement))\n\n    return normalized\n\n\ndef _same_edit(first, second):\n    return (\n        first[0] == second[0]\n        and first[1] == second[1]\n        and first[2] == second[2]\n    )\n\n\ndef _spans_overlap(first, second):\n    return max(first[0], second[0]) < min(first[1], second[1])\n\n\ndef merge(base, left, right):\n    \"\"\"Apply the non-conflicting edits from ``left`` and ``right`` to ``base``.\n\n    Edits are ``(start, end, replacement_list)`` tuples in original base\n    coordinates.  The returned list is newly allocated; neither the base nor\n    either edit stream is modified.\n    \"\"\"\n    base_length = len(base)\n    left_edits = _normalize_edits(left, base_length, \"left\")\n    right_edits = _normalize_edits(right, base_length, \"right\")\n\n    result = []\n    cursor = 0\n    active_spans = []\n    left_index = 0\n    right_index = 0\n\n    while left_index < len(left_edits) or right_index < len(right_edits):\n        if left_index == len(left_edits):\n            position = right_edits[right_index][0]\n        elif right_index == len(right_edits):\n            position = left_edits[left_index][0]\n        else:\n            position = min(\n                left_edits[left_index][0],\n                right_edits[right_index][0],\n            )\n\n        events = []\n        if left_index < len(left_edits) and left_edits[left_index][0] == position:\n            events.append(left_edits[left_index])\n            left_index += 1\n        if right_index < len(right_edits) and right_edits[right_index][0] == position:\n            events.append(right_edits[right_index])\n            right_index += 1\n\n        # Spans ending here do not overlap an insertion or span starting here.\n        active_spans[:] = [\n            span for span in active_spans if span[1] > position\n        ]\n\n        insertion = None\n        for event in events:\n            if event[0] != event[1]:\n                continue\n            if insertion is None:\n                insertion = event\n            elif not _same_edit(insertion, event):\n                raise ValueError(\"different insertions at the same position conflict\")\n\n        if insertion is not None:\n            for span in active_spans:\n                if span[0] < position < span[1]:\n                    raise ValueError(\"an insertion strictly inside a span conflicts\")\n            result.extend(base[cursor:position])\n            result.extend(insertion[2])\n            cursor = position\n\n        # Insertions at this position have already been emitted, so they\n        # correctly precede any span beginning at the same position.\n        for event in events:\n            if event[0] == event[1]:\n                continue\n\n            duplicate = False\n            for span in active_spans:\n                if not _spans_overlap(span, event):\n                    continue\n                if _same_edit(span, event):\n                    duplicate = True\n                else:\n                    raise ValueError(\"overlapping nonempty spans conflict\")\n\n            if duplicate:\n                continue\n\n            active_spans.append(event)\n            result.extend(base[cursor:event[0]])\n            result.extend(event[2])\n            cursor = event[1]\n\n    result.extend(base[cursor:])\n    return result\n"
+      },
+      "output_sha256": "387b4877478cb591386f524df249a7f957aef43c55407cb2b36cd647cbfa54e8",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 257.453,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 1
+}

@@ -1,0 +1,1417 @@
+{
+  "started_utc": "2026-12-08T05:24:45.343706+00:00",
+  "finished_utc": "2026-12-08T05:29:32.014699+00:00",
+  "gateway_site_commit": "52bf3735c7b536a489a5b0829495b8ea00de85ff",
+  "gateway": "Cloudflare Worker handler, run locally with stub D1 bindings",
+  "baseline": "z-ai/glm-5.4",
+  "pair": "albireo/altair",
+  "sidekick": "particle-ai/particle-1",
+  "effort": "medium",
+  "dial": "eco",
+  "cap": 24576,
+  "sandbox_seconds": 20,
+  "image": "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+  "rounds": 2,
+  "jobs": 4,
+  "seed": 801626,
+  "summary": {
+    "solo": {
+      "cases": 16,
+      "scored": 16,
+      "passed": 4,
+      "pass_at_1": 1,
+      "recovered_on_retry": 3,
+      "escalations": 0,
+      "escalation_recoveries": 0,
+      "calls": 30,
+      "lead_calls": 30,
+      "sidekick_calls": 0,
+      "sidekick_fallbacks": 0,
+      "reached_output_limit": 0,
+      "prompt_tokens": 23834,
+      "completion_tokens": 44796,
+      "reasoning_tokens": 19302,
+      "cache_read_tokens": 3200,
+      "upstream_cost_usd": 0.22368536,
+      "cost_per_pass_usd": 0.05592134,
+      "median_task_seconds": 7.948
+    },
+    "vega": {
+      "cases": 16,
+      "scored": 16,
+      "passed": 15,
+      "pass_at_1": 15,
+      "recovered_on_retry": 0,
+      "escalations": 1,
+      "escalation_recoveries": 0,
+      "calls": 17,
+      "lead_calls": 1,
+      "sidekick_calls": 16,
+      "sidekick_fallbacks": 0,
+      "reached_output_limit": 0,
+      "prompt_tokens": 7511,
+      "completion_tokens": 191277,
+      "reasoning_tokens": 174063,
+      "cache_read_tokens": 128,
+      "upstream_cost_usd": 0.10060208,
+      "cost_per_pass_usd": 0.00670681,
+      "median_task_seconds": 48.031
+    }
+  },
+  "cases": [
+    {
+      "task_id": "eventlog",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "eventlog",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "eventlog",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "eventlog",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_durable",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "public_rollback",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_integer_and_zero",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_outer_transaction",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_two_writers",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_two_writers",
+              "exception": "sqlite3.OperationalError: database is locked"
+            }
+          ],
+          "passed_count": 2,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_two_writers",
+              "exception": "sqlite3.OperationalError: database is locked"
+            }
+          ],
+          "passed_count": 2,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_random",
+              "exception": "ValueError: conflicting insertions"
+            }
+          ],
+          "passed_count": 1,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_sidekick",
+        "stumble_escalation"
+      ],
+      "escalated": true,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_dedupe",
+              "exception": "ImportError: cannot import name 'merge' from 'reconcile' (/submission/reconcile.py)"
+            },
+            {
+              "case": "public_touching",
+              "exception": "ImportError: cannot import name 'merge' from 'reconcile' (/submission/reconcile.py)"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_dedupe",
+              "exception": "AssertionError"
+            },
+            {
+              "case": "public_touching",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_random",
+              "exception": "ImportError: cannot import name 'merge' from 'reconcile' (/submission/reconcile.py)"
+            },
+            {
+              "case": "hidden_validation_and_scale",
+              "exception": "ImportError: cannot import name 'merge' from 'reconcile' (/submission/reconcile.py)"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_random",
+              "exception": "AssertionError"
+            },
+            {
+              "case": "hidden_validation_and_scale",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_fail_retry",
+              "exception": "LookupError: shared"
+            }
+          ],
+          "passed_count": 2,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_fold_order",
+              "exception": "ValueError: no next run found"
+            },
+            {
+              "case": "public_gap",
+              "exception": "ValueError: no next run found"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_oracle",
+              "exception": "ValueError: no next run found"
+            }
+          ],
+          "passed_count": 1,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_fold_order",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "public_gap",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_oracle",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_strict_and_invalid",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_lead",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_malformed",
+              "exception": "AssertionError: ValueError not raised"
+            }
+          ],
+          "passed_count": 1,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    }
+  ]
+}

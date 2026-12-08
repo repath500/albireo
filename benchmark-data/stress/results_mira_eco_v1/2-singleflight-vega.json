@@ -1,0 +1,67 @@
+{
+  "task": "singleflight",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"generation\", \"cached\", \"cached_value\", \"future\")\n\n    def __init__(self, generation):\n        self.generation = generation\n        self.cached = False\n        self.cached_value = None\n        self.future = None\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._loop = None\n        self._entries = {}\n\n    def _check_loop(self):\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\"SingleFlight instance is bound to a different event loop\")\n        return loop\n\n    async def get(self, key, loader):\n        loop = self._check_loop()\n        entry = self._entries.get(key)\n        if entry is not None and entry.cached:\n            return entry.cached_value\n        if entry is not None and entry.future is not None:\n            # Shares the in-flight load. Shield keeps the shared load from\n            # being cancelled when this caller is cancelled.\n            return await asyncio.shield(entry.future)\n\n        if entry is None:\n            entry = _Entry(1)\n            self._entries[key] = entry\n        else:\n            entry.generation += 1\n            entry.cached = False\n            entry.cached_value = None\n            entry.future = None\n        generation = entry.generation\n\n        future = loop.create_future()\n        entry.future = future\n\n        def _on_done(fut):\n            # Consume any exception so it never triggers an \"exception was\n            # never retrieved\" warning; waiters still receive it via await.\n            try:\n                fut.exception()\n            except BaseException:\n                pass\n\n        future.add_done_callback(_on_done)\n\n        async def _run():\n            try:\n                result = await loader()\n            except BaseException as exc:\n                outcome = (\"error\", exc)\n            else:\n                outcome = (\"ok\", result)\n\n            # Update the entry synchronously, before the future is completed,\n            # so the cached/in-flight state is consistent by the time waiters\n            # observe completion. The identity/generation guard ensures a stale\n            # completion can never touch a newer generation for the key.\n            if self._entries.get(key) is entry and entry.generation == generation:\n                entry.future = None\n                if outcome[0] == \"ok\":\n                    entry.cached = True\n                    entry.cached_value = outcome[1]\n                else:\n                    entry.cached = False\n                    entry.cached_value = None\n\n            if not future.done():\n                if outcome[0] == \"ok\":\n                    future.set_result(outcome[1])\n                else:\n                    future.set_exception(outcome[1])\n\n        loop.create_task(_run())\n        return await asyncio.shield(future)\n\n    async def invalidate(self, key):\n        self._check_loop()\n        # Removes cached and in-flight state for future callers. Old in-flight\n        # loads keep running and their waiters still observe completion; only\n        # the per-key entry is dropped.\n        self._entries.pop(key, None)\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796708594-4DeNHDbcqn0Df3n79T8J",
+      "response_model": "thinkingmachines/inkling-2-mini",
+      "model": "thinkingmachines/inkling-2-mini",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 322,
+        "completion_tokens": 14453,
+        "total_tokens": 14775,
+        "cost": 0.00348804,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00348804,
+          "upstream_inference_prompt_cost": 1.932e-05,
+          "upstream_inference_completions_cost": 0.00346872
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13599,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 101.224,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "import asyncio\n\n\nclass _Entry:\n    __slots__ = (\"generation\", \"cached\", \"cached_value\", \"future\")\n\n    def __init__(self, generation):\n        self.generation = generation\n        self.cached = False\n        self.cached_value = None\n        self.future = None\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._loop = None\n        self._entries = {}\n\n    def _check_loop(self):\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\"SingleFlight instance is bound to a different event loop\")\n        return loop\n\n    async def get(self, key, loader):\n        loop = self._check_loop()\n        entry = self._entries.get(key)\n        if entry is not None and entry.cached:\n            return entry.cached_value\n        if entry is not None and entry.future is not None:\n            # Shares the in-flight load. Shield keeps the shared load from\n            # being cancelled when this caller is cancelled.\n            return await asyncio.shield(entry.future)\n\n        if entry is None:\n            entry = _Entry(1)\n            self._entries[key] = entry\n        else:\n            entry.generation += 1\n            entry.cached = False\n            entry.cached_value = None\n            entry.future = None\n        generation = entry.generation\n\n        future = loop.create_future()\n        entry.future = future\n\n        def _on_done(fut):\n            # Consume any exception so it never triggers an \"exception was\n            # never retrieved\" warning; waiters still receive it via await.\n            try:\n                fut.exception()\n            except BaseException:\n                pass\n\n        future.add_done_callback(_on_done)\n\n        async def _run():\n            try:\n                result = await loader()\n            except BaseException as exc:\n                outcome = (\"error\", exc)\n            else:\n                outcome = (\"ok\", result)\n\n            # Update the entry synchronously, before the future is completed,\n            # so the cached/in-flight state is consistent by the time waiters\n            # observe completion. The identity/generation guard ensures a stale\n            # completion can never touch a newer generation for the key.\n            if self._entries.get(key) is entry and entry.generation == generation:\n                entry.future = None\n                if outcome[0] == \"ok\":\n                    entry.cached = True\n                    entry.cached_value = outcome[1]\n                else:\n                    entry.cached = False\n                    entry.cached_value = None\n\n            if not future.done():\n                if outcome[0] == \"ok\":\n                    future.set_result(outcome[1])\n                else:\n                    future.set_exception(outcome[1])\n\n        loop.create_task(_run())\n        return await asyncio.shield(future)\n\n    async def invalidate(self, key):\n        self._check_loop()\n        # Removes cached and in-flight state for future callers. Old in-flight\n        # loads keep running and their waiters still observe completion; only\n        # the per-key entry is dropped.\n        self._entries.pop(key, None)\n"
+      },
+      "output_sha256": "30fedffcf7e5361cabd2aa4d9d9edeba30ea301273e44fe3d6d0fc62971d55a0",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 101.54,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

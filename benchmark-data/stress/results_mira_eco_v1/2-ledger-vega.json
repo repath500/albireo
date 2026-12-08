@@ -1,0 +1,67 @@
+{
+  "task": "ledger",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 1268,
+  "calls": [
+    {
+      "text": "```python\nledger.py\nimport json\nfrom collections.abc import Iterable\n\n_MAX_QTY = 2**63 - 1\n_MIN_DELTA = -(2**63)\n_MAX_DELTA = 2**63 - 1\n\n_BUSY_TIMEOUT_MS = 5000\n\n\ndef _set_busy_timeout(conn):\n    conn.execute(f\"PRAGMA busy_timeout = {_BUSY_TIMEOUT_MS}\")\n\n\ndef setup(conn):\n    \"\"\"Create the stock and events tables. Idempotent, preserves existing data.\n\n    May be called inside or outside a caller-owned transaction; never commits\n    or rolls back.\n    \"\"\"\n    _set_busy_timeout(conn)\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, \"\n        \"qty INTEGER NOT NULL CHECK (qty >= 0)\"\n        \")\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS events (\"\n        \"event_id TEXT PRIMARY KEY, \"\n        \"changes TEXT NOT NULL\"\n        \")\"\n    )\n\n\ndef _normalize(event_id, changes):\n    if not isinstance(event_id, str) or len(event_id) == 0:\n        raise ValueError(\"event_id must be a nonempty string\")\n    if isinstance(changes, (str, bytes)) or not isinstance(changes, Iterable):\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    try:\n        changes_list = list(changes)\n    except Exception:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n\n    net = {}\n    for item in changes_list:\n        if not isinstance(item, (tuple, list)) or len(item) != 2:\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        sku, delta = item\n        if not isinstance(sku, str) or len(sku) == 0:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (bool excluded)\")\n        if delta < _MIN_DELTA or delta > _MAX_DELTA:\n            raise ValueError(\"delta must be a signed 64-bit integer\")\n        net[sku] = net.get(sku, 0) + delta\n\n    # Keep explicitly affected SKUs even at net zero; sort by SKU.\n    return sorted(net.items(), key=lambda kv: kv[0])\n\n\ndef _fingerprint(normalized):\n    return json.dumps(normalized, ensure_ascii=False, separators=(\",\", \":\"))\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Atomically apply `changes` under `event_id`.\n\n    Returns True for a new event, False if this is a replay of the same\n    normalized net changes. Raises ValueError for malformed input, event-ID\n    reuse with different normalized changes, or insufficient/out-of-range stock.\n    Never commits or rolls back a caller-owned transaction.\n    \"\"\"\n    _set_busy_timeout(conn)\n    normalized = _normalize(event_id, changes)\n    fingerprint = _fingerprint(normalized)\n\n    began = False\n    if not conn.in_transaction:\n        conn.execute(\"BEGIN IMMEDIATE\")\n        began = True\n    try:\n        row = conn.execute(\n            \"SELECT changes FROM events WHERE event_id = ?\", (event_id,)\n        ).fetchone()\n        if row is not None:\n            if row[0] == fingerprint:\n                return False\n            raise ValueError(\n                \"event_id already used with different changes\"\n            )\n\n        sku_list = [sku for sku, _ in normalized]\n        current = {}\n        if sku_list:\n            placeholders = \",\".join(\"?\" for _ in sku_list)\n            for sku, qty in conn.execute(\n                f\"SELECT sku, qty FROM stock WHERE sku IN ({placeholders})\",\n                sku_list,\n            ):\n                current[sku] = qty\n\n        new_qty = {}\n        for sku, delta in normalized:\n            q = current.get(sku, 0) + delta\n            if q < 0:\n                raise ValueError(f\"insufficient stock for sku {sku!r}\")\n            if q > _MAX_QTY:\n                raise ValueError(f\"qty out of range for sku {sku!r}\")\n            new_qty[sku] = q\n\n        for sku, q in normalized:\n            conn.execute(\n                \"INSERT INTO stock (sku, qty) VALUES (?, ?) \"\n                \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n                (sku, new_qty[sku]),\n            )\n        conn.execute(\n            \"INSERT INTO events (event_id, changes) VALUES (?, ?)\",\n            (event_id, fingerprint),\n        )\n\n        if began:\n            conn.commit()\n        return True\n    except Exception:\n        if began:\n            conn.rollback()\n        raise\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796709425-T4Xy2MdgYw6mlHwx6vrO",
+      "response_model": "thinkingmachines/inkling-2-mini",
+      "model": "thinkingmachines/inkling-2-mini",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 462,
+        "completion_tokens": 6113,
+        "total_tokens": 6575,
+        "cost": 0.00149484,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00149484,
+          "upstream_inference_prompt_cost": 2.772e-05,
+          "upstream_inference_completions_cost": 0.00146712
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 4427,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 33.836,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "ledger.py": "import json\nfrom collections.abc import Iterable\n\n_MAX_QTY = 2**63 - 1\n_MIN_DELTA = -(2**63)\n_MAX_DELTA = 2**63 - 1\n\n_BUSY_TIMEOUT_MS = 5000\n\n\ndef _set_busy_timeout(conn):\n    conn.execute(f\"PRAGMA busy_timeout = {_BUSY_TIMEOUT_MS}\")\n\n\ndef setup(conn):\n    \"\"\"Create the stock and events tables. Idempotent, preserves existing data.\n\n    May be called inside or outside a caller-owned transaction; never commits\n    or rolls back.\n    \"\"\"\n    _set_busy_timeout(conn)\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, \"\n        \"qty INTEGER NOT NULL CHECK (qty >= 0)\"\n        \")\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS events (\"\n        \"event_id TEXT PRIMARY KEY, \"\n        \"changes TEXT NOT NULL\"\n        \")\"\n    )\n\n\ndef _normalize(event_id, changes):\n    if not isinstance(event_id, str) or len(event_id) == 0:\n        raise ValueError(\"event_id must be a nonempty string\")\n    if isinstance(changes, (str, bytes)) or not isinstance(changes, Iterable):\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    try:\n        changes_list = list(changes)\n    except Exception:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n\n    net = {}\n    for item in changes_list:\n        if not isinstance(item, (tuple, list)) or len(item) != 2:\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        sku, delta = item\n        if not isinstance(sku, str) or len(sku) == 0:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (bool excluded)\")\n        if delta < _MIN_DELTA or delta > _MAX_DELTA:\n            raise ValueError(\"delta must be a signed 64-bit integer\")\n        net[sku] = net.get(sku, 0) + delta\n\n    # Keep explicitly affected SKUs even at net zero; sort by SKU.\n    return sorted(net.items(), key=lambda kv: kv[0])\n\n\ndef _fingerprint(normalized):\n    return json.dumps(normalized, ensure_ascii=False, separators=(\",\", \":\"))\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Atomically apply `changes` under `event_id`.\n\n    Returns True for a new event, False if this is a replay of the same\n    normalized net changes. Raises ValueError for malformed input, event-ID\n    reuse with different normalized changes, or insufficient/out-of-range stock.\n    Never commits or rolls back a caller-owned transaction.\n    \"\"\"\n    _set_busy_timeout(conn)\n    normalized = _normalize(event_id, changes)\n    fingerprint = _fingerprint(normalized)\n\n    began = False\n    if not conn.in_transaction:\n        conn.execute(\"BEGIN IMMEDIATE\")\n        began = True\n    try:\n        row = conn.execute(\n            \"SELECT changes FROM events WHERE event_id = ?\", (event_id,)\n        ).fetchone()\n        if row is not None:\n            if row[0] == fingerprint:\n                return False\n            raise ValueError(\n                \"event_id already used with different changes\"\n            )\n\n        sku_list = [sku for sku, _ in normalized]\n        current = {}\n        if sku_list:\n            placeholders = \",\".join(\"?\" for _ in sku_list)\n            for sku, qty in conn.execute(\n                f\"SELECT sku, qty FROM stock WHERE sku IN ({placeholders})\",\n                sku_list,\n            ):\n                current[sku] = qty\n\n        new_qty = {}\n        for sku, delta in normalized:\n            q = current.get(sku, 0) + delta\n            if q < 0:\n                raise ValueError(f\"insufficient stock for sku {sku!r}\")\n            if q > _MAX_QTY:\n                raise ValueError(f\"qty out of range for sku {sku!r}\")\n            new_qty[sku] = q\n\n        for sku, q in normalized:\n            conn.execute(\n                \"INSERT INTO stock (sku, qty) VALUES (?, ?) \"\n                \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n                (sku, new_qty[sku]),\n            )\n        conn.execute(\n            \"INSERT INTO events (event_id, changes) VALUES (?, ?)\",\n            (event_id, fingerprint),\n        )\n\n        if began:\n            conn.commit()\n        return True\n    except Exception:\n        if began:\n            conn.rollback()\n        raise\n"
+      },
+      "output_sha256": "e2ac44049c5d7b70e67ac412d8a12527d00f130af03f32009e9d7fd68e7ae1ca",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 34.193,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

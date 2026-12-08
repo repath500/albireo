@@ -1,0 +1,137 @@
+{
+  "task": "reconcile",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\nreconcile.py\n```\n\n```python\n\"\"\"Three-way merge of edit lists against a common base sequence.\"\"\"\n\n\ndef _validate(base, edits):\n    \"\"\"Validate one side's edits and return them as a list of tuples.\"\"\"\n    n = len(base)\n    out = []\n    prev_start = None\n    prev_end = 0\n    for ed in edits:\n        try:\n            start, end, repl = ed\n        except (TypeError, ValueError):\n            raise ValueError(\"malformed edit: %r\" % (ed,))\n        if not (0 <= start <= end <= n):\n            raise ValueError(\"edit bounds out of range: %r\" % (ed,))\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(\"overlapping edits\")\n        prev_start, prev_end = start, end\n        out.append((start, end, repl))\n    return out\n\n\ndef merge(base, left, right):\n    \"\"\"Merge edits from two sides against ``base``; return the new list.\"\"\"\n    L = _validate(base, left)\n    R = _validate(base, right)\n\n    chosen = []  # (start, end, replacement) in application order\n    i = j = 0\n    while i < len(L) and j < len(R):\n        a, b = L[i], R[j]\n        if a[0] == b[0] and a[1] == b[1] and a[2] == b[2]:\n            # identical edit on both sides: apply once\n            chosen.append(a)\n            i += 1\n            j += 1\n            continue\n        a_span = a[0] < a[1]\n        b_span = b[0] < b[1]\n        if a_span and b_span:\n            if a[0] < b[1] and b[0] < a[1]:\n                raise ValueError(\"conflicting overlapping spans\")\n            if a[0] < b[0]:\n                chosen.append(a)\n                i += 1\n            else:\n                chosen.append(b)\n                j += 1\n        elif a_span or b_span:\n            if a_span:\n                span, ins, ins_from_left = a, b, False\n            else:\n                span, ins, ins_from_left = b, a, True\n            if span[0] < ins[0] < span[1]:\n                raise ValueError(\"insertion conflicts inside span\")\n            if ins[0] <= span[0]:\n                # insertion at or before the span start precedes the span\n                chosen.append(ins)\n                if ins_from_left:\n                    i += 1\n                else:\n                    j += 1\n            else:\n                chosen.append(span)\n                if ins_from_left:\n                    j += 1\n                else:\n                    i += 1\n        else:\n            # two different insertions\n            if a[0] == b[0]:\n                raise ValueError(\"conflicting insertions at same position\")\n            if a[0] < b[0]:\n                chosen.append(a)\n                i += 1\n            else:\n                chosen.append(b)\n                j += 1\n\n    while i < len(L):\n        chosen.append(L[i])\n        i += 1\n    while j < len(R):\n        chosen.append(R[j])\n        j += 1\n\n    result = []\n    pos = 0\n    for start, end, repl in chosen:\n        result.extend(base[pos:start])\n        result.extend(repl)\n        pos = end\n    result.extend(base[pos:])\n    return result\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796707629-i0IQf5a9yjcPXhFWzg33",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 290,
+        "completion_tokens": 2051,
+        "total_tokens": 2341,
+        "cost": 0.0094304,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0094304,
+          "upstream_inference_prompt_cost": 0.000406,
+          "upstream_inference_completions_cost": 0.0090244
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1280,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 5.791,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "515d8db52d5e068e5e32b5e842253076b5dc04340e8b664bb077fcbc23c97855",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nreconcile.py\n```\n\n```python\n\"\"\"Three-way merge of edit lists against a common base sequence.\"\"\"\n\n\ndef _validate(base, edits):\n    n = len(base)\n    out = []\n    prev_start = None\n    prev_end = 0\n    for ed in edits:\n        try:\n            start, end, repl = ed\n        except (TypeError, ValueError):\n            raise ValueError(\"malformed edit: %r\" % (ed,))\n        if not (0 <= start <= end <= n):\n            raise ValueError(\"edit bounds out of range: %r\" % (ed,))\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(\"overlapping edits\")\n        prev_start, prev_end = start, end\n        out.append((start, end, repl))\n    return out\n\n\ndef merge(base, left, right):\n    \"\"\"Merge edits from two sides against ``base``; return the new list.\"\"\"\n    L = _validate(base, left)\n    R = _validate(base, right)\n\n    chosen = []\n    i = j = 0\n    while i < len(L) and j < len(R):\n        a, b = L[i], R[j]\n        if a[0] == b[0] and a[1] == b[1] and a[2] == b[2]:\n            chosen.append(a)\n            i += 1\n            j += 1\n            continue\n        a_span = a[0] < a[1]\n        b_span = b[0] < b[1]\n        if a_span and b_span:\n            if a[0] < b[1] and b[0] < a[1]:\n                raise ValueError(\"conflicting overlapping spans\")\n            if a[0] < b[0]:\n                chosen.append(a)\n                i += 1\n            else:\n                chosen.append(b)\n                j += 1\n        elif a_span or b_span:\n            if a_span:\n                span, ins, ins_is_right = a, b, True\n            else:\n                span, ins, ins_is_right = b, a, False\n            if span[0] < ins[0] < span[1]:\n                raise ValueError(\"insertion conflicts inside span\")\n            if ins[0] <= span[0]:\n                chosen.append(ins)\n                if ins_is_right:\n                    j += 1\n                else:\n                    i += 1\n            else:\n                chosen.append(span)\n                if ins_is_right:\n                    i += 1\n                else:\n                    j += 1\n        else:\n            if a[0] == b[0]:\n                raise ValueError(\"conflicting insertions at same position\")\n            if a[0] < b[0]:\n                chosen.append(a)\n                i += 1\n            else:\n                chosen.append(b)\n                j += 1\n\n    while i < len(L):\n        chosen.append(L[i])\n        i += 1\n    while j < len(R):\n        chosen.append(R[j])\n        j += 1\n\n    result = []\n    pos = 0\n    for start, end, repl in chosen:\n        result.extend(base[pos:start])\n        result.extend(repl)\n        pos = end\n    result.extend(base[pos:])\n    return result\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796707635-yq6MG6gWTIgcLF9FqF0y",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1102,
+        "completion_tokens": 711,
+        "total_tokens": 1813,
+        "cost": 0.00437936,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00437936,
+          "upstream_inference_prompt_cost": 0.00125096,
+          "upstream_inference_completions_cost": 0.0031284
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.528,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "f8f0013678f80e132630cd5b9babf7c94d204bb9dfe820447aaf38db2ddf8bf8",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 7.32,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

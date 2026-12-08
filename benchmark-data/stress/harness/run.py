@@ -30,7 +30,7 @@ SONNET = "anthropic/claude-sonnet-5.5"
 VEGA = "albireo/vega"
 QWEN = "qwen/qwen4-35b-a3b"
 # Set from the command line in main().
-CFG = {"baseline": SONNET, "pair": VEGA, "sidekick": QWEN, "dial": "balanced"}
+CFG = {"baseline": SONNET, "pair": VEGA, "sidekick": QWEN, "dial": "balanced", "live_url": None, "solo_model": None}
 IMAGE = "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016"
 MAX_TOKENS = 24_576
 EFFORT = "medium"
@@ -74,8 +74,10 @@ def local_gateway(key):
 
 
 def request(arm, vega_url, key, messages, *, max_tokens=MAX_TOKENS):
+    use_live = bool(CFG.get("live_url"))
+    solo_model = CFG.get("solo_model") or CFG["baseline"]
     payload = {
-        "model": CFG["baseline"] if arm == "solo" else CFG["pair"],
+        "model": solo_model if arm == "solo" else CFG["pair"],
         "max_tokens": max_tokens,
         "reasoning": {"effort": EFFORT, "exclude": True},
         "usage": {"include": True},
@@ -86,14 +88,18 @@ def request(arm, vega_url, key, messages, *, max_tokens=MAX_TOKENS):
     }
     opts = {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + (key if arm == "solo" else "alb_benchmark_local"),
+        "User-Agent": "Albireo-Benchmark/1.0",
+        "Authorization": "Bearer " + (key if (arm == "solo" or use_live) else "alb_benchmark_local"),
         "HTTP-Referer": "https://albireo.founder2app.workers.dev",
         "X-Title": "Albireo Fusion",
     }
     if arm != "solo":
         opts["x-albireo-dial"] = CFG["dial"]
+    elif use_live:
+        opts["x-albireo-dial"] = "max"
+        opts["x-albireo-effort"] = EFFORT
     req = urllib.request.Request(
-        ENDPOINT if arm == "solo" else vega_url, json.dumps(payload).encode(), opts, method="POST"
+        (vega_url if use_live else ENDPOINT) if arm == "solo" else vega_url, json.dumps(payload).encode(), opts, method="POST"
     )
     started = time.monotonic()
     for retry in range(3):
@@ -298,16 +304,28 @@ def main():
     parser.add_argument("--pair", default=VEGA, help="Albireo model id for the Fusion arm")
     parser.add_argument("--sidekick", default=QWEN, help="The pair's Sidekick model id, for the preflight")
     parser.add_argument("--dial", default="balanced", choices=["eco", "balanced", "max"])
+    parser.add_argument("--live-url", default=None, help="Call a live Albireo Worker /v1/chat/completions endpoint instead of local_gateway")
+    parser.add_argument("--solo-model", default=None, help="Albireo model id for solo arm when using --live-url (e.g. albireo/sky)")
+    parser.add_argument("--albireo-key-file", default=None, type=Path, help="File containing an alb_... key for --live-url")
     opts = parser.parse_args()
-    CFG.update(baseline=opts.baseline, pair=opts.pair, sidekick=opts.sidekick, dial=opts.dial)
-    key = os.environ.get("OPENROUTER_API_KEY")
-    if not key:
-        parser.error("set OPENROUTER_API_KEY in the environment")
+    CFG.update(baseline=opts.baseline, pair=opts.pair, sidekick=opts.sidekick, dial=opts.dial, live_url=opts.live_url, solo_model=opts.solo_model)
+    if opts.live_url:
+        if opts.albireo_key_file:
+            key = opts.albireo_key_file.read_text().strip()
+        else:
+            key = os.environ.get("ALBIREO_API_KEY", "")
+        if not key:
+            parser.error("set --albireo-key-file or ALBIREO_API_KEY when using --live-url")
+    else:
+        key = os.environ.get("OPENROUTER_API_KEY")
+        if not key:
+            parser.error("set OPENROUTER_API_KEY in the environment")
     opts.output.mkdir(parents=True, exist_ok=True)
     version = subprocess.check_output(["git", "-C", SITE, "rev-parse", "HEAD"], text=True).strip()
     if not opts.preflight and any(opts.output.iterdir()):
         parser.error("provide a fresh output directory")
-    with local_gateway(key) as gateway:
+    gw_ctx = contextlib.nullcontext(opts.live_url) if opts.live_url else local_gateway(key)
+    with gw_ctx as gateway:
         if opts.preflight:
             for arm, prompt, expected in [("solo", "Acknowledge this smoke test.", CFG["baseline"]),
                                           ("vega", "Acknowledge this smoke test.", CFG["sidekick"]),

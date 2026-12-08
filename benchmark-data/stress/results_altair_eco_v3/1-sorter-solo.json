@@ -1,0 +1,137 @@
+{
+  "task": "sorter",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 1163,
+  "calls": [
+    {
+      "text": "```python\n# chunking.py\nimport json\nimport os\nimport tempfile\n\n\ndef _check_chunk_size(chunk_size):\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int):\n        raise ValueError(\"chunk_size must be an integer\")\n    if chunk_size <= 0:\n        raise ValueError(\"chunk_size must be positive\")\n\n\ndef _write_run(path, entries):\n    with open(path, \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n        for k, i, rec in entries:\n            f.write(json.dumps([k, i, rec], ensure_ascii=False))\n            f.write(\"\\n\")\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    \"\"\"Yield paths to sorted run files, one per chunk of input.\"\"\"\n    _check_chunk_size(chunk_size)\n    it = iter(lines)\n    owned = []\n    try:\n        index = 0\n        while True:\n            chunk = []\n            exhausted = False\n            for _ in range(chunk_size):\n                try:\n                    rec = next(it)\n                except StopIteration:\n                    exhausted = True\n                    break\n                chunk.append((key(rec), index, rec))\n                index += 1\n            if not chunk:\n                break\n            chunk.sort(key=lambda t: (t[0], t[1]))\n            fd, path = tempfile.mkstemp(\n                dir=directory, prefix=\"extsort-run-\", suffix=\".jsonl\"\n            )\n            owned.append(path)\n            try:\n                with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n                    for k, i, rec in chunk:\n                        f.write(json.dumps([k, i, rec], ensure_ascii=False))\n                        f.write(\"\\n\")\n            except BaseException:\n                try:\n                    os.unlink(path)\n                except OSError:\n                    pass\n                owned.remove(path)\n                raise\n            yield path\n            if exhausted:\n                break\n    finally:\n        for path in owned:\n            try:\n                os.unlink(path)\n            except OSError:\n                pass\n```\n\n```python\n# sorter.py\nimport heapq\nimport json\nimport os\nimport tempfile\n\nfrom chunking import sorted_chunks, _check_chunk_size\n\n_MERGE_FANIN = 16\n\n\ndef _open_records(path):\n    f = open(path, \"r\", encoding=\"utf-8\", newline=\"\\n\")\n    return f, (json.loads(line) for line in f)\n\n\ndef _record_key(t):\n    return (t[0], t[1])\n\n\ndef _merge_to_file(paths, directory):\n    \"\"\"Merge several run files into one new run file; return its path.\"\"\"\n    fd, out_path = tempfile.mkstemp(\n        dir=directory, prefix=\"extsort-merge-\", suffix=\".jsonl\"\n    )\n    files = []\n    try:\n        with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as out:\n            entries = []\n            for p in paths:\n                f, recs = _open_records(p)\n                files.append(f)\n                entries.append(recs)\n            for item in heapq.merge(*entries, key=_record_key):\n                out.write(\n                    json.dumps([item[0], item[1], item[2]], ensure_ascii=False)\n                )\n                out.write(\"\\n\")\n    except BaseException:\n        for f in files:\n            f.close()\n        try:\n            os.unlink(out_path)\n        except OSError:\n            pass\n        raise\n    finally:\n        for f in files:\n            f.close()\n    return out_path\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    \"\"\"Stable external sort: yield original records in ascending key order.\"\"\"\n    _check_chunk_size(chunk_size)\n    chunk_iter = sorted_chunks(lines, key, chunk_size, directory)\n    extra = []\n    try:\n        runs = list(chunk_iter)\n        while len(runs) > _MERGE_FANIN:\n            next_runs = []\n            for i in range(0, len(runs), _MERGE_FANIN):\n                group = runs[i:i + _MERGE_FANIN]\n                if len(group) == 1:\n                    next_runs.append(group[0])\n                else:\n                    path = _merge_to_file(group, directory)\n                    extra.append(path)\n                    next_runs.append(path)\n            runs = next_runs\n        files = []\n        try:\n            entries = []\n            for p in runs:\n                f, recs = _open_records(p)\n                files.append(f)\n                entries.append(recs)\n            for item in heapq.merge(*entries, key=_record_key):\n                yield item[2]\n        finally:\n            for f in files:\n                f.close()\n    finally:\n        chunk_iter.close()\n        for path in extra:\n            try:\n                os.unlink(path)\n            except OSError:\n                pass\n```\n\nNotes on the design:\n\n- **Record safety**: records are stored as `json.dumps([key, index, record])`, so embedded CR/LF, NUL, and emoji survive line-oriented file I/O (JSON escapes control characters).\n- **Stability**: each record carries a global zero-based index; sorting and merging compare `(key, index)`, which preserves input order for equal keys globally across all merge rounds.\n- **Bounded resources**: at most `chunk_size` records are in memory; intermediate merges open at most 16 input runs at once (plus one output), reducing run count geometrically until a single streaming merge yields records directly.\n- **Key contract**: `key` is called exactly once per consumed record, at chunk-fill time; a raising key or source propagates, and all owned files are removed via `finally`/`close`.\n- **Ownership**: only files created via `mkstemp` in `directory` are deleted; unrelated files are never touched. `sorted_chunks` cleans up when its generator is closed or exhausted, and `external_sort` additionally closes the chunk iterator and removes intermediate merge files on exit.",
+      "provider": "Friendli",
+      "generation_id": "gen-1796707485-OIIm2bOchxi5u4w9tTkj",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 399,
+        "completion_tokens": 2332,
+        "total_tokens": 2731,
+        "cost": 0.0108194,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0108194,
+          "upstream_inference_prompt_cost": 0.0005586,
+          "upstream_inference_completions_cost": 0.0102608
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1279,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 12.927,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "980f6440374b5c906914f9fdd845fba253393fa77bf57c702669ae1bee3c8dbf",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\n# chunking.py\nimport json\nimport os\nimport tempfile\n\n\ndef _check_chunk_size(chunk_size):\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int):\n        raise ValueError(\"chunk_size must be an integer\")\n    if chunk_size <= 0:\n        raise ValueError(\"chunk_size must be positive\")\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    _check_chunk_size(chunk_size)\n    it = iter(lines)\n    owned = []\n    try:\n        index = 0\n        while True:\n            chunk = []\n            exhausted = False\n            for _ in range(chunk_size):\n                try:\n                    rec = next(it)\n                except StopIteration:\n                    exhausted = True\n                    break\n                chunk.append((key(rec), index, rec))\n                index += 1\n            if not chunk:\n                break\n            chunk.sort(key=lambda t: (t[0], t[1]))\n            fd, path = tempfile.mkstemp(\n                dir=directory, prefix=\"extsort-run-\", suffix=\".jsonl\"\n            )\n            owned.append(path)\n            try:\n                with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n                    for k, i, rec in chunk:\n                        f.write(json.dumps([k, i, rec], ensure_ascii=False))\n                        f.write(\"\\n\")\n            except BaseException:\n                try:\n                    os.unlink(path)\n                except OSError:\n                    pass\n                owned.remove(path)\n                raise\n            yield path\n            if exhausted:\n                break\n    finally:\n        for path in owned:\n            try:\n                os.unlink(path)\n            except OSError:\n                pass\n```\n\n```python\n# sorter.py\nimport heapq\nimport json\nimport os\nimport tempfile\n\nfrom chunking import sorted_chunks, _check_chunk_size\n\n_MERGE_FANIN = 16\n\n\ndef _open_records(path):\n    f = open(path, \"r\", encoding=\"utf-8\", newline=\"\\n\")\n    return f, (json.loads(line) for line in f)\n\n\ndef _record_key(t):\n    return (t[0], t[1])\n\n\ndef _merge_to_file(paths, directory):\n    fd, out_path = tempfile.mkstemp(\n        dir=directory, prefix=\"extsort-merge-\", suffix=\".jsonl\"\n    )\n    files = []\n    try:\n        with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as out:\n            entries = []\n            for p in paths:\n                f, recs = _open_records(p)\n                files.append(f)\n                entries.append(recs)\n            for item in heapq.merge(*entries, key=_record_key):\n                out.write(json.dumps([item[0], item[1], item[2]], ensure_ascii=False))\n                out.write(\"\\n\")\n    except BaseException:\n        for f in files:\n            f.close()\n        try:\n            os.unlink(out_path)\n        except OSError:\n            pass\n        raise\n    finally:\n        for f in files:\n            f.close()\n    return out_path\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    _check_chunk_size(chunk_size)\n    chunk_iter = sorted_chunks(lines, key, chunk_size, directory)\n    extra = []\n    try:\n        runs = list(chunk_iter)\n        while len(runs) > _MERGE_FANIN:\n            next_runs = []\n            for i in range(0, len(runs), _MERGE_FANIN):\n                group = runs[i:i + _MERGE_FANIN]\n                if len(group) == 1:\n                    next_runs.append(group[0])\n                else:\n                    path = _merge_to_file(group, directory)\n                    extra.append(path)\n                    next_runs.append(path)\n            runs = next_runs\n        files = []\n        try:\n            entries = []\n            for p in runs:\n                f, recs = _open_records(p)\n                files.append(f)\n                entries.append(recs)\n            for item in heapq.merge(*entries, key=_record_key):\n                yield item[2]\n        finally:\n            for f in files:\n                f.close()\n    finally:\n        chunk_iter.close()\n        for path in extra:\n            try:\n                os.unlink(path)\n            except OSError:\n                pass\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796707498-YkktJgipHbrBAr1ORAnl",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1678,
+        "completion_tokens": 936,
+        "total_tokens": 2614,
+        "cost": 0.00617576,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00617576,
+          "upstream_inference_prompt_cost": 0.00205736,
+          "upstream_inference_completions_cost": 0.0041184
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 43,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.914,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "3c1417b863dadd55ea131cd28925b08e5c45fc19b37a6506f48289764c9a5993",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 14.842,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

@@ -1,0 +1,135 @@
+{
+  "task": "wire",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 584,
+  "calls": [
+    {
+      "text": "```python wire.py\nimport struct\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n\ndef pack(payload, flags=0):\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise ValueError(\"payload must be bytes\")\n    payload = bytes(payload)\n    if not isinstance(flags, int) or isinstance(flags, bool) or not 0 <= flags <= 3:\n        raise ValueError(\"flags out of range\")\n    if len(payload) > MAX_PAYLOAD:\n        raise ValueError(\"payload too large\")\n    length = len(payload)\n    leb = bytearray()\n    while True:\n        b = length & 0x7F\n        length >>= 7\n        if length:\n            leb.append(b | 0x80)\n        else:\n            leb.append(b)\n            break\n    flags_byte = flags & 0x03\n    crc = zlib.crc32(bytes((flags_byte,)) + payload) & 0xFFFFFFFF\n    return bytes((MAGIC, flags_byte)) + bytes(leb) + payload + struct.pack(\">I\", crc)\n```\n\n```python decoder.py\nimport struct\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n\nclass Decoder:\n    def __init__(self):\n        self._buf = bytearray()\n        self._done = False\n        self._dead = False\n\n    def _fail(self, msg):\n        self._dead = True\n        self._buf = bytearray()\n        raise ValueError(msg)\n\n    def feed(self, data):\n        if self._dead:\n            raise ValueError(\"decoder is in error state\")\n        if self._done:\n            raise ValueError(\"decoder is finished\")\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._fail(\"feed expects bytes\")\n        self._buf += bytes(data)\n        frames = []\n        pos = 0\n        buf = self._buf\n        n = len(buf)\n        while True:\n            if pos >= n:\n                break\n            if buf[pos] != MAGIC:\n                self._fail(\"bad magic byte\")\n            pos += 1\n            if pos >= n:\n                break\n            flags = buf[pos]\n            if flags > 3:\n                self._fail(\"flags out of range\")\n            pos += 1\n            length = 0\n            shift = 0\n            while True:\n                if pos >= n:\n                    break\n                b = buf[pos]\n                pos += 1\n                length |= (b & 0x7F) << shift\n                shift += 7\n                if not (b & 0x80):\n                    break\n                if shift > 21:\n                    self._fail(\"LEB128 too long\")\n            else:\n                pass\n            # if we ran out mid-LEB\n            if pos > n or (shift >= 28 and length > MAX_PAYLOAD):\n                self._fail(\"length too large\")\n            # determine whether LEB terminated\n            leb_done = False\n            # recompute: we broke out of loop either on terminator or on data end\n            # detect via: did we consume a byte without high bit?\n            # simpler: check last consumed byte\n            # (handled below by tracking)\n            # Re-express logic: we need to know if we ended for lack of data\n            # We detect: if pos <= n and the loop exited because pos>=n at top.\n            if pos > n:\n                pos = n\n            # We track leb completion separately:\n            # (the flag is set inside the loop in revised code)\n            # -- placeholder ends\n            break\n        # rewritten clean parse below\n        return frames\n```\n\nWait—cleaning up: the parser above got messy. Final version:\n\n```python decoder.py\nimport struct\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n\nclass Decoder:\n    def __init__(self):\n        self._buf = bytearray()\n        self._done = False\n        self._dead = False\n\n    def _fail(self, msg):\n        self._dead = True\n        self._buf = bytearray()\n        raise ValueError(msg)\n\n    def feed(self, data):\n        if self._dead:\n            raise ValueError(\"decoder is in error state\")\n        if self._done:\n            raise ValueError(\"decoder is finished\")\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._fail(\"feed expects bytes\")\n        self._buf += bytes(data)\n        frames = []\n        pos = 0\n        buf = self._buf\n        n = len(buf)\n        while True:\n            # need at least magic+flags\n            if pos >= n:\n                break\n            if buf[pos] != MAGIC:\n                self._fail(\"bad magic byte\")\n            if pos + 1 >= n:\n                break\n            flags = buf[pos + 1]\n            if flags > 3:\n                self._fail(\"flags out of range\")\n            # parse LEB128 starting at pos+2\n            p = pos + 2\n            length = 0\n            shift = 0\n            leb_end = None\n            while True:\n                if p >= n:\n                    break  # incomplete LEB\n                b = buf[p]\n                p += 1\n                if shift > 21:\n                    self._fail(\"LEB128 too long\")\n                length |= (b & 0x7F) << shift\n                shift += 7\n                if not (b & 0x80):\n                    leb_end = p\n                    break\n            if leb_end is None:\n                break  # incomplete\n            if length > MAX_PAYLOAD:\n                self._fail(\"length too large\")\n            if leb_end + length + 4 > n:\n                break  # incomplete\n            payload = bytes(buf[leb_end:leb_end + length])\n            crc = struct.unpack_from(\">I\", buf, leb_end + length)[0]\n            if crc != (zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF):\n                self._fail(\"CRC mismatch\")\n            frames.append((flags, payload))\n            pos = leb_end + length + 4\n        del buf[:pos]\n        return frames\n\n    def finish(self):\n        if self._dead:\n            raise ValueError(\"decoder is in error state\")\n        if self._done:\n            return\n        if self._buf:\n            self._fail(\"incomplete frame at finish\")\n        self._done = True\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796707485-0OdCSgEWNFKvnuiFrdUm",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 292,
+        "completion_tokens": 1364,
+        "total_tokens": 1656,
+        "cost": 0.00611856,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00611856,
+          "upstream_inference_prompt_cost": 0.00011696,
+          "upstream_inference_completions_cost": 0.0060016
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 4.318,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "d1434d7bdccc124aa16099fdc9bcf39d2698c4545d5ea8418cc1aa456fdf768f",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nwire.py\nimport struct\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n\ndef pack(payload, flags=0):\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise ValueError(\"payload must be bytes\")\n    payload = bytes(payload)\n    if not isinstance(flags, int) or isinstance(flags, bool) or not 0 <= flags <= 3:\n        raise ValueError(\"flags out of range\")\n    if len(payload) > MAX_PAYLOAD:\n        raise ValueError(\"payload too large\")\n    length = len(payload)\n    leb = bytearray()\n    while True:\n        b = length & 0x7F\n        length >>= 7\n        if length:\n            leb.append(b | 0x80)\n        else:\n            leb.append(b)\n            break\n    flags_byte = flags & 0x03\n    crc = zlib.crc32(bytes((flags_byte,)) + payload) & 0xFFFFFFFF\n    return bytes((MAGIC, flags_byte)) + bytes(leb) + payload + struct.pack(\">I\", crc)\n```\n\n```python\ndecoder.py\nimport struct\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n\nclass Decoder:\n    def __init__(self):\n        self._buf = bytearray()\n        self._done = False\n        self._dead = False\n\n    def _fail(self, msg):\n        self._dead = True\n        self._buf = bytearray()\n        raise ValueError(msg)\n\n    def feed(self, data):\n        if self._dead:\n            raise ValueError(\"decoder is in error state\")\n        if self._done:\n            raise ValueError(\"decoder is finished\")\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._fail(\"feed expects bytes\")\n        self._buf += bytes(data)\n        frames = []\n        pos = 0\n        buf = self._buf\n        n = len(buf)\n        while True:\n            if pos >= n:\n                break\n            if buf[pos] != MAGIC:\n                self._fail(\"bad magic byte\")\n            if pos + 1 >= n:\n                break\n            flags = buf[pos + 1]\n            if flags > 3:\n                self._fail(\"flags out of range\")\n            p = pos + 2\n            length = 0\n            shift = 0\n            leb_end = None\n            while True:\n                if p >= n:\n                    break\n                b = buf[p]\n                p += 1\n                if shift > 21:\n                    self._fail(\"LEB128 too long\")\n                length |= (b & 0x7F) << shift\n                shift += 7\n                if not (b & 0x80):\n                    leb_end = p\n                    break\n            if leb_end is None:\n                break\n            if length > MAX_PAYLOAD:\n                self._fail(\"length too large\")\n            if leb_end + length + 4 > n:\n                break\n            payload = bytes(buf[leb_end:leb_end + length])\n            crc = struct.unpack_from(\">I\", buf, leb_end + length)[0]\n            if crc != (zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF):\n                self._fail(\"CRC mismatch\")\n            frames.append((flags, payload))\n            pos = leb_end + length + 4\n        del buf[:pos]\n        return frames\n\n    def finish(self):\n        if self._dead:\n            raise ValueError(\"decoder is in error state\")\n        if self._done:\n            return\n        if self._buf:\n            self._fail(\"incomplete frame at finish\")\n        self._done = True\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796707489-yWkVl45bjaIERPAXhERy",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1696,
+        "completion_tokens": 789,
+        "total_tokens": 2485,
+        "cost": 0.00555416,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00555416,
+          "upstream_inference_prompt_cost": 0.00208256,
+          "upstream_inference_completions_cost": 0.0034716
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 11,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.741,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_malformed",
+            "exception": "AssertionError: ValueError not raised"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "wire.py": "import struct\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n\ndef pack(payload, flags=0):\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise ValueError(\"payload must be bytes\")\n    payload = bytes(payload)\n    if not isinstance(flags, int) or isinstance(flags, bool) or not 0 <= flags <= 3:\n        raise ValueError(\"flags out of range\")\n    if len(payload) > MAX_PAYLOAD:\n        raise ValueError(\"payload too large\")\n    length = len(payload)\n    leb = bytearray()\n    while True:\n        b = length & 0x7F\n        length >>= 7\n        if length:\n            leb.append(b | 0x80)\n        else:\n            leb.append(b)\n            break\n    flags_byte = flags & 0x03\n    crc = zlib.crc32(bytes((flags_byte,)) + payload) & 0xFFFFFFFF\n    return bytes((MAGIC, flags_byte)) + bytes(leb) + payload + struct.pack(\">I\", crc)\n",
+        "decoder.py": "import struct\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n\nclass Decoder:\n    def __init__(self):\n        self._buf = bytearray()\n        self._done = False\n        self._dead = False\n\n    def _fail(self, msg):\n        self._dead = True\n        self._buf = bytearray()\n        raise ValueError(msg)\n\n    def feed(self, data):\n        if self._dead:\n            raise ValueError(\"decoder is in error state\")\n        if self._done:\n            raise ValueError(\"decoder is finished\")\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._fail(\"feed expects bytes\")\n        self._buf += bytes(data)\n        frames = []\n        pos = 0\n        buf = self._buf\n        n = len(buf)\n        while True:\n            if pos >= n:\n                break\n            if buf[pos] != MAGIC:\n                self._fail(\"bad magic byte\")\n            if pos + 1 >= n:\n                break\n            flags = buf[pos + 1]\n            if flags > 3:\n                self._fail(\"flags out of range\")\n            p = pos + 2\n            length = 0\n            shift = 0\n            leb_end = None\n            while True:\n                if p >= n:\n                    break\n                b = buf[p]\n                p += 1\n                if shift > 21:\n                    self._fail(\"LEB128 too long\")\n                length |= (b & 0x7F) << shift\n                shift += 7\n                if not (b & 0x80):\n                    leb_end = p\n                    break\n            if leb_end is None:\n                break\n            if length > MAX_PAYLOAD:\n                self._fail(\"length too large\")\n            if leb_end + length + 4 > n:\n                break\n            payload = bytes(buf[leb_end:leb_end + length])\n            crc = struct.unpack_from(\">I\", buf, leb_end + length)[0]\n            if crc != (zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF):\n                self._fail(\"CRC mismatch\")\n            frames.append((flags, payload))\n            pos = leb_end + length + 4\n        del buf[:pos]\n        return frames\n\n    def finish(self):\n        if self._dead:\n            raise ValueError(\"decoder is in error state\")\n        if self._done:\n            return\n        if self._buf:\n            self._fail(\"incomplete frame at finish\")\n        self._done = True\n"
+      },
+      "output_sha256": "eb70aa229df0e9284a096b59c7a85f050152e0af7ba4e063622f009727367564",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 6.494,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

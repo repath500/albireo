@@ -1,0 +1,67 @@
+{
+  "task": "wallclock",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\n\"\"\"Compute the next scheduled wall-clock occurrence in an IANA time zone.\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n\n_UTC = timezone.utc\n\n\ndef _validate_weekdays(weekdays):\n    try:\n        values = list(weekdays)\n    except TypeError:\n        raise ValueError(\"weekdays must be an iterable of integers\") from None\n\n    if not values:\n        raise ValueError(\"weekdays must not be empty\")\n\n    result = set()\n    for value in values:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(\"weekdays must contain integers\")\n        if value < 0 or value > 6:\n            raise ValueError(\"weekdays must be in range 0..6\")\n        result.add(value)\n    return result\n\n\ndef _validate_minutes(minutes):\n    try:\n        values = list(minutes)\n    except TypeError:\n        raise ValueError(\"minutes must be an iterable of integers\") from None\n\n    if not values:\n        raise ValueError(\"minutes must not be empty\")\n\n    result = set()\n    for value in values:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(\"minutes must contain integers\")\n        if value < 0 or value >= 24 * 60:\n            raise ValueError(\"minutes must be in range 0..1439\")\n        result.add(value)\n    return sorted(result)\n\n\ndef _candidate_instants(zone, local_naive):\n    \"\"\"Return UTC instants whose local representation is local_naive.\"\"\"\n    result = []\n    seen = set()\n\n    for fold in (0, 1):\n        aware = local_naive.replace(tzinfo=zone, fold=fold)\n        utc_instant = aware.astimezone(_UTC)\n\n        if utc_instant in seen:\n            continue\n\n        roundtrip = utc_instant.astimezone(zone).replace(tzinfo=None)\n        if roundtrip == local_naive:\n            seen.add(utc_instant)\n            result.append(utc_instant)\n\n    return result\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"\n    Return the earliest aware UTC datetime strictly later than ``after``\n    at which the weekly wall-clock schedule fires in ``zone``.\n\n    Weekdays use Monday=0.  ``minutes`` contains local minutes after midnight.\n    Ambiguous local times fire at both real instants; nonexistent local times\n    never fire.\n    \"\"\"\n    if not isinstance(zone, str) or not zone:\n        raise ValueError(\"zone must be a non-empty IANA zone identifier\")\n\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, TypeError):\n        raise ValueError(\"invalid IANA zone identifier\") from None\n\n    if (\n        not isinstance(after, datetime)\n        or after.tzinfo is None\n        or after.utcoffset() is None\n    ):\n        raise ValueError(\"after must be an aware datetime\")\n\n    weekday_set = _validate_weekdays(weekdays)\n    minute_list = _validate_minutes(minutes)\n\n    after_utc = after.astimezone(_UTC)\n    current_date = after_utc.astimezone(tz).date()\n\n    # A valid non-empty weekly schedule must occur within a few days.\n    # This bound also covers skipped calendar dates in unusual zones.\n    for day_offset in range(370):\n        date = current_date + timedelta(days=day_offset)\n        if date.weekday() not in weekday_set:\n            continue\n\n        best = None\n\n        for minute in minute_list:\n            local_naive = datetime(\n                date.year,\n                date.month,\n                date.day,\n                minute // 60,\n                minute % 60,\n            )\n\n            for instant in _candidate_instants(tz, local_naive):\n                if instant > after_utc and (best is None or instant < best):\n                    best = instant\n\n        if best is not None:\n            return best\n\n    raise ValueError(\"no scheduled occurrence found\")\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796707674-HR50QOJP0yyyVnpkqihA",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 9587,
+        "total_tokens": 9955,
+        "cost": 0.00481926,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00481926,
+          "upstream_inference_prompt_cost": 2.576e-05,
+          "upstream_inference_completions_cost": 0.0047935
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8707,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 36.463,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "\"\"\"Compute the next scheduled wall-clock occurrence in an IANA time zone.\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n\n_UTC = timezone.utc\n\n\ndef _validate_weekdays(weekdays):\n    try:\n        values = list(weekdays)\n    except TypeError:\n        raise ValueError(\"weekdays must be an iterable of integers\") from None\n\n    if not values:\n        raise ValueError(\"weekdays must not be empty\")\n\n    result = set()\n    for value in values:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(\"weekdays must contain integers\")\n        if value < 0 or value > 6:\n            raise ValueError(\"weekdays must be in range 0..6\")\n        result.add(value)\n    return result\n\n\ndef _validate_minutes(minutes):\n    try:\n        values = list(minutes)\n    except TypeError:\n        raise ValueError(\"minutes must be an iterable of integers\") from None\n\n    if not values:\n        raise ValueError(\"minutes must not be empty\")\n\n    result = set()\n    for value in values:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(\"minutes must contain integers\")\n        if value < 0 or value >= 24 * 60:\n            raise ValueError(\"minutes must be in range 0..1439\")\n        result.add(value)\n    return sorted(result)\n\n\ndef _candidate_instants(zone, local_naive):\n    \"\"\"Return UTC instants whose local representation is local_naive.\"\"\"\n    result = []\n    seen = set()\n\n    for fold in (0, 1):\n        aware = local_naive.replace(tzinfo=zone, fold=fold)\n        utc_instant = aware.astimezone(_UTC)\n\n        if utc_instant in seen:\n            continue\n\n        roundtrip = utc_instant.astimezone(zone).replace(tzinfo=None)\n        if roundtrip == local_naive:\n            seen.add(utc_instant)\n            result.append(utc_instant)\n\n    return result\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"\n    Return the earliest aware UTC datetime strictly later than ``after``\n    at which the weekly wall-clock schedule fires in ``zone``.\n\n    Weekdays use Monday=0.  ``minutes`` contains local minutes after midnight.\n    Ambiguous local times fire at both real instants; nonexistent local times\n    never fire.\n    \"\"\"\n    if not isinstance(zone, str) or not zone:\n        raise ValueError(\"zone must be a non-empty IANA zone identifier\")\n\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, TypeError):\n        raise ValueError(\"invalid IANA zone identifier\") from None\n\n    if (\n        not isinstance(after, datetime)\n        or after.tzinfo is None\n        or after.utcoffset() is None\n    ):\n        raise ValueError(\"after must be an aware datetime\")\n\n    weekday_set = _validate_weekdays(weekdays)\n    minute_list = _validate_minutes(minutes)\n\n    after_utc = after.astimezone(_UTC)\n    current_date = after_utc.astimezone(tz).date()\n\n    # A valid non-empty weekly schedule must occur within a few days.\n    # This bound also covers skipped calendar dates in unusual zones.\n    for day_offset in range(370):\n        date = current_date + timedelta(days=day_offset)\n        if date.weekday() not in weekday_set:\n            continue\n\n        best = None\n\n        for minute in minute_list:\n            local_naive = datetime(\n                date.year,\n                date.month,\n                date.day,\n                minute // 60,\n                minute % 60,\n            )\n\n            for instant in _candidate_instants(tz, local_naive):\n                if instant > after_utc and (best is None or instant < best):\n                    best = instant\n\n        if best is not None:\n            return best\n\n    raise ValueError(\"no scheduled occurrence found\")\n"
+      },
+      "output_sha256": "987ea8484f26966b7ca7478afffcaa645cfc15e8c10d9855d200f5b5a206b0a3",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 36.808,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

@@ -1,0 +1,137 @@
+{
+  "task": "wallclock",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python filename=wallclock.py\n\"\"\"Find the next instant at which a local weekly schedule fires.\"\"\"\n\nfrom collections.abc import Iterable\nfrom datetime import datetime, time, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n_UTC = timezone.utc\n_DAYS_IN_WEEK = 7\n_MINUTES_PER_DAY = 24 * 60\n\n# Python time-zone offsets are bounded by 24 hours in magnitude. Therefore,\n# two valid local times separated by 48 hours cannot occur in the reverse\n# chronological order, and a future instant cannot have a local wall time\n# more than 48 hours before the current local wall time.\n_WALL_CLOCK_SLOP = timedelta(hours=48)\n\n\ndef _normalise_values(\n    values: Iterable[int], upper: int, name: str\n) -> frozenset[int]:\n    if isinstance(values, (str, bytes, bytearray)):\n        raise ValueError(f\"{name} must be an iterable of integers\")\n\n    try:\n        iterator = iter(values)\n    except TypeError as exc:\n        raise ValueError(f\"{name} must be an iterable of integers\") from exc\n\n    result: set[int] = set()\n    for value in iterator:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if not 0 <= value < upper:\n            raise ValueError(f\"{name} values must be in the range 0..{upper - 1}\")\n        result.add(value)\n\n    if not result:\n        raise ValueError(f\"{name} must not be empty\")\n\n    return frozenset(result)\n\n\ndef _load_zone(zone: str | ZoneInfo) -> ZoneInfo:\n    if isinstance(zone, ZoneInfo):\n        return zone\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA time-zone ID\")\n\n    try:\n        return ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, OSError, TypeError, ValueError) as exc:\n        raise ValueError(f\"invalid IANA time-zone ID: {zone!r}\") from exc\n\n\ndef _local_instants(naive: datetime, zone: ZoneInfo) -> tuple[datetime, ...]:\n    \"\"\"Return every UTC instant represented by a valid local wall time.\"\"\"\n    instants: list[datetime] = []\n\n    for fold in (0, 1):\n        local = naive.replace(tzinfo=zone, fold=fold)\n        instant = local.astimezone(_UTC)\n        round_trip = instant.astimezone(zone).replace(tzinfo=None)\n\n        # For a gap, neither fold round-trips to the requested wall time.\n        # For an ordinary time, both folds produce the same instant.\n        if round_trip == naive and instant not in instants:\n            instants.append(instant)\n\n    return tuple(instants)\n\n\ndef next_run(\n    zone: str | ZoneInfo,\n    after: datetime,\n    weekdays: Iterable[int],\n    minutes: Iterable[int],\n) -> datetime:\n    \"\"\"Return the first scheduled instant strictly later than ``after``.\n\n    ``weekdays`` uses Monday=0 through Sunday=6. ``minutes`` contains local\n    minutes after midnight, from 0 through 1439. Repeated local times produce\n    both corresponding instants, while nonexistent local times are skipped.\n    The returned datetime is timezone-aware and in UTC.\n    \"\"\"\n    tz = _load_zone(zone)\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n\n    valid_weekdays = _normalise_values(weekdays, _DAYS_IN_WEEK, \"weekdays\")\n    valid_minutes = _normalise_values(minutes, _MINUTES_PER_DAY, \"minutes\")\n    sorted_minutes = sorted(valid_minutes)\n\n    after_utc = after.astimezone(_UTC)\n    local_after = after_utc.astimezone(tz).replace(tzinfo=None)\n\n    # Include earlier wall times because a backward offset transition can make\n    # a chronologically later instant have an earlier local representation.\n    day = (local_after - _WALL_CLOCK_SLOP).date()\n\n    best: datetime | None = None\n    best_local: datetime | None = None\n\n    while True:\n        day_start = datetime.combine(day, time.min)\n\n        if best is not None and day_start > best_local + _WALL_CLOCK_SLOP:\n            return best\n\n        if day.weekday() in valid_weekdays:\n            for minute in sorted_minutes:\n                naive = day_start + timedelta(minutes=minute)\n\n                if best is not None and naive > best_local + _WALL_CLOCK_SLOP:\n                    return best\n\n                for instant in _local_instants(naive, tz):\n                    if instant > after_utc and (best is None or instant < best):\n                        best = instant\n                        best_local = naive\n\n        day += timedelta(days=1)\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709457-mRvmV9M4TIvNuYdVyxpy",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 468,
+        "completion_tokens": 13104,
+        "total_tokens": 13572,
+        "cost": 0.0408048,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0408048,
+          "upstream_inference_prompt_cost": 0.0001824,
+          "upstream_inference_completions_cost": 0.0406224
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 12033,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 181.045,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "60d2634415cf3da7a72114c96e581b97ee3095be9701ee60549feb7f33456139",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python filename=wallclock.py\n\"\"\"Find the next instant at which a local weekly schedule fires.\"\"\"\n\nfrom collections.abc import Iterable\nfrom datetime import datetime, time, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n_UTC = timezone.utc\n_DAYS_IN_WEEK = 7\n_MINUTES_PER_DAY = 24 * 60\n\n# Python time-zone offsets are bounded by 24 hours in magnitude. Therefore,\n# two valid local times separated by more than 48 hours cannot occur in the\n# reverse chronological order. A future instant likewise cannot have a local\n# wall time more than 48 hours before the current local wall time.\n_WALL_CLOCK_SLOP = timedelta(hours=48)\n\n\ndef _normalise_values(\n    values: Iterable[int], upper: int, name: str\n) -> frozenset[int]:\n    if isinstance(values, (str, bytes, bytearray)):\n        raise ValueError(f\"{name} must be an iterable of integers\")\n\n    try:\n        iterator = iter(values)\n    except TypeError as exc:\n        raise ValueError(f\"{name} must be an iterable of integers\") from exc\n\n    result: set[int] = set()\n    for value in iterator:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if not 0 <= value < upper:\n            raise ValueError(\n                f\"{name} values must be in the range 0..{upper - 1}\"\n            )\n        result.add(value)\n\n    if not result:\n        raise ValueError(f\"{name} must not be empty\")\n\n    return frozenset(result)\n\n\ndef _load_zone(zone: str | ZoneInfo) -> ZoneInfo:\n    if isinstance(zone, ZoneInfo):\n        return zone\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA time-zone ID\")\n\n    try:\n        return ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, OSError, TypeError, ValueError) as exc:\n        raise ValueError(f\"invalid IANA time-zone ID: {zone!r}\") from exc\n\n\ndef _local_instants(naive: datetime, zone: ZoneInfo) -> tuple[datetime, ...]:\n    \"\"\"Return every UTC instant represented by a valid local wall time.\"\"\"\n    instants: list[datetime] = []\n\n    for fold in (0, 1):\n        local = naive.replace(tzinfo=zone, fold=fold)\n        instant = local.astimezone(_UTC)\n        round_trip = instant.astimezone(zone).replace(tzinfo=None)\n\n        # For a nonexistent local time, neither fold round-trips to the\n        # requested wall time. For an ordinary time, both folds produce the\n        # same instant, so duplicate instants are ignored.\n        if round_trip == naive and instant not in instants:\n            instants.append(instant)\n\n    return tuple(instants)\n\n\ndef next_run(\n    zone: str | ZoneInfo,\n    after: datetime,\n    weekdays: Iterable[int],\n    minutes: Iterable[int],\n) -> datetime:\n    \"\"\"Return the first scheduled instant strictly later than ``after``.\n\n    ``weekdays`` uses Monday=0 through Sunday=6. ``minutes`` contains local\n    minutes after midnight, from 0 through 1439. Repeated local times produce\n    both corresponding instants, while nonexistent local times are skipped.\n    The returned datetime is timezone-aware and in UTC.\n    \"\"\"\n    tz = _load_zone(zone)\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n\n    valid_weekdays = _normalise_values(weekdays, _DAYS_IN_WEEK, \"weekdays\")\n    valid_minutes = _normalise_values(minutes, _MINUTES_PER_DAY, \"minutes\")\n    sorted_minutes = sorted(valid_minutes)\n\n    after_utc = after.astimezone(_UTC)\n    local_after = after_utc.astimezone(tz).replace(tzinfo=None)\n\n    # Include earlier wall times because a backward offset transition can make\n    # a chronologically later instant have an earlier local representation.\n    day = (local_after - _WALL_CLOCK_SLOP).date()\n\n    best: datetime | None = None\n    best_local: datetime | None = None\n\n    while True:\n        day_start = datetime.combine(day, time.min)\n\n        if (\n            best is not None\n            and best_local is not None\n            and day_start > best_local + _WALL_CLOCK_SLOP\n        ):\n            return best\n\n        if day.weekday() in valid_weekdays:\n            for minute in sorted_minutes:\n                naive = day_start + timedelta(minutes=minute)\n\n                if (\n                    best is not None\n                    and best_local is not None\n                    and naive > best_local + _WALL_CLOCK_SLOP\n                ):\n                    return best\n\n                for instant in _local_instants(naive, tz):\n                    if instant > after_utc and (best is None or instant < best):\n                        best = instant\n                        best_local = naive\n\n        day += timedelta(days=1)\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709638-4uoAnzc27PYcuKCGCLYC",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1605,
+        "completion_tokens": 1814,
+        "total_tokens": 3419,
+        "cost": 0.0067154,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0067154,
+          "upstream_inference_prompt_cost": 0.001092,
+          "upstream_inference_completions_cost": 0.0056234
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 697,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 17.712,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "b7aed04630e81c73ef5b34448a26d1423f53f5403dfb183fa8075907add2e29d",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 198.757,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

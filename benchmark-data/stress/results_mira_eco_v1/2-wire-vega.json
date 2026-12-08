@@ -1,0 +1,137 @@
+{
+  "task": "wire",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 584,
+  "calls": [
+    {
+      "text": "```python\n# wire.py\nimport zlib\n\nMAX_PAYLOAD = 1048576\n\n\ndef _minimal_leb128(value):\n    out = bytearray()\n    while True:\n        b = value & 0x7F\n        value >>= 7\n        if value:\n            out.append(b | 0x80)\n        else:\n            out.append(b)\n            return bytes(out)\n\n\ndef pack(payload, flags=0):\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise TypeError(\"payload must be bytes-like\")\n    if not isinstance(flags, int) or isinstance(flags, bool):\n        raise TypeError(\"flags must be an int in 0..3\")\n    if flags < 0 or flags > 3:\n        raise ValueError(\"flags must be in 0..3\")\n    payload = bytes(payload)\n    if len(payload) > MAX_PAYLOAD:\n        raise ValueError(\"payload too large\")\n    header = bytearray([0xD5, flags])\n    header += _minimal_leb128(len(payload))\n    header += payload\n    crc = zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF\n    header += crc.to_bytes(4, \"big\")\n    return bytes(header)\n```\n\n```python\n# decoder.py\nimport zlib\n\nMAX_PAYLOAD = 1048576\n\n\ndef _minimal_leb128(value):\n    out = bytearray()\n    while True:\n        b = value & 0x7F\n        value >>= 7\n        if value:\n            out.append(b | 0x80)\n        else:\n            out.append(b)\n            return bytes(out)\n\n\nclass Decoder:\n    def __init__(self):\n        self._buf = bytearray()\n        self._error = None\n        self._finished = False\n\n    def _fail(self, message):\n        self._error = message\n        raise ValueError(message)\n\n    def _parse_frame(self):\n        buf = self._buf\n        if not buf:\n            return None\n        if buf[0] != 0xD5:\n            self._fail(\"bad magic byte\")\n        if len(buf) < 2:\n            return None\n        flags = buf[1]\n        if flags > 3:\n            self._fail(\"invalid flags\")\n        i = 2\n        start = i\n        value = 0\n        shift = 0\n        while True:\n            if i >= len(buf):\n                return None\n            if i - start >= 4:\n                self._fail(\"length encoding too long\")\n            b = buf[i]\n            if b & 0x80:\n                value |= (b & 0x7F) << shift\n                shift += 7\n                i += 1\n                continue\n            value |= b << shift\n            i += 1\n            break\n        if value > MAX_PAYLOAD:\n            self._fail(\"payload length too large\")\n        if bytes(buf[start:i]) != _minimal_leb128(value):\n            self._fail(\"non-canonical length encoding\")\n        total = i + value + 4\n        if len(buf) < total:\n            return None\n        payload = bytes(buf[i:i + value])\n        crc = int.from_bytes(buf[i + value:total], \"big\")\n        expected = zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF\n        if crc != expected:\n            self._fail(\"crc mismatch\")\n        return flags, payload, total\n\n    def feed(self, data):\n        if self._error is not None:\n            raise ValueError(self._error)\n        if self._finished:\n            raise ValueError(\"decoder is closed\")\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._fail(\"feed requires bytes-like data\")\n        self._buf.extend(data)\n        out = []\n        while True:\n            res = self._parse_frame()\n            if res is None:\n                break\n            flags, payload, consumed = res\n            del self._buf[:consumed]\n            out.append((flags, payload))\n        return out\n\n    def finish(self):\n        if self._error is not None:\n            raise ValueError(self._error)\n        if self._finished:\n            return None\n        if self._buf:\n            self._fail(\"incomplete frame at finish\")\n        self._finished = True\n        return None\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796709179-bYxvkmDJFy1UsuGavTNT",
+      "response_model": "thinkingmachines/inkling-2-mini",
+      "model": "thinkingmachines/inkling-2-mini",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 331,
+        "completion_tokens": 6169,
+        "total_tokens": 6500,
+        "cost": 0.00150042,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00150042,
+          "upstream_inference_prompt_cost": 1.986e-05,
+          "upstream_inference_completions_cost": 0.00148056
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 4142,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 53.314,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "33609d46e0dec0ec9679b8425c10da883ee66041d702bd903c585ad848317807",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\n# wire.py\nimport zlib\n\nMAX_PAYLOAD = 1048576\n_MAGIC = 0xD5\n_MAX_FLAGS = 3\n\n\ndef _encode_length(value):\n    encoded = bytearray()\n    while True:\n        byte = value & 0x7F\n        value >>= 7\n        if value:\n            encoded.append(byte | 0x80)\n        else:\n            encoded.append(byte)\n            return bytes(encoded)\n\n\ndef pack(payload, flags=0):\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise TypeError(\"payload must be bytes-like\")\n    if not isinstance(flags, int) or isinstance(flags, bool):\n        raise TypeError(\"flags must be an integer\")\n    if flags < 0 or flags > _MAX_FLAGS:\n        raise ValueError(\"flags must be in the range 0..3\")\n\n    payload = bytes(payload)\n    if len(payload) > MAX_PAYLOAD:\n        raise ValueError(\"payload is too large\")\n\n    frame = bytearray((_MAGIC, flags))\n    frame.extend(_encode_length(len(payload)))\n    frame.extend(payload)\n\n    crc = zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF\n    frame.extend(crc.to_bytes(4, \"big\"))\n    return bytes(frame)\n```\n\n```python\n# decoder.py\nimport zlib\n\nMAX_PAYLOAD = 1048576\n_MAGIC = 0xD5\n_MAX_FLAGS = 3\n_CRC_SIZE = 4\n_MAX_LENGTH_BYTES = 3\n\n\ndef _encode_length(value):\n    encoded = bytearray()\n    while True:\n        byte = value & 0x7F\n        value >>= 7\n        if value:\n            encoded.append(byte | 0x80)\n        else:\n            encoded.append(byte)\n            return bytes(encoded)\n\n\nclass Decoder:\n    def __init__(self):\n        self._buffer = bytearray()\n        self._offset = 0\n        self._error = None\n        self._closed = False\n\n    def _fail(self, message):\n        if self._error is None:\n            self._error = message\n        raise ValueError(self._error)\n\n    def _parse_frame(self):\n        buffer = self._buffer\n        start = self._offset\n\n        if start >= len(buffer):\n            return None\n        if buffer[start] != _MAGIC:\n            self._fail(\"invalid frame magic\")\n        if len(buffer) - start < 2:\n            return None\n\n        flags = buffer[start + 1]\n        if flags > _MAX_FLAGS:\n            self._fail(\"invalid frame flags\")\n\n        length_start = start + 2\n        index = length_start\n        length = 0\n\n        for byte_index in range(_MAX_LENGTH_BYTES):\n            if index >= len(buffer):\n                return None\n\n            byte = buffer[index]\n            index += 1\n            shift = byte_index * 7\n\n            if byte & 0x80:\n                if byte_index == _MAX_LENGTH_BYTES - 1:\n                    self._fail(\"payload length encoding is too long\")\n                length |= (byte & 0x7F) << shift\n                continue\n\n            length |= byte << shift\n            break\n\n        if length > MAX_PAYLOAD:\n            self._fail(\"payload is too large\")\n        if bytes(buffer[length_start:index]) != _encode_length(length):\n            self._fail(\"payload length encoding is not canonical\")\n\n        payload_start = index\n        frame_end = payload_start + length + _CRC_SIZE\n        if len(buffer) < frame_end:\n            return None\n\n        payload = bytes(buffer[payload_start:payload_start + length])\n        received_crc = int.from_bytes(\n            buffer[payload_start + length:frame_end], \"big\"\n        )\n        expected_crc = zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF\n        if received_crc != expected_crc:\n            self._fail(\"frame CRC mismatch\")\n\n        return flags, payload, frame_end\n\n    def feed(self, data):\n        if self._error is not None:\n            raise ValueError(self._error)\n        if self._closed:\n            raise ValueError(\"decoder is closed\")\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._fail(\"feed requires bytes-like data\")\n\n        try:\n            self._buffer.extend(data)\n        except (TypeError, ValueError):\n            self._fail(\"feed requires bytes-like data\")\n\n        frames = []\n        while True:\n            parsed = self._parse_frame()\n            if parsed is None:\n                break\n            flags, payload, frame_end = parsed\n            self._offset = frame_end\n            frames.append((flags, payload))\n\n        if self._offset:\n            del self._buffer[:self._offset]\n            self._offset = 0\n\n        return frames\n\n    def finish(self):\n        if self._error is not None:\n            raise ValueError(self._error)\n        if self._closed:\n            return None\n        if self._buffer:\n            self._fail(\"incomplete frame at finish\")\n\n        self._closed = True\n        return None\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709233-FJiJ0bPLa05IjgXMm1Hk",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1463,
+        "completion_tokens": 7876,
+        "total_tokens": 9339,
+        "cost": 0.025232,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 472,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.025232,
+          "upstream_inference_prompt_cost": 0.0008164,
+          "upstream_inference_completions_cost": 0.0244156
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 6794,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 94.667,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "2bb0ee51a4aa4d7de57084fa5cf645fcef6e35fdbd91d22e9e7d8aaa1e271335",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 147.982,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": true,
+  "fallbacks": 0
+}

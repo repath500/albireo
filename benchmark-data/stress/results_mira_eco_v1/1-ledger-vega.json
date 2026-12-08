@@ -1,0 +1,72 @@
+{
+  "task": "ledger",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 1268,
+  "calls": [
+    {
+      "text": "```python\nledger.py\nimport json\n\nMIN_DELTA = -(2 ** 63)\nMAX_QTY = 2 ** 63 - 1\nBUSY_TIMEOUT_MS = 5000\n\n\ndef setup(conn):\n    conn.execute(\"PRAGMA busy_timeout = %d\" % BUSY_TIMEOUT_MS)\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (sku TEXT PRIMARY KEY, \"\n        \"qty INTEGER NOT NULL CHECK (qty >= 0 AND qty <= %d))\" % MAX_QTY\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS events (event_id TEXT PRIMARY KEY, \"\n        \"sig TEXT NOT NULL)\"\n    )\n\n\ndef _normalize(changes):\n    from collections.abc import Iterable\n    if not isinstance(changes, Iterable) or isinstance(changes, (str, bytes)):\n        raise ValueError(\"changes must be a sequence of (sku, delta) pairs\")\n    net = {}\n    for item in changes:\n        try:\n            sku, delta = item\n        except Exception:\n            raise ValueError(\"each change must be a (sku, delta) pair\") from None\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an integer (bool not allowed)\")\n        if delta < MIN_DELTA or delta > MAX_QTY:\n            raise ValueError(\"delta out of signed 64-bit range\")\n        net[sku] = net.get(sku, 0) + delta\n    return sorted(net.items())\n\n\ndef _sig(canonical):\n    return json.dumps(canonical, ensure_ascii=True, separators=(\",\", \":\"))\n\n\ndef apply(conn, event_id, changes):\n    conn.execute(\"PRAGMA busy_timeout = %d\" % BUSY_TIMEOUT_MS)\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"event_id must be a nonempty string\")\n\n    canonical = _normalize(changes)\n    sig = _sig(canonical)\n\n    row = conn.execute(\n        \"SELECT sig FROM events WHERE event_id = ?\", (event_id,)\n    ).fetchone()\n    if row is not None:\n        if row[0] == sig:\n            return False\n        raise ValueError(\"event_id already used with different changes\")\n\n    new_qtys = []\n    for sku, d in canonical:\n        row = conn.execute(\"SELECT qty FROM stock WHERE sku = ?\", (sku,)).fetchone()\n        cur = row[0] if row is not None else 0\n        new_qty = cur + d\n        if new_qty < 0:\n            raise ValueError(\"insufficient stock for sku %r\" % sku)\n        if new_qty > MAX_QTY:\n            raise ValueError(\"quantity out of range for sku %r\" % sku)\n        new_qtys.append((sku, new_qty))\n\n    for sku, new_qty in new_qtys:\n        conn.execute(\n            \"INSERT INTO stock(sku, qty) VALUES (?, ?) \"\n            \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n            (sku, new_qty),\n        )\n    conn.execute(\n        \"INSERT INTO events(event_id, sig) VALUES (?, ?)\", (event_id, sig)\n    )\n    return True\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796708594-DjRkj7AaJEJeHW8Cy6H6",
+      "response_model": "thinkingmachines/inkling-2-mini",
+      "model": "thinkingmachines/inkling-2-mini",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 462,
+        "completion_tokens": 6840,
+        "total_tokens": 7302,
+        "cost": 0.00166932,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00166932,
+          "upstream_inference_prompt_cost": 2.772e-05,
+          "upstream_inference_completions_cost": 0.0016416
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 5817,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 35.569,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "ledger.py": "import json\n\nMIN_DELTA = -(2 ** 63)\nMAX_QTY = 2 ** 63 - 1\nBUSY_TIMEOUT_MS = 5000\n\n\ndef setup(conn):\n    conn.execute(\"PRAGMA busy_timeout = %d\" % BUSY_TIMEOUT_MS)\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (sku TEXT PRIMARY KEY, \"\n        \"qty INTEGER NOT NULL CHECK (qty >= 0 AND qty <= %d))\" % MAX_QTY\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS events (event_id TEXT PRIMARY KEY, \"\n        \"sig TEXT NOT NULL)\"\n    )\n\n\ndef _normalize(changes):\n    from collections.abc import Iterable\n    if not isinstance(changes, Iterable) or isinstance(changes, (str, bytes)):\n        raise ValueError(\"changes must be a sequence of (sku, delta) pairs\")\n    net = {}\n    for item in changes:\n        try:\n            sku, delta = item\n        except Exception:\n            raise ValueError(\"each change must be a (sku, delta) pair\") from None\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an integer (bool not allowed)\")\n        if delta < MIN_DELTA or delta > MAX_QTY:\n            raise ValueError(\"delta out of signed 64-bit range\")\n        net[sku] = net.get(sku, 0) + delta\n    return sorted(net.items())\n\n\ndef _sig(canonical):\n    return json.dumps(canonical, ensure_ascii=True, separators=(\",\", \":\"))\n\n\ndef apply(conn, event_id, changes):\n    conn.execute(\"PRAGMA busy_timeout = %d\" % BUSY_TIMEOUT_MS)\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"event_id must be a nonempty string\")\n\n    canonical = _normalize(changes)\n    sig = _sig(canonical)\n\n    row = conn.execute(\n        \"SELECT sig FROM events WHERE event_id = ?\", (event_id,)\n    ).fetchone()\n    if row is not None:\n        if row[0] == sig:\n            return False\n        raise ValueError(\"event_id already used with different changes\")\n\n    new_qtys = []\n    for sku, d in canonical:\n        row = conn.execute(\"SELECT qty FROM stock WHERE sku = ?\", (sku,)).fetchone()\n        cur = row[0] if row is not None else 0\n        new_qty = cur + d\n        if new_qty < 0:\n            raise ValueError(\"insufficient stock for sku %r\" % sku)\n        if new_qty > MAX_QTY:\n            raise ValueError(\"quantity out of range for sku %r\" % sku)\n        new_qtys.append((sku, new_qty))\n\n    for sku, new_qty in new_qtys:\n        conn.execute(\n            \"INSERT INTO stock(sku, qty) VALUES (?, ?) \"\n            \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n            (sku, new_qty),\n        )\n    conn.execute(\n        \"INSERT INTO events(event_id, sig) VALUES (?, ?)\", (event_id, sig)\n    )\n    return True\n"
+      },
+      "output_sha256": "dfadced6d3cb05b7536a8a3777a2aac57d0ead58e5e962f200834425916a091a",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_two_writers",
+            "exception": "sqlite3.IntegrityError: UNIQUE constraint failed: events.event_id"
+          }
+        ],
+        "passed_count": 2,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 36.006,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

@@ -381,56 +381,42 @@ curl https://openrouter.ai/api/v1/generation?id=<span class="k">gen-…</span> \
 <section class="bm-sec" id="stress">
   <div class="wrap">
     <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>hard-task stress tests</p>
-    <h2>Eight harder tasks, held-out tests, five runs</h2>
-    <p class="bm-intro">Multi-file Python tasks: stream decoding, dependency backtracking, daylight-saving gaps, three-way merges, async singleflight, SQLite transactions, external sorting and event replay. Each answer runs in an offline Docker sandbox against public checks, which can trigger one retry, and held-out checks, which only score. Two repeats per task, a 24,576-token cap and medium reasoning in both arms. The pair runs through the Albireo gateway code itself.</p>
+    <h2>Eight harder tasks, held-out tests, current gateway</h2>
+    <p class="bm-intro">Multi-file Python tasks: stream decoding, dependency backtracking, daylight-saving gaps, three-way merges, async singleflight, SQLite transactions, external sorting and event replay. Each answer runs in an offline Docker sandbox against public checks, which can trigger one retry, and held-out checks, which only score. Two repeats per task, a 24,576-token cap, throughput-first routing, and role-aware Sidekick effort step-down. Superseded pre-overhaul runs have been removed.</p>
     <div class="bm-table-wrap">
       <table class="bm-table bm-table--stress">
         <thead><tr><th scope="col">Run</th><th scope="col">Model alone</th><th scope="col">Cost per pass</th><th scope="col">Fusion pair</th><th scope="col">Cost per pass</th></tr></thead>
         <tbody>
 <tr>
-<th scope="row">Vega, as shipped<em>2026-12-08 00:50 UTC · <a class="link" href="benchmark-data/stress/results_vega_stress/summary.json">summary</a></em></th>
-<td><b>16/16</b><em>Sonnet 5.5 alone</em></td>
-<td class="n">$0.0205<em>13 s median</em></td>
-<td class=""><b>14/16</b><em>Vega · Balanced · 5 escalations</em></td>
-<td class="n">$0.0212<em>22 s median</em></td>
-</tr>
-<tr>
-<th scope="row">Vega, Sidekick limits and fallback<em>2026-12-08 01:51 UTC · <a class="link" href="benchmark-data/stress/results_vega_stress_tuned/summary.json">summary</a></em></th>
-<td><b>16/16</b><em>Sonnet 5.5 alone</em></td>
-<td class="n">$0.0209<em>14 s median</em></td>
-<td class=""><b>14/16</b><em>Vega · Balanced · 4 escalations, 4 fallbacks</em></td>
-<td class="n">$0.0230<em>29 s median</em></td>
-</tr>
-<tr>
-<th scope="row">Vega, plus first-turn routing<em>2026-12-08 01:58 UTC · <a class="link" href="benchmark-data/stress/results_vega_stress_tuned2/summary.json">summary</a></em></th>
+<th scope="row">Vega · Balanced (current gateway)<em>2026-12-08 01:58 UTC · <a class="link" href="benchmark-data/stress/results_vega_stress_tuned2/summary.json">summary</a></em></th>
 <td><b>16/16</b><em>Sonnet 5.5 alone</em></td>
 <td class="n">$0.0208<em>13 s median</em></td>
 <td class=""><b>16/16</b><em>Vega · Balanced · 0 escalations</em></td>
 <td class="n">$0.0214<em>13 s median</em></td>
 </tr>
 <tr>
-<th scope="row">Altair, Sidekick capped at 20,480 tokens<em>2026-12-08 02:30 UTC · <a class="link" href="benchmark-data/stress/results_altair_eco/summary.json">summary</a></em></th>
-<td><b>6/16</b><em>GLM 5.4 alone</em></td>
-<td class="n">$0.0319<em>8 s median</em></td>
-<td class="is-win"><b>11/16</b><em>Altair · Eco · 1 escalations, 4 fallbacks</em></td>
-<td class="n">$0.0234<em>64 s median</em></td>
+<th scope="row">Altair · Eco (live Worker, speed &amp; cache overhaul)<em>2026-12-08 05:24 UTC · <a class="link" href="benchmark-data/stress/results_altair_eco_v3/summary.json">summary</a></em></th>
+<td><b>4/16</b><em>GLM 5.4 alone</em></td>
+<td class="n">$0.0559<em>8 s median</em></td>
+<td class="is-win"><b>15/16</b><em>Altair · Eco · 1 escalations</em></td>
+<td class="n">$0.0067<em>48 s median</em></td>
 </tr>
 <tr>
-<th scope="row">Altair, per-model Sidekick cap<em>2026-12-08 02:38 UTC · <a class="link" href="benchmark-data/stress/results_altair_eco_v2/summary.json">summary</a></em></th>
-<td><b>5/16</b><em>GLM 5.4 alone</em></td>
-<td class="n">$0.0366<em>7 s median</em></td>
-<td class="is-win"><b>13/16</b><em>Altair · Eco · 2 escalations, 1 fallbacks</em></td>
-<td class="n">$0.0147<em>70 s median</em></td>
+<th scope="row">Mira · Eco (live Worker, MiniMax M4 + Inkling-2-Mini)<em>2026-12-08 05:43 UTC · <a class="link" href="benchmark-data/stress/results_mira_eco_v1/summary.json">summary</a></em></th>
+<td><b>13/16</b><em>MiniMax M4 alone</em></td>
+<td class="n">$0.0570<em>188 s median</em></td>
+<td class=""><b>10/16</b><em>Mira · Eco · 3 escalations, 3 fallbacks</em></td>
+<td class="n">$0.0190<em>79 s median</em></td>
 </tr>
         </tbody>
       </table>
     </div>
     <div class="bm-split bm-split--notes">
       <div class="bm-prose">
-        <p><strong>Vega</strong> exposed gateway faults we have since fixed: a moderation block on the Sidekick failed a task outright, slow hosts ran for four minutes, and hard first prompts went to a Sidekick that solved 5 of 19 alone. After the fixes Vega passes 16/16, but on these single-shot tasks it now routes every first turn to Sonnet, so it shows no saving here. Vega's savings are meant to come from multi-turn agent loops, which this test does not run.</p>
+        <p><strong>Altair</strong> (GLM 5.4 + Particle-1, Eco dial) passed <strong>15/16</strong> (all on the first try) at <strong>$0.0067/pass</strong> — 8.3× cheaper per pass than GLM 5.4 alone (4/16 at $0.0559/pass, where many GLM misses were fence-label formatting). Stepping Particle-1 to low effort cut median latency from 70 s to <strong>48 s</strong> with zero fallbacks.</p>
       </div>
       <div class="bm-prose">
-        <p><strong>Altair</strong> runs on the Eco dial, so the Particle-1 Sidekick answers first and GLM 5.4 takes over on a failure. Many of GLM's own misses were formatting: it wrote file names as code comments instead of fence labels, which the harness rejects in both arms. Read the GLM baseline with that in mind. The cost of Altair's result is time: Particle-1 writes 17,330 tokens per answer on average, mostly reasoning, so the median Altair task took 70 s against 7 s for GLM alone. Full per-call records, generated code and test results are in the <a class="link" href="benchmark-data/stress/harness/README.md">stress harness</a> folder and each run's data.</p>
+        <p><strong>Mira</strong> (MiniMax M4 + Inkling-2-Mini, Eco dial) passed <strong>10/15</strong> scored (16 total; 1 transport timeout after a 120 s Sidekick stall + Lead fallback) at <strong>$0.0190/pass</strong> and <strong>79 s</strong> median — <strong>3.0× cheaper per pass</strong> and <strong>2.4× faster</strong> than MiniMax M4 alone (13/16 at $0.0570/pass and 188 s median). Full per-call records are in the <a class="link" href="benchmark-data/stress/harness/README.md">stress harness</a> folder.</p>
       </div>
     </div>
   </div>

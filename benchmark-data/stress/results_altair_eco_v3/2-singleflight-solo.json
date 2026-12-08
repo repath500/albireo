@@ -1,0 +1,134 @@
+{
+  "task": "singleflight",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python\nsingleflight.py\n```\n\n```python\n\"\"\"Single-flight caching with per-key in-flight de-duplication.\"\"\"\n\nimport asyncio\n\n_CACHED = object()  # sentinel tag for cached entries\n\n\nclass SingleFlight:\n    \"\"\"De-duplicates concurrent loads per key and caches successful results.\n\n    One instance must be used with a single event loop. Successful loads\n    (including ``None``) are cached; exceptions are delivered to every\n    current waiter and are not cached. Cancelling a waiter never cancels the\n    shared load. ``invalidate`` detaches future callers without disturbing\n    existing waiters, and stale completions never affect newer generations.\n    \"\"\"\n\n    def __init__(self):\n        self._entries = {}  # key -> asyncio.Task | (_CACHED, value)\n\n    async def get(self, key, loader):\n        entry = self._entries.get(key)\n        if isinstance(entry, tuple):\n            return entry[1]\n        if entry is None:\n            task = asyncio.get_running_loop().create_task(\n                self._load(key, loader)\n            )\n            self._entries[key] = task\n            task.add_done_callback(self._consume)\n            entry = task\n        await self._wait(entry)\n        return entry.result()\n\n    async def invalidate(self, key):\n        self._entries.pop(key, None)\n\n    @staticmethod\n    def _consume(task):\n        # Ensure the task's exception is always retrieved, even if every\n        # waiter cancelled, so no \"exception was never retrieved\" warnings\n        # or unobserved-exception callbacks occur.\n        if not task.cancelled():\n            task.exception()\n\n    @staticmethod\n    async def _wait(task):\n        # asyncio.wait never cancels the awaited task when the waiter itself\n        # is cancelled; only this coroutine's await is interrupted.\n        while not task.done():\n            await asyncio.wait({task})\n\n    async def _load(self, key, loader):\n        value = await loader()\n        # Only cache if this task is still the current generation for the key.\n        if self._entries.get(key) is asyncio.current_task():\n            self._entries[key] = (_CACHED, value)\n        return value\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796707522-qFaVAUnzywBhBrVdqfAv",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 288,
+        "completion_tokens": 1406,
+        "total_tokens": 1694,
+        "cost": 0.0065896,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0065896,
+          "upstream_inference_prompt_cost": 0.0004032,
+          "upstream_inference_completions_cost": 0.0061864
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 952,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 5.541,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "36adfb451f044f027a84a18215ccba0a743f2d7aa6bf3abcb56b36624f34003f",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python singleflight.py\n\"\"\"Single-flight caching with per-key in-flight de-duplication.\"\"\"\n\nimport asyncio\n\n_CACHED = object()  # sentinel tag marking cached entries\n\n\nclass SingleFlight:\n    \"\"\"De-duplicates concurrent loads per key and caches successful results.\n\n    One instance must be used with a single event loop. Successful loads\n    (including ``None``) are cached; exceptions are delivered to every\n    current waiter and are not cached. Cancelling a waiter never cancels the\n    shared load. ``invalidate`` detaches future callers without disturbing\n    existing waiters, and stale completions never affect newer generations.\n    \"\"\"\n\n    def __init__(self):\n        self._entries = {}  # key -> asyncio.Task | (_CACHED, value)\n\n    async def get(self, key, loader):\n        entry = self._entries.get(key)\n        if isinstance(entry, tuple):\n            return entry[1]\n        if entry is None:\n            task = asyncio.get_running_loop().create_task(self._load(key, loader))\n            self._entries[key] = task\n            task.add_done_callback(self._consume)\n            entry = task\n        while not entry.done():\n            await asyncio.wait({entry})\n        return entry.result()\n\n    async def invalidate(self, key):\n        self._entries.pop(key, None)\n\n    @staticmethod\n    def _consume(task):\n        # Ensure the task's exception is always retrieved, even if every\n        # waiter cancelled, so no unobserved-exception warnings occur.\n        if not task.cancelled():\n            task.exception()\n\n    async def _load(self, key, loader):\n        value = await loader()\n        # Only cache if this task is still the current generation for the key.\n        if self._entries.get(key) is asyncio.current_task():\n            self._entries[key] = (_CACHED, value)\n        return value\n```",
+      "provider": "Friendli",
+      "generation_id": "gen-1796707528-7aKC9qTFZg9SLCLnIOJx",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 783,
+        "completion_tokens": 432,
+        "total_tokens": 1215,
+        "cost": 0.002997,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.002997,
+          "upstream_inference_prompt_cost": 0.0010962,
+          "upstream_inference_completions_cost": 0.0019008
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 50,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.847,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "\"\"\"Single-flight caching with per-key in-flight de-duplication.\"\"\"\n\nimport asyncio\n\n_CACHED = object()  # sentinel tag marking cached entries\n\n\nclass SingleFlight:\n    \"\"\"De-duplicates concurrent loads per key and caches successful results.\n\n    One instance must be used with a single event loop. Successful loads\n    (including ``None``) are cached; exceptions are delivered to every\n    current waiter and are not cached. Cancelling a waiter never cancels the\n    shared load. ``invalidate`` detaches future callers without disturbing\n    existing waiters, and stale completions never affect newer generations.\n    \"\"\"\n\n    def __init__(self):\n        self._entries = {}  # key -> asyncio.Task | (_CACHED, value)\n\n    async def get(self, key, loader):\n        entry = self._entries.get(key)\n        if isinstance(entry, tuple):\n            return entry[1]\n        if entry is None:\n            task = asyncio.get_running_loop().create_task(self._load(key, loader))\n            self._entries[key] = task\n            task.add_done_callback(self._consume)\n            entry = task\n        while not entry.done():\n            await asyncio.wait({entry})\n        return entry.result()\n\n    async def invalidate(self, key):\n        self._entries.pop(key, None)\n\n    @staticmethod\n    def _consume(task):\n        # Ensure the task's exception is always retrieved, even if every\n        # waiter cancelled, so no unobserved-exception warnings occur.\n        if not task.cancelled():\n            task.exception()\n\n    async def _load(self, key, loader):\n        value = await loader()\n        # Only cache if this task is still the current generation for the key.\n        if self._entries.get(key) is asyncio.current_task():\n            self._entries[key] = (_CACHED, value)\n        return value\n"
+      },
+      "output_sha256": "3b8f4ba366c4b5365d711cfda605274cbb9b9fcedbf303f857758d0aa7b17ab2",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_fail_retry",
+            "exception": "LookupError: shared"
+          }
+        ],
+        "passed_count": 2,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 7.736,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

@@ -1,0 +1,67 @@
+{
+  "task": "wallclock",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\n\"\"\"Wall-clock scheduling helpers for IANA time zones.\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import datetime, timedelta, timezone\nfrom operator import index\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n__all__ = [\"next_run\"]\n\n_UTC = timezone.utc\n\n# A schedule is evaluated by local calendar dates rather than by scanning UTC\n# minutes.  The lookbehind allows for large offset changes and repeated local\n# times; the lookahead covers a weekly schedule plus timezone transitions.\n_LOOKBEHIND_DAYS = 7\n_LOOKAHEAD_DAYS = 14\n_WINDOW_DAYS = 14\n\n\ndef _zone(zone):\n    if isinstance(zone, ZoneInfo):\n        return zone\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA time-zone ID\")\n\n    try:\n        return ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):\n        raise ValueError(f\"invalid time-zone ID: {zone!r}\") from None\n\n\ndef _values(values, lower, upper, name):\n    try:\n        iterator = iter(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of integers\") from None\n\n    result = set()\n    for raw_value in iterator:\n        if isinstance(raw_value, bool):\n            raise ValueError(f\"{name} must contain integers\")\n        try:\n            value = index(raw_value)\n        except TypeError:\n            raise ValueError(f\"{name} must contain integers\") from None\n        if value < lower or value > upper:\n            raise ValueError(\n                f\"{name} values must be between {lower} and {upper}\"\n            )\n        result.add(value)\n\n    if not result:\n        raise ValueError(f\"{name} must not be empty\")\n    return result\n\n\ndef _local_instants(local, zone):\n    \"\"\"Return every real instant represented by a local wall-clock value.\"\"\"\n    instants = set()\n\n    # PEP 495 exposes both sides of an overlap through fold=0 and fold=1.\n    # Round-tripping through UTC rejects nonexistent local values.\n    for fold in (0, 1):\n        local_aware = local.replace(tzinfo=zone, fold=fold)\n        instant = local_aware.astimezone(_UTC)\n        round_tripped = instant.astimezone(zone).replace(tzinfo=None)\n        if round_tripped == local:\n            instants.add(instant)\n\n    return instants\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the first scheduled instant strictly after ``after``.\n\n    ``weekdays`` uses Monday=0 through Sunday=6.  ``minutes`` contains local\n    minutes after midnight, from 0 through 1439.  Repeated local times are\n    scheduled at both corresponding instants; nonexistent local times are\n    ignored.  The returned datetime is aware and in UTC.\n    \"\"\"\n    zone = _zone(zone)\n    weekday_values = _values(weekdays, 0, 6, \"weekdays\")\n    minute_values = _values(minutes, 0, 1439, \"minutes\")\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None:\n        raise ValueError(\"after must be timezone-aware\")\n    try:\n        offset = after.utcoffset()\n    except (TypeError, ValueError):\n        raise ValueError(\"after must be timezone-aware\") from None\n    if offset is None:\n        raise ValueError(\"after must be timezone-aware\")\n\n    after_utc = after.astimezone(_UTC)\n    local_after_date = after_utc.astimezone(zone).date()\n\n    window_start = local_after_date - timedelta(days=_LOOKBEHIND_DAYS)\n    window_end = local_after_date + timedelta(days=_LOOKAHEAD_DAYS)\n\n    while True:\n        candidates = []\n        day = window_start\n\n        while day <= window_end:\n            if day.weekday() in weekday_values:\n                for minute in sorted(minute_values):\n                    local = datetime(\n                        day.year,\n                        day.month,\n                        day.day,\n                        minute // 60,\n                        minute % 60,\n                    )\n                    for instant in _local_instants(local, zone):\n                        if instant > after_utc:\n                            candidates.append(instant)\n            day += timedelta(days=1)\n\n        if candidates:\n            # Local wall-clock ordering is not necessarily instant ordering\n            # around timezone transitions, so select by UTC instant.\n            return min(candidates)\n\n        window_start = window_end + timedelta(days=1)\n        window_end = window_start + timedelta(days=_WINDOW_DAYS - 1)\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709235-nHlJyucpYRoNini7mRJw",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 468,
+        "completion_tokens": 14067,
+        "total_tokens": 14535,
+        "cost": 0.0437901,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0437901,
+          "upstream_inference_prompt_cost": 0.0001824,
+          "upstream_inference_completions_cost": 0.0436077
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13077,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 189.5,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "\"\"\"Wall-clock scheduling helpers for IANA time zones.\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import datetime, timedelta, timezone\nfrom operator import index\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n__all__ = [\"next_run\"]\n\n_UTC = timezone.utc\n\n# A schedule is evaluated by local calendar dates rather than by scanning UTC\n# minutes.  The lookbehind allows for large offset changes and repeated local\n# times; the lookahead covers a weekly schedule plus timezone transitions.\n_LOOKBEHIND_DAYS = 7\n_LOOKAHEAD_DAYS = 14\n_WINDOW_DAYS = 14\n\n\ndef _zone(zone):\n    if isinstance(zone, ZoneInfo):\n        return zone\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA time-zone ID\")\n\n    try:\n        return ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, TypeError, OSError):\n        raise ValueError(f\"invalid time-zone ID: {zone!r}\") from None\n\n\ndef _values(values, lower, upper, name):\n    try:\n        iterator = iter(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of integers\") from None\n\n    result = set()\n    for raw_value in iterator:\n        if isinstance(raw_value, bool):\n            raise ValueError(f\"{name} must contain integers\")\n        try:\n            value = index(raw_value)\n        except TypeError:\n            raise ValueError(f\"{name} must contain integers\") from None\n        if value < lower or value > upper:\n            raise ValueError(\n                f\"{name} values must be between {lower} and {upper}\"\n            )\n        result.add(value)\n\n    if not result:\n        raise ValueError(f\"{name} must not be empty\")\n    return result\n\n\ndef _local_instants(local, zone):\n    \"\"\"Return every real instant represented by a local wall-clock value.\"\"\"\n    instants = set()\n\n    # PEP 495 exposes both sides of an overlap through fold=0 and fold=1.\n    # Round-tripping through UTC rejects nonexistent local values.\n    for fold in (0, 1):\n        local_aware = local.replace(tzinfo=zone, fold=fold)\n        instant = local_aware.astimezone(_UTC)\n        round_tripped = instant.astimezone(zone).replace(tzinfo=None)\n        if round_tripped == local:\n            instants.add(instant)\n\n    return instants\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the first scheduled instant strictly after ``after``.\n\n    ``weekdays`` uses Monday=0 through Sunday=6.  ``minutes`` contains local\n    minutes after midnight, from 0 through 1439.  Repeated local times are\n    scheduled at both corresponding instants; nonexistent local times are\n    ignored.  The returned datetime is aware and in UTC.\n    \"\"\"\n    zone = _zone(zone)\n    weekday_values = _values(weekdays, 0, 6, \"weekdays\")\n    minute_values = _values(minutes, 0, 1439, \"minutes\")\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None:\n        raise ValueError(\"after must be timezone-aware\")\n    try:\n        offset = after.utcoffset()\n    except (TypeError, ValueError):\n        raise ValueError(\"after must be timezone-aware\") from None\n    if offset is None:\n        raise ValueError(\"after must be timezone-aware\")\n\n    after_utc = after.astimezone(_UTC)\n    local_after_date = after_utc.astimezone(zone).date()\n\n    window_start = local_after_date - timedelta(days=_LOOKBEHIND_DAYS)\n    window_end = local_after_date + timedelta(days=_LOOKAHEAD_DAYS)\n\n    while True:\n        candidates = []\n        day = window_start\n\n        while day <= window_end:\n            if day.weekday() in weekday_values:\n                for minute in sorted(minute_values):\n                    local = datetime(\n                        day.year,\n                        day.month,\n                        day.day,\n                        minute // 60,\n                        minute % 60,\n                    )\n                    for instant in _local_instants(local, zone):\n                        if instant > after_utc:\n                            candidates.append(instant)\n            day += timedelta(days=1)\n\n        if candidates:\n            # Local wall-clock ordering is not necessarily instant ordering\n            # around timezone transitions, so select by UTC instant.\n            return min(candidates)\n\n        window_start = window_end + timedelta(days=1)\n        window_end = window_start + timedelta(days=_WINDOW_DAYS - 1)\n"
+      },
+      "output_sha256": "3d6c90a61d072aca88ed99b17d636832c7b967796fb09315d63a717c67ff0d8c",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 189.846,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

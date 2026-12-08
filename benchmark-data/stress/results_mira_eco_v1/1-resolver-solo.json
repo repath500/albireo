@@ -1,0 +1,67 @@
+{
+  "task": "resolver",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python resolver.py\nfrom dataclasses import dataclass\n\n\n@dataclass(slots=True)\nclass _SearchFrame:\n    name: str\n    candidates: tuple[int, ...]\n    next_index: int = 0\n    undo: tuple[str, list[str], list[str]] | None = None\n\n\ndef resolve(\n    index: dict[str, dict[int, dict[str, tuple[int, int]]]],\n    roots: dict[str, tuple[int, int]],\n) -> dict[str, int]:\n    \"\"\"Resolve root dependency constraints to one version per reachable package.\n\n    Constraints are half-open intervals ``[minimum, maximum)``.  Package\n    versions are tried in descending order, while unassigned required\n    packages are selected in ascending lexicographic order.\n    \"\"\"\n    constraints: dict[str, list[tuple[int, int]]] = {}\n    required: set[str] = set()\n    assignments: dict[str, int] = {}\n    version_cache: dict[str, tuple[int, ...]] = {}\n    no_pending = object()\n\n    def indexed_versions(name: str) -> tuple[int, ...]:\n        cached = version_cache.get(name)\n        if cached is not None:\n            return cached\n\n        package = index.get(name)\n        if package is None:\n            versions: tuple[int, ...] = ()\n        else:\n            versions = tuple(sorted(package, reverse=True))\n        version_cache[name] = versions\n        return versions\n\n    def satisfies(name: str, version: int) -> bool:\n        return all(\n            minimum <= version < maximum\n            for minimum, maximum in constraints.get(name, ())\n        )\n\n    def candidates(name: str) -> tuple[int, ...]:\n        return tuple(\n            version\n            for version in indexed_versions(name)\n            if satisfies(name, version)\n        )\n\n    def has_candidate(name: str) -> bool:\n        return any(satisfies(name, version) for version in indexed_versions(name))\n\n    def next_required() -> object | str:\n        return min(\n            (name for name in required if name not in assignments),\n            default=no_pending,\n        )\n\n    def undo_assignment(\n        undo: tuple[str, list[str], list[str]],\n    ) -> None:\n        name, changed_constraints, added_requirements = undo\n\n        for dependency in reversed(changed_constraints):\n            bounds = constraints[dependency]\n            bounds.pop()\n            if not bounds:\n                del constraints[dependency]\n\n        for dependency in reversed(added_requirements):\n            required.remove(dependency)\n\n        del assignments[name]\n\n    def try_assignment(\n        name: str, version: int\n    ) -> tuple[str, list[str], list[str]] | None:\n        assignments[name] = version\n        dependency_map = index[name][version]\n        changed_constraints: list[str] = []\n        added_requirements: list[str] = []\n\n        for dependency, bounds in dependency_map.items():\n            if dependency not in constraints:\n                constraints[dependency] = []\n            constraints[dependency].append(bounds)\n            changed_constraints.append(dependency)\n\n            if dependency not in required:\n                required.add(dependency)\n                added_requirements.append(dependency)\n\n        undo = (name, changed_constraints, added_requirements)\n        consistent = True\n\n        for dependency in dependency_map:\n            assigned_version = assignments.get(dependency)\n            if assigned_version is not None:\n                if not satisfies(dependency, assigned_version):\n                    consistent = False\n                    break\n            elif not has_candidate(dependency):\n                consistent = False\n                break\n\n        if not consistent:\n            undo_assignment(undo)\n            return None\n\n        return undo\n\n    for name, bounds in roots.items():\n        constraints.setdefault(name, []).append(bounds)\n        required.add(name)\n\n    for name in required:\n        if not has_candidate(name):\n            raise ValueError(\"dependency constraints are unsatisfiable\")\n\n    pending = next_required()\n    if pending is no_pending:\n        return {}\n\n    stack = [_SearchFrame(pending, candidates(pending))]  # type: ignore[arg-type]\n\n    while stack:\n        frame = stack[-1]\n\n        if frame.undo is not None:\n            undo_assignment(frame.undo)\n            frame.undo = None\n\n        if frame.next_index == len(frame.candidates):\n            stack.pop()\n            continue\n\n        version = frame.candidates[frame.next_index]\n        frame.next_index += 1\n\n        undo = try_assignment(frame.name, version)\n        if undo is None:\n            continue\n\n        frame.undo = undo\n        pending = next_required()\n        if pending is no_pending:\n            return {\n                name: assignments[name]\n                for name in sorted(assignments)\n            }\n\n        next_name: str = pending  # type: ignore[assignment]\n        stack.append(_SearchFrame(next_name, candidates(next_name)))\n\n    raise ValueError(\"dependency constraints are unsatisfiable\")\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709030-YXmPJmCCUGeMVAT1N9gg",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 459,
+        "completion_tokens": 9214,
+        "total_tokens": 9673,
+        "cost": 0.0286426,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0286426,
+          "upstream_inference_prompt_cost": 7.92e-05,
+          "upstream_inference_completions_cost": 0.0285634
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8215,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 125.868,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "from dataclasses import dataclass\n\n\n@dataclass(slots=True)\nclass _SearchFrame:\n    name: str\n    candidates: tuple[int, ...]\n    next_index: int = 0\n    undo: tuple[str, list[str], list[str]] | None = None\n\n\ndef resolve(\n    index: dict[str, dict[int, dict[str, tuple[int, int]]]],\n    roots: dict[str, tuple[int, int]],\n) -> dict[str, int]:\n    \"\"\"Resolve root dependency constraints to one version per reachable package.\n\n    Constraints are half-open intervals ``[minimum, maximum)``.  Package\n    versions are tried in descending order, while unassigned required\n    packages are selected in ascending lexicographic order.\n    \"\"\"\n    constraints: dict[str, list[tuple[int, int]]] = {}\n    required: set[str] = set()\n    assignments: dict[str, int] = {}\n    version_cache: dict[str, tuple[int, ...]] = {}\n    no_pending = object()\n\n    def indexed_versions(name: str) -> tuple[int, ...]:\n        cached = version_cache.get(name)\n        if cached is not None:\n            return cached\n\n        package = index.get(name)\n        if package is None:\n            versions: tuple[int, ...] = ()\n        else:\n            versions = tuple(sorted(package, reverse=True))\n        version_cache[name] = versions\n        return versions\n\n    def satisfies(name: str, version: int) -> bool:\n        return all(\n            minimum <= version < maximum\n            for minimum, maximum in constraints.get(name, ())\n        )\n\n    def candidates(name: str) -> tuple[int, ...]:\n        return tuple(\n            version\n            for version in indexed_versions(name)\n            if satisfies(name, version)\n        )\n\n    def has_candidate(name: str) -> bool:\n        return any(satisfies(name, version) for version in indexed_versions(name))\n\n    def next_required() -> object | str:\n        return min(\n            (name for name in required if name not in assignments),\n            default=no_pending,\n        )\n\n    def undo_assignment(\n        undo: tuple[str, list[str], list[str]],\n    ) -> None:\n        name, changed_constraints, added_requirements = undo\n\n        for dependency in reversed(changed_constraints):\n            bounds = constraints[dependency]\n            bounds.pop()\n            if not bounds:\n                del constraints[dependency]\n\n        for dependency in reversed(added_requirements):\n            required.remove(dependency)\n\n        del assignments[name]\n\n    def try_assignment(\n        name: str, version: int\n    ) -> tuple[str, list[str], list[str]] | None:\n        assignments[name] = version\n        dependency_map = index[name][version]\n        changed_constraints: list[str] = []\n        added_requirements: list[str] = []\n\n        for dependency, bounds in dependency_map.items():\n            if dependency not in constraints:\n                constraints[dependency] = []\n            constraints[dependency].append(bounds)\n            changed_constraints.append(dependency)\n\n            if dependency not in required:\n                required.add(dependency)\n                added_requirements.append(dependency)\n\n        undo = (name, changed_constraints, added_requirements)\n        consistent = True\n\n        for dependency in dependency_map:\n            assigned_version = assignments.get(dependency)\n            if assigned_version is not None:\n                if not satisfies(dependency, assigned_version):\n                    consistent = False\n                    break\n            elif not has_candidate(dependency):\n                consistent = False\n                break\n\n        if not consistent:\n            undo_assignment(undo)\n            return None\n\n        return undo\n\n    for name, bounds in roots.items():\n        constraints.setdefault(name, []).append(bounds)\n        required.add(name)\n\n    for name in required:\n        if not has_candidate(name):\n            raise ValueError(\"dependency constraints are unsatisfiable\")\n\n    pending = next_required()\n    if pending is no_pending:\n        return {}\n\n    stack = [_SearchFrame(pending, candidates(pending))]  # type: ignore[arg-type]\n\n    while stack:\n        frame = stack[-1]\n\n        if frame.undo is not None:\n            undo_assignment(frame.undo)\n            frame.undo = None\n\n        if frame.next_index == len(frame.candidates):\n            stack.pop()\n            continue\n\n        version = frame.candidates[frame.next_index]\n        frame.next_index += 1\n\n        undo = try_assignment(frame.name, version)\n        if undo is None:\n            continue\n\n        frame.undo = undo\n        pending = next_required()\n        if pending is no_pending:\n            return {\n                name: assignments[name]\n                for name in sorted(assignments)\n            }\n\n        next_name: str = pending  # type: ignore[assignment]\n        stack.append(_SearchFrame(next_name, candidates(next_name)))\n\n    raise ValueError(\"dependency constraints are unsatisfiable\")\n"
+      },
+      "output_sha256": "feb72a72cb69fae1e799abba60f549e85676d344dfd13680b0fc1ee2a7874ef3",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 126.209,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

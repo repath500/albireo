@@ -1,0 +1,134 @@
+{
+  "task": "reconcile",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\nreconcile.py\n```\n\n```python\n\"\"\"Three-way merge of edit lists in base coordinates.\"\"\"\n\n\ndef _validate(n, edits):\n    prev_start = -1\n    span_end = 0\n    for e in edits:\n        s, en = e[0], e[1]\n        if not (0 <= s <= en <= n):\n            raise ValueError(\"edit out of range\")\n        if s <= prev_start:\n            raise ValueError(\"edit starts not strictly increasing\")\n        if s < en:  # nonempty span\n            if s < span_end:\n                raise ValueError(\"overlapping spans\")\n            span_end = en\n        prev_start = s\n\n\ndef _key(e):\n    s, en = e[0], e[1]\n    return (s, 0 if s == en else 1)\n\n\ndef merge(base, left, right):\n    n = len(base)\n    _validate(n, left)\n    _validate(n, right)\n\n    left_keys = {(e[0], e[1], tuple(e[2])) for e in left}\n    events = list(left)\n    seen = set(left_keys)\n    for e in right:\n        k = (e[0], e[1], tuple(e[2]))\n        if k not in seen:\n            seen.add(k)\n            events.append(e)\n\n    events.sort(key=_key)\n\n    # Adjacent pairs suffice: any conflicting pair implies an adjacent conflict.\n    for i in range(len(events) - 1):\n        a, b = events[i], events[i + 1]\n        sa, ea = a[0], a[1]\n        sb, eb = b[0], b[1]\n        if sa == ea and sb == eb:\n            # identical insertions were deduplicated, so these differ\n            raise ValueError(\"conflicting insertions\")\n        if sa < ea and sb < eb:\n            if max(sa, sb) < min(ea, eb):\n                raise ValueError(\"overlapping spans\")\n        elif sa < ea:  # a is span, b insertion at sb\n            if sa < sb < ea:\n                raise ValueError(\"insertion inside span\")\n        else:  # a insertion at sa, b span\n            if sb < sa < eb:\n                raise ValueError(\"insertion inside span\")\n\n    out = []\n    pos = 0\n    for s, en, repl in events:\n        out.extend(base[pos:s])\n        out.extend(repl)\n        pos = en\n    out.extend(base[pos:n])\n    return out\n```",
+      "provider": "Friendli",
+      "generation_id": "gen-1796707748-UCxuHrdlggY1YApE99mM",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 290,
+        "completion_tokens": 3324,
+        "total_tokens": 3614,
+        "cost": 0.0150316,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0150316,
+          "upstream_inference_prompt_cost": 0.000406,
+          "upstream_inference_completions_cost": 0.0146256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2873,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 21.295,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "480e2e671d2da80f2062694f087ec2c8450c15690186e39ac5488806cf20b632",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\n\"\"\"Three-way merge of edit lists in base coordinates.\"\"\"\n\n\ndef _validate(n, edits):\n    prev_start = -1\n    span_end = 0\n    for e in edits:\n        s, en = e[0], e[1]\n        if not (0 <= s <= en <= n):\n            raise ValueError(\"edit out of range\")\n        if s <= prev_start:\n            raise ValueError(\"edit starts not strictly increasing\")\n        if s < en:  # nonempty span\n            if s < span_end:\n                raise ValueError(\"overlapping spans\")\n            span_end = en\n        prev_start = s\n\n\ndef _key(e):\n    s, en = e[0], e[1]\n    return (s, 0 if s == en else 1)\n\n\ndef merge(base, left, right):\n    n = len(base)\n    _validate(n, left)\n    _validate(n, right)\n\n    seen = {(e[0], e[1], tuple(e[2])) for e in left}\n    events = list(left)\n    for e in right:\n        k = (e[0], e[1], tuple(e[2]))\n        if k not in seen:\n            seen.add(k)\n            events.append(e)\n\n    events.sort(key=_key)\n\n    # Adjacent pairs suffice: any conflicting pair implies an adjacent conflict.\n    for i in range(len(events) - 1):\n        a, b = events[i], events[i + 1]\n        sa, ea = a[0], a[1]\n        sb, eb = b[0], b[1]\n        if sa == ea and sb == eb:\n            # identical insertions were deduplicated, so these differ\n            raise ValueError(\"conflicting insertions\")\n        if sa < ea and sb < eb:\n            if max(sa, sb) < min(ea, eb):\n                raise ValueError(\"overlapping spans\")\n        elif sa < ea:  # a is a span, b is an insertion at sb\n            if sa < sb < ea:\n                raise ValueError(\"insertion inside span\")\n        else:  # a is an insertion at sa, b is a span\n            if sb < sa < eb:\n                raise ValueError(\"insertion inside span\")\n\n    out = []\n    pos = 0\n    for s, en, repl in events:\n        out.extend(base[pos:s])\n        out.extend(repl)\n        pos = en\n    out.extend(base[pos:n])\n    return out\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796707769-JC2JxQeJsjLsf7Na3Bv3",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 863,
+        "completion_tokens": 537,
+        "total_tokens": 1400,
+        "cost": 0.003571,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003571,
+          "upstream_inference_prompt_cost": 0.0012082,
+          "upstream_inference_completions_cost": 0.0023628
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.64,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "reconcile.py": "\"\"\"Three-way merge of edit lists in base coordinates.\"\"\"\n\n\ndef _validate(n, edits):\n    prev_start = -1\n    span_end = 0\n    for e in edits:\n        s, en = e[0], e[1]\n        if not (0 <= s <= en <= n):\n            raise ValueError(\"edit out of range\")\n        if s <= prev_start:\n            raise ValueError(\"edit starts not strictly increasing\")\n        if s < en:  # nonempty span\n            if s < span_end:\n                raise ValueError(\"overlapping spans\")\n            span_end = en\n        prev_start = s\n\n\ndef _key(e):\n    s, en = e[0], e[1]\n    return (s, 0 if s == en else 1)\n\n\ndef merge(base, left, right):\n    n = len(base)\n    _validate(n, left)\n    _validate(n, right)\n\n    seen = {(e[0], e[1], tuple(e[2])) for e in left}\n    events = list(left)\n    for e in right:\n        k = (e[0], e[1], tuple(e[2]))\n        if k not in seen:\n            seen.add(k)\n            events.append(e)\n\n    events.sort(key=_key)\n\n    # Adjacent pairs suffice: any conflicting pair implies an adjacent conflict.\n    for i in range(len(events) - 1):\n        a, b = events[i], events[i + 1]\n        sa, ea = a[0], a[1]\n        sb, eb = b[0], b[1]\n        if sa == ea and sb == eb:\n            # identical insertions were deduplicated, so these differ\n            raise ValueError(\"conflicting insertions\")\n        if sa < ea and sb < eb:\n            if max(sa, sb) < min(ea, eb):\n                raise ValueError(\"overlapping spans\")\n        elif sa < ea:  # a is a span, b is an insertion at sb\n            if sa < sb < ea:\n                raise ValueError(\"insertion inside span\")\n        else:  # a is an insertion at sa, b is a span\n            if sb < sa < eb:\n                raise ValueError(\"insertion inside span\")\n\n    out = []\n    pos = 0\n    for s, en, repl in events:\n        out.extend(base[pos:s])\n        out.extend(repl)\n        pos = en\n    out.extend(base[pos:n])\n    return out\n"
+      },
+      "output_sha256": "70f5246f3d5000e58e1d26c7c8160d4d711e00237673e5b090a7c5aa4c33ac60",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_random",
+            "exception": "ValueError: conflicting insertions"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 23.286,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

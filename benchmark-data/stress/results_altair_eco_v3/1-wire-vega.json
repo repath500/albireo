@@ -1,0 +1,68 @@
+{
+  "task": "wire",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 584,
+  "calls": [
+    {
+      "text": "```python wire.py\n\"\"\"Framed stream protocol: encoder.\"\"\"\n\nimport zlib\n\nMAX_PAYLOAD = 1048576\nMAGIC = 0xD5\n\n\ndef _encode_leb128(value: int) -> bytes:\n    out = bytearray()\n    while True:\n        byte = value & 0x7F\n        value >>= 7\n        if value:\n            out.append(byte | 0x80)\n        else:\n            out.append(byte)\n            return bytes(out)\n\n\ndef pack(payload, flags=0) -> bytes:\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise ValueError(\"payload must be bytes-like\")\n    if not isinstance(flags, int) or not (0 <= flags <= 3):\n        raise ValueError(\"flags must be in range 0..3\")\n\n    data = bytes(payload)\n    if len(data) > MAX_PAYLOAD:\n        raise ValueError(\"payload is too large\")\n\n    frame = bytearray()\n    frame.append(MAGIC)\n    frame.append(flags)\n    frame.extend(_encode_leb128(len(data)))\n    frame.extend(data)\n\n    crc = zlib.crc32(data, zlib.crc32(bytes((flags,)))) & 0xFFFFFFFF\n    frame.extend(crc.to_bytes(4, \"big\"))\n    return bytes(frame)\n```\n\n```python decoder.py\n\"\"\"Framed stream protocol: incremental decoder.\"\"\"\n\nimport zlib\n\nMAX_PAYLOAD = 1048576\nMAGIC = 0xD5\n\n_ST_MAGIC = 0\n_ST_FLAGS = 1\n_ST_LENGTH = 2\n_ST_PAYLOAD = 3\n_ST_CRC = 4\n\n\nclass Decoder:\n    def __init__(self):\n        self._state = _ST_MAGIC\n        self._error = False\n        self._finished = False\n\n        self._flags = 0\n        self._length = 0\n        self._shift = 0\n        self._length_bytes = 0\n\n        self._payload = bytearray()\n        self._need = 0\n        self._crc = bytearray()\n        self._expected_crc = 0\n\n    def _fail(self, message=\"malformed frame\"):\n        self._error = True\n        raise ValueError(message)\n\n    def _begin_crc(self):\n        crc = zlib.crc32(bytes((self._flags,)))\n        crc = zlib.crc32(self._payload, crc) & 0xFFFFFFFF\n        self._expected_crc = crc\n        self._crc = bytearray()\n        self._state = _ST_CRC\n\n    def feed(self, data):\n        if self._error or self._finished:\n            raise ValueError(\"decoder is closed\")\n\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._fail(\"feed requires bytes\")\n\n        view = memoryview(data)\n        if view.format != \"B\":\n            try:\n                view = view.cast(\"B\")\n            except (TypeError, ValueError):\n                self._fail(\"feed requires bytes\")\n\n        results = []\n        i = 0\n        n = len(view)\n\n        while i < n:\n            state = self._state\n\n            if state == _ST_MAGIC:\n                if view[i] != MAGIC:\n                    self._fail(\"bad magic byte\")\n                i += 1\n                self._state = _ST_FLAGS\n\n            elif state == _ST_FLAGS:\n                flags = view[i]\n                i += 1\n                if flags > 3:\n                    self._fail(\"bad flags\")\n                self._flags = flags\n                self._length = 0\n                self._shift = 0\n                self._length_bytes = 0\n                self._state = _ST_LENGTH\n\n            elif state == _ST_LENGTH:\n                byte = view[i]\n                i += 1\n                self._length_bytes += 1\n\n                if self._length_bytes > 3:\n                    self._fail(\"length encoding is too long\")\n\n                self._length |= (byte & 0x7F) << self._shift\n                self._shift += 7\n\n                if self._length > MAX_PAYLOAD:\n                    self._fail(\"payload length is too large\")\n\n                if byte & 0x80:\n                    continue\n\n                if self._length_bytes > 1 and (byte & 0x7F) == 0:\n                    self._fail(\"non-canonical length encoding\")\n\n                self._need = self._length\n                self._payload = bytearray()\n\n                if self._need == 0:\n                    self._begin_crc()\n                else:\n                    self._state = _ST_PAYLOAD\n\n            elif state == _ST_PAYLOAD:\n                remaining = self._need - len(self._payload)\n                if remaining <= 0:\n                    self._begin_crc()\n                    continue\n\n                take = min(remaining, n - i)\n                self._payload.extend(view[i:i + take])\n                i += take\n\n                if len(self._payload) == self._need:\n                    self._begin_crc()\n\n            elif state == _ST_CRC:\n                take = min(4 - len(self._crc), n - i)\n                self._crc.extend(view[i:i + take])\n                i += take\n\n                if len(self._crc) == 4:\n                    got = int.from_bytes(self._crc, \"big\")\n                    if got != self._expected_crc:\n                        self._fail(\"crc mismatch\")\n\n                    results.append((self._flags, bytes(self._payload)))\n\n                    self._payload = bytearray()\n                    self._crc = bytearray()\n                    self._state = _ST_MAGIC\n\n            else:\n                self._fail(\"invalid decoder state\")\n\n        return results\n\n    def finish(self):\n        if self._error:\n            raise ValueError(\"decoder is in an error state\")\n        if self._finished:\n            return None\n        if self._state != _ST_MAGIC:\n            self._fail(\"incomplete frame\")\n\n        self._finished = True\n        return None\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796707492-vmIpPFFEbxbYomTeOxL0",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 371,
+        "completion_tokens": 6560,
+        "total_tokens": 6931,
+        "cost": 0.00330597,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00330597,
+          "upstream_inference_prompt_cost": 2.597e-05,
+          "upstream_inference_completions_cost": 0.00328
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 5258,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 25.868,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wire.py": "\"\"\"Framed stream protocol: encoder.\"\"\"\n\nimport zlib\n\nMAX_PAYLOAD = 1048576\nMAGIC = 0xD5\n\n\ndef _encode_leb128(value: int) -> bytes:\n    out = bytearray()\n    while True:\n        byte = value & 0x7F\n        value >>= 7\n        if value:\n            out.append(byte | 0x80)\n        else:\n            out.append(byte)\n            return bytes(out)\n\n\ndef pack(payload, flags=0) -> bytes:\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise ValueError(\"payload must be bytes-like\")\n    if not isinstance(flags, int) or not (0 <= flags <= 3):\n        raise ValueError(\"flags must be in range 0..3\")\n\n    data = bytes(payload)\n    if len(data) > MAX_PAYLOAD:\n        raise ValueError(\"payload is too large\")\n\n    frame = bytearray()\n    frame.append(MAGIC)\n    frame.append(flags)\n    frame.extend(_encode_leb128(len(data)))\n    frame.extend(data)\n\n    crc = zlib.crc32(data, zlib.crc32(bytes((flags,)))) & 0xFFFFFFFF\n    frame.extend(crc.to_bytes(4, \"big\"))\n    return bytes(frame)\n",
+        "decoder.py": "\"\"\"Framed stream protocol: incremental decoder.\"\"\"\n\nimport zlib\n\nMAX_PAYLOAD = 1048576\nMAGIC = 0xD5\n\n_ST_MAGIC = 0\n_ST_FLAGS = 1\n_ST_LENGTH = 2\n_ST_PAYLOAD = 3\n_ST_CRC = 4\n\n\nclass Decoder:\n    def __init__(self):\n        self._state = _ST_MAGIC\n        self._error = False\n        self._finished = False\n\n        self._flags = 0\n        self._length = 0\n        self._shift = 0\n        self._length_bytes = 0\n\n        self._payload = bytearray()\n        self._need = 0\n        self._crc = bytearray()\n        self._expected_crc = 0\n\n    def _fail(self, message=\"malformed frame\"):\n        self._error = True\n        raise ValueError(message)\n\n    def _begin_crc(self):\n        crc = zlib.crc32(bytes((self._flags,)))\n        crc = zlib.crc32(self._payload, crc) & 0xFFFFFFFF\n        self._expected_crc = crc\n        self._crc = bytearray()\n        self._state = _ST_CRC\n\n    def feed(self, data):\n        if self._error or self._finished:\n            raise ValueError(\"decoder is closed\")\n\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._fail(\"feed requires bytes\")\n\n        view = memoryview(data)\n        if view.format != \"B\":\n            try:\n                view = view.cast(\"B\")\n            except (TypeError, ValueError):\n                self._fail(\"feed requires bytes\")\n\n        results = []\n        i = 0\n        n = len(view)\n\n        while i < n:\n            state = self._state\n\n            if state == _ST_MAGIC:\n                if view[i] != MAGIC:\n                    self._fail(\"bad magic byte\")\n                i += 1\n                self._state = _ST_FLAGS\n\n            elif state == _ST_FLAGS:\n                flags = view[i]\n                i += 1\n                if flags > 3:\n                    self._fail(\"bad flags\")\n                self._flags = flags\n                self._length = 0\n                self._shift = 0\n                self._length_bytes = 0\n                self._state = _ST_LENGTH\n\n            elif state == _ST_LENGTH:\n                byte = view[i]\n                i += 1\n                self._length_bytes += 1\n\n                if self._length_bytes > 3:\n                    self._fail(\"length encoding is too long\")\n\n                self._length |= (byte & 0x7F) << self._shift\n                self._shift += 7\n\n                if self._length > MAX_PAYLOAD:\n                    self._fail(\"payload length is too large\")\n\n                if byte & 0x80:\n                    continue\n\n                if self._length_bytes > 1 and (byte & 0x7F) == 0:\n                    self._fail(\"non-canonical length encoding\")\n\n                self._need = self._length\n                self._payload = bytearray()\n\n                if self._need == 0:\n                    self._begin_crc()\n                else:\n                    self._state = _ST_PAYLOAD\n\n            elif state == _ST_PAYLOAD:\n                remaining = self._need - len(self._payload)\n                if remaining <= 0:\n                    self._begin_crc()\n                    continue\n\n                take = min(remaining, n - i)\n                self._payload.extend(view[i:i + take])\n                i += take\n\n                if len(self._payload) == self._need:\n                    self._begin_crc()\n\n            elif state == _ST_CRC:\n                take = min(4 - len(self._crc), n - i)\n                self._crc.extend(view[i:i + take])\n                i += take\n\n                if len(self._crc) == 4:\n                    got = int.from_bytes(self._crc, \"big\")\n                    if got != self._expected_crc:\n                        self._fail(\"crc mismatch\")\n\n                    results.append((self._flags, bytes(self._payload)))\n\n                    self._payload = bytearray()\n                    self._crc = bytearray()\n                    self._state = _ST_MAGIC\n\n            else:\n                self._fail(\"invalid decoder state\")\n\n        return results\n\n    def finish(self):\n        if self._error:\n            raise ValueError(\"decoder is in an error state\")\n        if self._finished:\n            return None\n        if self._state != _ST_MAGIC:\n            self._fail(\"incomplete frame\")\n\n        self._finished = True\n        return None\n"
+      },
+      "output_sha256": "d534a535e58bf0cafb98fd7c4ba5013dc229ef340a977ae9c63590ca39cabdb8",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 26.214,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

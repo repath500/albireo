@@ -1,0 +1,73 @@
+{
+  "task": "wire",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 584,
+  "calls": [
+    {
+      "text": "```python\nwire.py\n\"\"\"Framed stream protocol encoder.\"\"\"\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1 << 20  # 1048576\n\n\ndef pack(payload, flags=0):\n    \"\"\"Encode one frame. payload is bytes; flags in 0..3.\"\"\"\n    if isinstance(flags, bool):\n        flags = int(flags)\n    if not isinstance(flags, int):\n        raise TypeError(\"flags must be an int\")\n    if not 0 <= flags <= 3:\n        raise ValueError(\"flags must be in 0..3\")\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise TypeError(\"payload must be bytes-like\")\n    payload = bytes(payload)\n    n = len(payload)\n    if n > MAX_PAYLOAD:\n        raise ValueError(\"payload too large\")\n    leb = bytearray()\n    m = n\n    while True:\n        b = m & 0x7F\n        m >>= 7\n        if m:\n            leb.append(b | 0x80)\n        else:\n            leb.append(b)\n            break\n    crc = zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF\n    return b\"\\xD5\" + bytes((flags,)) + bytes(leb) + payload + crc.to_bytes(4, \"big\")\n```\n\n```python\ndecoder.py\n\"\"\"Framed stream protocol decoder.\"\"\"\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1 << 20  # 1048576\n\n\nclass Decoder:\n    def __init__(self):\n        self._buf = bytearray()\n        self._pos = 0\n        self._done = False\n        self._error = False\n\n    def _fail(self, message):\n        self._error = True\n        raise ValueError(message)\n\n    def _parse(self):\n        buf = self._buf\n        n = len(buf)\n        start = self._pos\n        i = start\n        if n == i:\n            return None\n        if buf[i] != MAGIC:\n            self._fail(\"bad magic\")\n        i += 1\n        if n < i + 1:\n            return None\n        flags = buf[i]\n        i += 1\n        if flags > 3:\n            self._fail(\"invalid flags\")\n        leb_start = i\n        value = 0\n        shift = 0\n        count = 0\n        while True:\n            if i >= n:\n                return None\n            b = buf[i]\n            i += 1\n            count += 1\n            value |= (b & 0x7F) << shift\n            if not (b & 0x80):\n                break\n            if count == 3:\n                self._fail(\"non-canonical length encoding\")\n            shift += 7\n        # canonical check: re-encode value and compare to wire bytes\n        enc = bytearray()\n        vc = value\n        while True:\n            b = vc & 0x7F\n            vc >>= 7\n            if vc:\n                enc.append(b | 0x80)\n            else:\n                enc.append(b)\n                break\n        if bytes(buf[leb_start:i]) != bytes(enc):\n            self._fail(\"non-canonical length encoding\")\n        if value > MAX_PAYLOAD:\n            self._fail(\"payload length too large\")\n        need = i + value + 4\n        if n < need:\n            return None\n        payload = bytes(buf[i:i + value])\n        crc = int.from_bytes(bytes(buf[i + value:need]), \"big\")\n        expected = zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF\n        if crc != expected:\n            self._fail(\"CRC mismatch\")\n        return flags, payload, need - start\n\n    def feed(self, data):\n        if self._error:\n            raise ValueError(\"decoder in error state\")\n        if self._done:\n            raise ValueError(\"decoder is closed\")\n        if isinstance(data, memoryview):\n            data = data.tobytes()\n        if not isinstance(data, (bytes, bytearray)):\n            raise TypeError(\"data must be bytes-like\")\n        data = bytes(data)\n        if data:\n            self._buf += data\n        frames = []\n        while True:\n            parsed = self._parse()\n            if parsed is None:\n                break\n            flags, payload, consumed = parsed\n            self._pos += consumed\n            frames.append((flags, payload))\n        n = len(self._buf)\n        if self._pos == n:\n            self._buf = bytearray()\n            self._pos = 0\n        elif self._pos >= 256:\n            del self._buf[:self._pos]\n            self._pos = 0\n        return frames\n\n    def finish(self):\n        if self._error:\n            raise ValueError(\"decoder in error state\")\n        if self._done:\n            return None\n        if self._buf:\n            raise ValueError(\"incomplete frame at finish\")\n        self._done = True\n        return None\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796708696-fGR5gam96mV4lxkQG6Yr",
+      "response_model": "thinkingmachines/inkling-2-mini",
+      "model": "thinkingmachines/inkling-2-mini",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 331,
+        "completion_tokens": 11318,
+        "total_tokens": 11649,
+        "cost": 0.00273618,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00273618,
+          "upstream_inference_prompt_cost": 1.986e-05,
+          "upstream_inference_completions_cost": 0.00271632
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8385,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 78.88,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wire.py": "\"\"\"Framed stream protocol encoder.\"\"\"\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1 << 20  # 1048576\n\n\ndef pack(payload, flags=0):\n    \"\"\"Encode one frame. payload is bytes; flags in 0..3.\"\"\"\n    if isinstance(flags, bool):\n        flags = int(flags)\n    if not isinstance(flags, int):\n        raise TypeError(\"flags must be an int\")\n    if not 0 <= flags <= 3:\n        raise ValueError(\"flags must be in 0..3\")\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise TypeError(\"payload must be bytes-like\")\n    payload = bytes(payload)\n    n = len(payload)\n    if n > MAX_PAYLOAD:\n        raise ValueError(\"payload too large\")\n    leb = bytearray()\n    m = n\n    while True:\n        b = m & 0x7F\n        m >>= 7\n        if m:\n            leb.append(b | 0x80)\n        else:\n            leb.append(b)\n            break\n    crc = zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF\n    return b\"\\xD5\" + bytes((flags,)) + bytes(leb) + payload + crc.to_bytes(4, \"big\")\n",
+        "decoder.py": "\"\"\"Framed stream protocol decoder.\"\"\"\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1 << 20  # 1048576\n\n\nclass Decoder:\n    def __init__(self):\n        self._buf = bytearray()\n        self._pos = 0\n        self._done = False\n        self._error = False\n\n    def _fail(self, message):\n        self._error = True\n        raise ValueError(message)\n\n    def _parse(self):\n        buf = self._buf\n        n = len(buf)\n        start = self._pos\n        i = start\n        if n == i:\n            return None\n        if buf[i] != MAGIC:\n            self._fail(\"bad magic\")\n        i += 1\n        if n < i + 1:\n            return None\n        flags = buf[i]\n        i += 1\n        if flags > 3:\n            self._fail(\"invalid flags\")\n        leb_start = i\n        value = 0\n        shift = 0\n        count = 0\n        while True:\n            if i >= n:\n                return None\n            b = buf[i]\n            i += 1\n            count += 1\n            value |= (b & 0x7F) << shift\n            if not (b & 0x80):\n                break\n            if count == 3:\n                self._fail(\"non-canonical length encoding\")\n            shift += 7\n        # canonical check: re-encode value and compare to wire bytes\n        enc = bytearray()\n        vc = value\n        while True:\n            b = vc & 0x7F\n            vc >>= 7\n            if vc:\n                enc.append(b | 0x80)\n            else:\n                enc.append(b)\n                break\n        if bytes(buf[leb_start:i]) != bytes(enc):\n            self._fail(\"non-canonical length encoding\")\n        if value > MAX_PAYLOAD:\n            self._fail(\"payload length too large\")\n        need = i + value + 4\n        if n < need:\n            return None\n        payload = bytes(buf[i:i + value])\n        crc = int.from_bytes(bytes(buf[i + value:need]), \"big\")\n        expected = zlib.crc32(bytes((flags,)) + payload) & 0xFFFFFFFF\n        if crc != expected:\n            self._fail(\"CRC mismatch\")\n        return flags, payload, need - start\n\n    def feed(self, data):\n        if self._error:\n            raise ValueError(\"decoder in error state\")\n        if self._done:\n            raise ValueError(\"decoder is closed\")\n        if isinstance(data, memoryview):\n            data = data.tobytes()\n        if not isinstance(data, (bytes, bytearray)):\n            raise TypeError(\"data must be bytes-like\")\n        data = bytes(data)\n        if data:\n            self._buf += data\n        frames = []\n        while True:\n            parsed = self._parse()\n            if parsed is None:\n                break\n            flags, payload, consumed = parsed\n            self._pos += consumed\n            frames.append((flags, payload))\n        n = len(self._buf)\n        if self._pos == n:\n            self._buf = bytearray()\n            self._pos = 0\n        elif self._pos >= 256:\n            del self._buf[:self._pos]\n            self._pos = 0\n        return frames\n\n    def finish(self):\n        if self._error:\n            raise ValueError(\"decoder in error state\")\n        if self._done:\n            return None\n        if self._buf:\n            raise ValueError(\"incomplete frame at finish\")\n        self._done = True\n        return None\n"
+      },
+      "output_sha256": "bdd34dd3371b3e7a66b78aa3adf6e35cbf83e4aa716ae45e70dc38433eea48d8",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_finish",
+            "exception": "AssertionError: ValueError not raised"
+          }
+        ],
+        "passed_count": 2,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 79.252,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

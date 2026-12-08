@@ -1,0 +1,68 @@
+{
+  "task": "sorter",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 1163,
+  "calls": [
+    {
+      "text": "```python chunking.py\nimport heapq\nimport json\nimport os\nimport tempfile\nfrom contextlib import ExitStack\n\n\ndef _validate_chunk_size(chunk_size):\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:\n        raise ValueError(\"chunk_size must be a positive integer\")\n\n\ndef _safe_unlink(path):\n    try:\n        os.unlink(path)\n    except OSError:\n        pass\n\n\ndef _write_run(records, directory):\n    fd, path = tempfile.mkstemp(\n        prefix=\".particle-external-sort-\",\n        suffix=\".run\",\n        dir=directory,\n    )\n    try:\n        with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\") as handle:\n            for key_value, index, record in records:\n                handle.write(\n                    json.dumps(\n                        [key_value, index, record],\n                        ensure_ascii=True,\n                        separators=(\",\", \":\"),\n                    )\n                )\n                handle.write(\"\\n\")\n        return path\n    except BaseException:\n        try:\n            os.close(fd)\n        except OSError:\n            pass\n        _safe_unlink(path)\n        raise\n\n\ndef _iter_chunks(lines, key, chunk_size, directory):\n    iterator = iter(lines)\n    index = 0\n    done = False\n\n    while not done:\n        chunk = []\n        for _ in range(chunk_size):\n            try:\n                record = next(iterator)\n            except StopIteration:\n                done = True\n                break\n\n            key_value = key(record)\n            chunk.append((key_value, index, record))\n            index += 1\n\n        if not chunk:\n            continue\n\n        chunk.sort(key=lambda item: (item[0], item[1]))\n        yield _write_run(chunk, directory)\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    _validate_chunk_size(chunk_size)\n    return _sorted_chunks(lines, key, chunk_size, directory)\n\n\ndef _sorted_chunks(lines, key, chunk_size, directory):\n    created = []\n    try:\n        for path in _iter_chunks(lines, key, chunk_size, directory):\n            created.append(path)\n            yield path\n    finally:\n        for path in created:\n            _safe_unlink(path)\n\n\ndef _merge_runs_iter(paths):\n    with ExitStack() as stack:\n        heap = []\n\n        for file_index, path in enumerate(paths):\n            handle = stack.enter_context(\n                open(path, \"r\", encoding=\"utf-8\", newline=\"\")\n            )\n            line = handle.readline()\n            while line and not line.strip():\n                line = handle.readline()\n\n            if line:\n                key_value, index, record = json.loads(line)\n                heapq.heappush(\n                    heap,\n                    (key_value, index, file_index, record, handle),\n                )\n\n        while heap:\n            key_value, index, file_index, record, handle = heapq.heappop(heap)\n            yield key_value, index, record\n\n            line = handle.readline()\n            while line and not line.strip():\n                line = handle.readline()\n\n            if line:\n                next_key, next_index, next_record = json.loads(line)\n                heapq.heappush(\n                    heap,\n                    (next_key, next_index, file_index, next_record, handle),\n                )\n```\n\n```python sorter.py\ntry:\n    from chunking import (\n        _iter_chunks,\n        _merge_runs_iter,\n        _safe_unlink,\n        _validate_chunk_size,\n        _write_run,\n    )\nexcept ImportError:  # pragma: no cover\n    from .chunking import (\n        _iter_chunks,\n        _merge_runs_iter,\n        _safe_unlink,\n        _validate_chunk_size,\n        _write_run,\n    )\n\n\ndef _merge_runs_to_file(paths, directory):\n    source = _merge_runs_iter(paths)\n    try:\n        return _write_run(source, directory)\n    finally:\n        source.close()\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    _validate_chunk_size(chunk_size)\n    return _external_sort_iter(lines, key, chunk_size, directory)\n\n\ndef _external_sort_iter(lines, key, chunk_size, directory):\n    owned = set()\n\n    try:\n        for path in _iter_chunks(lines, key, chunk_size, directory):\n            owned.add(path)\n\n        runs = list(owned)\n\n        while len(runs) > 16:\n            next_runs = []\n\n            for start in range(0, len(runs), 16):\n                batch = runs[start : start + 16]\n\n                if len(batch) == 1:\n                    next_runs.append(batch[0])\n                    continue\n\n                merged = _merge_runs_to_file(batch, directory)\n                owned.add(merged)\n                next_runs.append(merged)\n\n                for path in batch:\n                    _safe_unlink(path)\n                    owned.discard(path)\n\n            runs = next_runs\n\n        if runs:\n            merged_iter = _merge_runs_iter(runs)\n            try:\n                for _key_value, _index, record in merged_iter:\n                    yield record\n            finally:\n                merged_iter.close()\n    finally:\n        for path in list(owned):\n            _safe_unlink(path)\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796707500-Tz9KEYhfPRNMCEflVHSg",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 480,
+        "completion_tokens": 17363,
+        "total_tokens": 17843,
+        "cost": 0.0087151,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0087151,
+          "upstream_inference_prompt_cost": 3.36e-05,
+          "upstream_inference_completions_cost": 0.0086815
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 16228,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 72.726,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "chunking.py": "import heapq\nimport json\nimport os\nimport tempfile\nfrom contextlib import ExitStack\n\n\ndef _validate_chunk_size(chunk_size):\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:\n        raise ValueError(\"chunk_size must be a positive integer\")\n\n\ndef _safe_unlink(path):\n    try:\n        os.unlink(path)\n    except OSError:\n        pass\n\n\ndef _write_run(records, directory):\n    fd, path = tempfile.mkstemp(\n        prefix=\".particle-external-sort-\",\n        suffix=\".run\",\n        dir=directory,\n    )\n    try:\n        with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\") as handle:\n            for key_value, index, record in records:\n                handle.write(\n                    json.dumps(\n                        [key_value, index, record],\n                        ensure_ascii=True,\n                        separators=(\",\", \":\"),\n                    )\n                )\n                handle.write(\"\\n\")\n        return path\n    except BaseException:\n        try:\n            os.close(fd)\n        except OSError:\n            pass\n        _safe_unlink(path)\n        raise\n\n\ndef _iter_chunks(lines, key, chunk_size, directory):\n    iterator = iter(lines)\n    index = 0\n    done = False\n\n    while not done:\n        chunk = []\n        for _ in range(chunk_size):\n            try:\n                record = next(iterator)\n            except StopIteration:\n                done = True\n                break\n\n            key_value = key(record)\n            chunk.append((key_value, index, record))\n            index += 1\n\n        if not chunk:\n            continue\n\n        chunk.sort(key=lambda item: (item[0], item[1]))\n        yield _write_run(chunk, directory)\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    _validate_chunk_size(chunk_size)\n    return _sorted_chunks(lines, key, chunk_size, directory)\n\n\ndef _sorted_chunks(lines, key, chunk_size, directory):\n    created = []\n    try:\n        for path in _iter_chunks(lines, key, chunk_size, directory):\n            created.append(path)\n            yield path\n    finally:\n        for path in created:\n            _safe_unlink(path)\n\n\ndef _merge_runs_iter(paths):\n    with ExitStack() as stack:\n        heap = []\n\n        for file_index, path in enumerate(paths):\n            handle = stack.enter_context(\n                open(path, \"r\", encoding=\"utf-8\", newline=\"\")\n            )\n            line = handle.readline()\n            while line and not line.strip():\n                line = handle.readline()\n\n            if line:\n                key_value, index, record = json.loads(line)\n                heapq.heappush(\n                    heap,\n                    (key_value, index, file_index, record, handle),\n                )\n\n        while heap:\n            key_value, index, file_index, record, handle = heapq.heappop(heap)\n            yield key_value, index, record\n\n            line = handle.readline()\n            while line and not line.strip():\n                line = handle.readline()\n\n            if line:\n                next_key, next_index, next_record = json.loads(line)\n                heapq.heappush(\n                    heap,\n                    (next_key, next_index, file_index, next_record, handle),\n                )\n",
+        "sorter.py": "try:\n    from chunking import (\n        _iter_chunks,\n        _merge_runs_iter,\n        _safe_unlink,\n        _validate_chunk_size,\n        _write_run,\n    )\nexcept ImportError:  # pragma: no cover\n    from .chunking import (\n        _iter_chunks,\n        _merge_runs_iter,\n        _safe_unlink,\n        _validate_chunk_size,\n        _write_run,\n    )\n\n\ndef _merge_runs_to_file(paths, directory):\n    source = _merge_runs_iter(paths)\n    try:\n        return _write_run(source, directory)\n    finally:\n        source.close()\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    _validate_chunk_size(chunk_size)\n    return _external_sort_iter(lines, key, chunk_size, directory)\n\n\ndef _external_sort_iter(lines, key, chunk_size, directory):\n    owned = set()\n\n    try:\n        for path in _iter_chunks(lines, key, chunk_size, directory):\n            owned.add(path)\n\n        runs = list(owned)\n\n        while len(runs) > 16:\n            next_runs = []\n\n            for start in range(0, len(runs), 16):\n                batch = runs[start : start + 16]\n\n                if len(batch) == 1:\n                    next_runs.append(batch[0])\n                    continue\n\n                merged = _merge_runs_to_file(batch, directory)\n                owned.add(merged)\n                next_runs.append(merged)\n\n                for path in batch:\n                    _safe_unlink(path)\n                    owned.discard(path)\n\n            runs = next_runs\n\n        if runs:\n            merged_iter = _merge_runs_iter(runs)\n            try:\n                for _key_value, _index, record in merged_iter:\n                    yield record\n            finally:\n                merged_iter.close()\n    finally:\n        for path in list(owned):\n            _safe_unlink(path)\n"
+      },
+      "output_sha256": "5480d92deee66e1eb19720b3648fe5204d7bc3ccb3a26e9775f567a6c221cef9",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 73.063,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

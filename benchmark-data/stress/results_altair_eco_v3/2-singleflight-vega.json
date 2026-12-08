@@ -1,0 +1,67 @@
+{
+  "task": "singleflight",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task):\n        self.task = task\n\n\nclass SingleFlight:\n    \"\"\"Coalesce concurrent asynchronous loads for the same key.\"\"\"\n\n    def __init__(self):\n        self._loop = None\n        self._entries = {}\n\n    def _running_loop(self):\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\n                \"SingleFlight instance cannot be used across multiple event loops\"\n            )\n        return loop\n\n    @staticmethod\n    async def _invoke_loader(loader):\n        return await loader()\n\n    def _handle_done(self, key, entry, task):\n        # Always retrieve the exception so it is marked as observed.\n        if task.cancelled():\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            return\n\n        exc = task.exception()\n        if exc is not None:\n            # Failed loads are not cached. Only remove this entry if it is\n            # still the current generation for the key.\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n\n    async def get(self, key, loader):\n        loop = self._running_loop()\n\n        entry = self._entries.get(key)\n        if entry is not None:\n            task = entry.task\n            if task.done():\n                if task.cancelled():\n                    if self._entries.get(key) is entry:\n                        del self._entries[key]\n                    entry = None\n                else:\n                    # Observe the result. Successful tasks, including those\n                    # returning None, remain cached.\n                    exc = task.exception()\n                    if exc is not None:\n                        if self._entries.get(key) is entry:\n                            del self._entries[key]\n                        entry = None\n\n        if entry is None:\n            task = loop.create_task(self._invoke_loader(loader))\n            entry = _Entry(task)\n            self._entries[key] = entry\n            task.add_done_callback(\n                lambda completed, key=key, entry=entry: self._handle_done(\n                    key, entry, completed\n                )\n            )\n\n        # shield() ensures cancellation of this caller never cancels the\n        # shared load, even when this is the only waiter.\n        return await asyncio.shield(entry.task)\n\n    async def invalidate(self, key):\n        # Remove the current generation. Old in-flight tasks and their\n        # waiters are intentionally left alone.\n        self._entries.pop(key, None)\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796707485-nc2XD22tjgNmMhBZvGfb",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 5404,
+        "total_tokens": 5772,
+        "cost": 0.00272776,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00272776,
+          "upstream_inference_prompt_cost": 2.576e-05,
+          "upstream_inference_completions_cost": 0.002702
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 4834,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 36.519,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "import asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task):\n        self.task = task\n\n\nclass SingleFlight:\n    \"\"\"Coalesce concurrent asynchronous loads for the same key.\"\"\"\n\n    def __init__(self):\n        self._loop = None\n        self._entries = {}\n\n    def _running_loop(self):\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\n                \"SingleFlight instance cannot be used across multiple event loops\"\n            )\n        return loop\n\n    @staticmethod\n    async def _invoke_loader(loader):\n        return await loader()\n\n    def _handle_done(self, key, entry, task):\n        # Always retrieve the exception so it is marked as observed.\n        if task.cancelled():\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            return\n\n        exc = task.exception()\n        if exc is not None:\n            # Failed loads are not cached. Only remove this entry if it is\n            # still the current generation for the key.\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n\n    async def get(self, key, loader):\n        loop = self._running_loop()\n\n        entry = self._entries.get(key)\n        if entry is not None:\n            task = entry.task\n            if task.done():\n                if task.cancelled():\n                    if self._entries.get(key) is entry:\n                        del self._entries[key]\n                    entry = None\n                else:\n                    # Observe the result. Successful tasks, including those\n                    # returning None, remain cached.\n                    exc = task.exception()\n                    if exc is not None:\n                        if self._entries.get(key) is entry:\n                            del self._entries[key]\n                        entry = None\n\n        if entry is None:\n            task = loop.create_task(self._invoke_loader(loader))\n            entry = _Entry(task)\n            self._entries[key] = entry\n            task.add_done_callback(\n                lambda completed, key=key, entry=entry: self._handle_done(\n                    key, entry, completed\n                )\n            )\n\n        # shield() ensures cancellation of this caller never cancels the\n        # shared load, even when this is the only waiter.\n        return await asyncio.shield(entry.task)\n\n    async def invalidate(self, key):\n        # Remove the current generation. Old in-flight tasks and their\n        # waiters are intentionally left alone.\n        self._entries.pop(key, None)\n"
+      },
+      "output_sha256": "52376195052e131a9b6f4ce05d86908e98bcc4d893010c898e9df49ba5e2c39c",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 36.87,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

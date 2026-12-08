@@ -1,0 +1,130 @@
+{
+  "task": "wire",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 584,
+  "calls": [
+    {
+      "text": "```python filename.py\nimport operator\nimport zlib\n\n__all__ = [\"pack\"]\n\n_SYNC = 0xD5\n_MAX_FLAGS = 3\n_MAX_PAYLOAD = 1 << 20\n\n\ndef _encode_length(length):\n    encoded = bytearray()\n    while True:\n        byte = length & 0x7F\n        length >>= 7\n        if length:\n            encoded.append(byte | 0x80)\n        else:\n            encoded.append(byte)\n            return bytes(encoded)\n\n\ndef pack(payload, flags=0):\n    try:\n        flags = operator.index(flags)\n    except TypeError as exc:\n        raise ValueError(\"flags must be an integer\") from exc\n\n    if not 0 <= flags <= _MAX_FLAGS:\n        raise ValueError(\"flags must be between 0 and 3\")\n\n    if isinstance(payload, bytes):\n        payload = payload\n    else:\n        try:\n            payload = memoryview(payload).tobytes()\n        except (TypeError, ValueError, BufferError) as exc:\n            raise TypeError(\"payload must be bytes-like\") from exc\n\n    if len(payload) > _MAX_PAYLOAD:\n        raise ValueError(\"payload is too large\")\n\n    crc = zlib.crc32(payload, zlib.crc32(bytes((flags,))))\n    return b\"\".join(\n        (\n            bytes((_SYNC, flags)),\n            _encode_length(len(payload)),\n            payload,\n            (crc & 0xFFFFFFFF).to_bytes(4, \"big\"),\n        )\n    )\n```\n\n```python filename.py\nimport zlib\n\n__all__ = [\"Decoder\"]\n\n_SYNC = 0xD5\n_MAX_FLAGS = 3\n_MAX_PAYLOAD = 1 << 20\n\n_STATE_SYNC = 0\n_STATE_FLAGS = 1\n_STATE_LENGTH = 2\n_STATE_PAYLOAD = 3\n_STATE_CRC = 4\n\n\nclass Decoder:\n    def __init__(self):\n        self._state = _STATE_SYNC\n        self._flags = 0\n        self._length = 0\n        self._length_value = 0\n        self._length_count = 0\n        self._payload = bytearray()\n        self._crc = 0\n        self._received_crc = 0\n        self._crc_index = 0\n        self._failed = False\n        self._finished = False\n\n    def _fail(self, message):\n        self._failed = True\n        self._payload = bytearray()\n        raise ValueError(message)\n\n    def feed(self, data):\n        if self._failed:\n            raise ValueError(\"decoder is permanently failed\")\n        if self._finished:\n            self._fail(\"decoder is closed\")\n\n        if not isinstance(data, bytes):\n            try:\n                data = memoryview(data).tobytes()\n            except (TypeError, ValueError, BufferError):\n                self._fail(\"feed expects bytes-like data\")\n\n        frames = []\n        index = 0\n        size = len(data)\n\n        while index < size:\n            state = self._state\n\n            if state == _STATE_SYNC:\n                if data[index] != _SYNC:\n                    self._fail(\"invalid frame marker\")\n                index += 1\n                self._state = _STATE_FLAGS\n                continue\n\n            if state == _STATE_FLAGS:\n                flags = data[index]\n                index += 1\n                if flags > _MAX_FLAGS:\n                    self._fail(\"invalid flags\")\n\n                self._flags = flags\n                self._crc = zlib.crc32(bytes((flags,)))\n                self._length = 0\n                self._length_value = 0\n                self._length_count = 0\n                self._payload = bytearray()\n                self._state = _STATE_LENGTH\n                continue\n\n            if state == _STATE_LENGTH:\n                byte = data[index]\n                index += 1\n                count = self._length_count\n\n                if count == 0:\n                    if byte & 0x80:\n                        self._length_value = byte & 0x7F\n                        self._length_count = 1\n                    else:\n                        self._length = byte\n                        self._state = _STATE_PAYLOAD\n                    continue\n\n                if count == 1:\n                    low = byte & 0x7F\n                    value = self._length_value | (low << 7)\n                    if byte & 0x80:\n                        self._length_value = value\n                        self._length_count = 2\n                    else:\n                        if low == 0:\n                            self._fail(\"non-canonical payload length\")\n                        if value > _MAX_PAYLOAD:\n                            self._fail(\"payload length is too large\")\n                        self._length = value\n                        self._state = _STATE_PAYLOAD\n                    continue\n\n                if byte & 0x80:\n                    self._fail(\"payload length is too large\")\n\n                low = byte & 0x7F\n                if low == 0:\n                    self._fail(\"non-canonical payload length\")\n\n                value = self._length_value | (low << 14)\n                if value > _MAX_PAYLOAD:\n                    self._fail(\"payload length is too large\")\n\n                self._length = value\n                self._state = _STATE_PAYLOAD\n                continue\n\n            if state == _STATE_PAYLOAD:\n                remaining = self._length - len(self._payload)\n                if remaining:\n                    take = min(remaining, size - index)\n                    chunk = data[index:index + take]\n                    self._payload.extend(chunk)\n                    self._crc = zlib.crc32(chunk, self._crc)\n                    index += take\n\n                if len(self._payload) == self._length:\n                    self._state = _STATE_CRC\n                    self._received_crc = 0\n                    self._crc_index = 0\n                continue\n\n            self._received_crc = (self._received_crc << 8) | data[index]\n            index += 1\n            self._crc_index += 1\n\n            if self._crc_index == 4:\n                if self._received_crc != self._crc:\n                    self._fail(\"frame checksum mismatch\")\n\n                frames.append((self._flags, bytes(self._payload)))\n                self._payload = bytearray()\n                self._state = _STATE_SYNC\n\n        return frames\n\n    def finish(self):\n        if self._failed:\n            raise ValueError(\"decoder is permanently failed\")\n        if self._finished:\n            return None\n        if self._state != _STATE_SYNC:\n            self._fail(\"incomplete frame\")\n\n        self._finished = True\n        return None\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796708993-mHmqzcUgcVW4oNa71e74",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 471,
+        "completion_tokens": 14068,
+        "total_tokens": 14539,
+        "cost": 0.0436996,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0436996,
+          "upstream_inference_prompt_cost": 8.88e-05,
+          "upstream_inference_completions_cost": 0.0436108
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 12683,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 167.171,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "864da899a045d2fc65f050f6510ad01598a0399959fc59c74d61ef548a8bb28e",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python wire.py\nimport operator\nimport zlib\n\n__all__ = [\"pack\"]\n\n_SYNC = 0xD5\n_MAX_FLAGS = 3\n_MAX_PAYLOAD = 1 << 20\n\n\ndef _encode_length(length):\n    encoded = bytearray()\n    while True:\n        byte = length & 0x7F\n        length >>= 7\n        if length:\n            encoded.append(byte | 0x80)\n        else:\n            encoded.append(byte)\n            return bytes(encoded)\n\n\ndef pack(payload, flags=0):\n    try:\n        flags = operator.index(flags)\n    except TypeError as exc:\n        raise ValueError(\"flags must be an integer\") from exc\n\n    if not 0 <= flags <= _MAX_FLAGS:\n        raise ValueError(\"flags must be between 0 and 3\")\n\n    if not isinstance(payload, bytes):\n        try:\n            payload = memoryview(payload).tobytes()\n        except (TypeError, ValueError, BufferError) as exc:\n            raise TypeError(\"payload must be bytes-like\") from exc\n\n    if len(payload) > _MAX_PAYLOAD:\n        raise ValueError(\"payload is too large\")\n\n    crc = zlib.crc32(payload, zlib.crc32(bytes((flags,))))\n    return b\"\".join(\n        (\n            bytes((_SYNC, flags)),\n            _encode_length(len(payload)),\n            payload,\n            (crc & 0xFFFFFFFF).to_bytes(4, \"big\"),\n        )\n    )\n```\n\n```python decoder.py\nimport zlib\n\n__all__ = [\"Decoder\"]\n\n_SYNC = 0xD5\n_MAX_FLAGS = 3\n_MAX_PAYLOAD = 1 << 20\n\n_STATE_SYNC = 0\n_STATE_FLAGS = 1\n_STATE_LENGTH = 2\n_STATE_PAYLOAD = 3\n_STATE_CRC = 4\n\n\nclass Decoder:\n    def __init__(self):\n        self._state = _STATE_SYNC\n        self._flags = 0\n        self._length = 0\n        self._length_value = 0\n        self._length_count = 0\n        self._payload = bytearray()\n        self._crc = 0\n        self._received_crc = 0\n        self._crc_index = 0\n        self._failed = False\n        self._finished = False\n\n    def _fail(self, message):\n        self._failed = True\n        self._payload = bytearray()\n        raise ValueError(message)\n\n    def feed(self, data):\n        if self._failed:\n            raise ValueError(\"decoder is permanently failed\")\n        if self._finished:\n            self._fail(\"decoder is closed\")\n\n        if not isinstance(data, bytes):\n            try:\n                data = memoryview(data).tobytes()\n            except (TypeError, ValueError, BufferError):\n                self._fail(\"feed expects bytes-like data\")\n\n        frames = []\n        index = 0\n        size = len(data)\n\n        while index < size:\n            state = self._state\n\n            if state == _STATE_SYNC:\n                if data[index] != _SYNC:\n                    self._fail(\"invalid frame marker\")\n                index += 1\n                self._state = _STATE_FLAGS\n                continue\n\n            if state == _STATE_FLAGS:\n                flags = data[index]\n                index += 1\n                if flags > _MAX_FLAGS:\n                    self._fail(\"invalid flags\")\n\n                self._flags = flags\n                self._crc = zlib.crc32(bytes((flags,)))\n                self._length = 0\n                self._length_value = 0\n                self._length_count = 0\n                self._payload = bytearray()\n                self._state = _STATE_LENGTH\n                continue\n\n            if state == _STATE_LENGTH:\n                byte = data[index]\n                index += 1\n                count = self._length_count\n\n                if count == 0:\n                    if byte & 0x80:\n                        self._length_value = byte & 0x7F\n                        self._length_count = 1\n                    else:\n                        self._length = byte\n                        self._state = _STATE_PAYLOAD\n                    continue\n\n                if count == 1:\n                    low = byte & 0x7F\n                    value = self._length_value | (low << 7)\n                    if byte & 0x80:\n                        self._length_value = value\n                        self._length_count = 2\n                    else:\n                        if low == 0:\n                            self._fail(\"non-canonical payload length\")\n                        if value > _MAX_PAYLOAD:\n                            self._fail(\"payload length is too large\")\n                        self._length = value\n                        self._state = _STATE_PAYLOAD\n                    continue\n\n                if byte & 0x80:\n                    self._fail(\"payload length is too large\")\n\n                low = byte & 0x7F\n                if low == 0:\n                    self._fail(\"non-canonical payload length\")\n\n                value = self._length_value | (low << 14)\n                if value > _MAX_PAYLOAD:\n                    self._fail(\"payload length is too large\")\n\n                self._length = value\n                self._state = _STATE_PAYLOAD\n                continue\n\n            if state == _STATE_PAYLOAD:\n                remaining = self._length - len(self._payload)\n                if remaining:\n                    take = min(remaining, size - index)\n                    chunk = data[index:index + take]\n                    self._payload.extend(chunk)\n                    self._crc = zlib.crc32(chunk, self._crc)\n                    index += take\n\n                if len(self._payload) == self._length:\n                    self._state = _STATE_CRC\n                    self._received_crc = 0\n                    self._crc_index = 0\n                continue\n\n            self._received_crc = (self._received_crc << 8) | data[index]\n            index += 1\n            self._crc_index += 1\n\n            if self._crc_index == 4:\n                if self._received_crc != self._crc:\n                    self._fail(\"frame checksum mismatch\")\n\n                frames.append((self._flags, bytes(self._payload)))\n                self._payload = bytearray()\n                self._state = _STATE_SYNC\n\n        return frames\n\n    def finish(self):\n        if self._failed:\n            raise ValueError(\"decoder is permanently failed\")\n        if self._finished:\n            return None\n        if self._state != _STATE_SYNC:\n            self._fail(\"incomplete frame\")\n\n        self._finished = True\n        return None\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709160-bWwNatFb2BkJpFXDTXhX",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1922,
+        "completion_tokens": 2024,
+        "total_tokens": 3946,
+        "cost": 0.007524,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007524,
+          "upstream_inference_prompt_cost": 0.0012496,
+          "upstream_inference_completions_cost": 0.0062744
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 646,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 18.397,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wire.py": "import operator\nimport zlib\n\n__all__ = [\"pack\"]\n\n_SYNC = 0xD5\n_MAX_FLAGS = 3\n_MAX_PAYLOAD = 1 << 20\n\n\ndef _encode_length(length):\n    encoded = bytearray()\n    while True:\n        byte = length & 0x7F\n        length >>= 7\n        if length:\n            encoded.append(byte | 0x80)\n        else:\n            encoded.append(byte)\n            return bytes(encoded)\n\n\ndef pack(payload, flags=0):\n    try:\n        flags = operator.index(flags)\n    except TypeError as exc:\n        raise ValueError(\"flags must be an integer\") from exc\n\n    if not 0 <= flags <= _MAX_FLAGS:\n        raise ValueError(\"flags must be between 0 and 3\")\n\n    if not isinstance(payload, bytes):\n        try:\n            payload = memoryview(payload).tobytes()\n        except (TypeError, ValueError, BufferError) as exc:\n            raise TypeError(\"payload must be bytes-like\") from exc\n\n    if len(payload) > _MAX_PAYLOAD:\n        raise ValueError(\"payload is too large\")\n\n    crc = zlib.crc32(payload, zlib.crc32(bytes((flags,))))\n    return b\"\".join(\n        (\n            bytes((_SYNC, flags)),\n            _encode_length(len(payload)),\n            payload,\n            (crc & 0xFFFFFFFF).to_bytes(4, \"big\"),\n        )\n    )\n",
+        "decoder.py": "import zlib\n\n__all__ = [\"Decoder\"]\n\n_SYNC = 0xD5\n_MAX_FLAGS = 3\n_MAX_PAYLOAD = 1 << 20\n\n_STATE_SYNC = 0\n_STATE_FLAGS = 1\n_STATE_LENGTH = 2\n_STATE_PAYLOAD = 3\n_STATE_CRC = 4\n\n\nclass Decoder:\n    def __init__(self):\n        self._state = _STATE_SYNC\n        self._flags = 0\n        self._length = 0\n        self._length_value = 0\n        self._length_count = 0\n        self._payload = bytearray()\n        self._crc = 0\n        self._received_crc = 0\n        self._crc_index = 0\n        self._failed = False\n        self._finished = False\n\n    def _fail(self, message):\n        self._failed = True\n        self._payload = bytearray()\n        raise ValueError(message)\n\n    def feed(self, data):\n        if self._failed:\n            raise ValueError(\"decoder is permanently failed\")\n        if self._finished:\n            self._fail(\"decoder is closed\")\n\n        if not isinstance(data, bytes):\n            try:\n                data = memoryview(data).tobytes()\n            except (TypeError, ValueError, BufferError):\n                self._fail(\"feed expects bytes-like data\")\n\n        frames = []\n        index = 0\n        size = len(data)\n\n        while index < size:\n            state = self._state\n\n            if state == _STATE_SYNC:\n                if data[index] != _SYNC:\n                    self._fail(\"invalid frame marker\")\n                index += 1\n                self._state = _STATE_FLAGS\n                continue\n\n            if state == _STATE_FLAGS:\n                flags = data[index]\n                index += 1\n                if flags > _MAX_FLAGS:\n                    self._fail(\"invalid flags\")\n\n                self._flags = flags\n                self._crc = zlib.crc32(bytes((flags,)))\n                self._length = 0\n                self._length_value = 0\n                self._length_count = 0\n                self._payload = bytearray()\n                self._state = _STATE_LENGTH\n                continue\n\n            if state == _STATE_LENGTH:\n                byte = data[index]\n                index += 1\n                count = self._length_count\n\n                if count == 0:\n                    if byte & 0x80:\n                        self._length_value = byte & 0x7F\n                        self._length_count = 1\n                    else:\n                        self._length = byte\n                        self._state = _STATE_PAYLOAD\n                    continue\n\n                if count == 1:\n                    low = byte & 0x7F\n                    value = self._length_value | (low << 7)\n                    if byte & 0x80:\n                        self._length_value = value\n                        self._length_count = 2\n                    else:\n                        if low == 0:\n                            self._fail(\"non-canonical payload length\")\n                        if value > _MAX_PAYLOAD:\n                            self._fail(\"payload length is too large\")\n                        self._length = value\n                        self._state = _STATE_PAYLOAD\n                    continue\n\n                if byte & 0x80:\n                    self._fail(\"payload length is too large\")\n\n                low = byte & 0x7F\n                if low == 0:\n                    self._fail(\"non-canonical payload length\")\n\n                value = self._length_value | (low << 14)\n                if value > _MAX_PAYLOAD:\n                    self._fail(\"payload length is too large\")\n\n                self._length = value\n                self._state = _STATE_PAYLOAD\n                continue\n\n            if state == _STATE_PAYLOAD:\n                remaining = self._length - len(self._payload)\n                if remaining:\n                    take = min(remaining, size - index)\n                    chunk = data[index:index + take]\n                    self._payload.extend(chunk)\n                    self._crc = zlib.crc32(chunk, self._crc)\n                    index += take\n\n                if len(self._payload) == self._length:\n                    self._state = _STATE_CRC\n                    self._received_crc = 0\n                    self._crc_index = 0\n                continue\n\n            self._received_crc = (self._received_crc << 8) | data[index]\n            index += 1\n            self._crc_index += 1\n\n            if self._crc_index == 4:\n                if self._received_crc != self._crc:\n                    self._fail(\"frame checksum mismatch\")\n\n                frames.append((self._flags, bytes(self._payload)))\n                self._payload = bytearray()\n                self._state = _STATE_SYNC\n\n        return frames\n\n    def finish(self):\n        if self._failed:\n            raise ValueError(\"decoder is permanently failed\")\n        if self._finished:\n            return None\n        if self._state != _STATE_SYNC:\n            self._fail(\"incomplete frame\")\n\n        self._finished = True\n        return None\n"
+      },
+      "output_sha256": "d36ec66a9ac8bdfc61b5c4fe1a30c568eddff1413733020a06845bee7cec5406",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 185.905,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

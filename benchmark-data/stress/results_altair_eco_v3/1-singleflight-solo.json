@@ -1,0 +1,129 @@
+{
+  "task": "singleflight",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python\nsingleflight.py\n```\n\n```python\n\"\"\"SingleFlight: de-duplicate concurrent async loads per key.\n\n- Concurrent `get` calls for the same key share a single loader execution.\n- Successful results (including None) are cached; exceptions propagate to\n  every waiter and are not cached.\n- Cancelling a waiter never cancels the shared load (the load runs in its\n  own task; waiters await it through ``asyncio.shield``).\n- ``invalidate`` drops cached and in-flight bookkeeping for a key so future\n  callers start fresh; existing waiters keep their result. Stale completions\n  from an invalidated generation never write to cache or clobber a newer one\n  (identity-checked before any bookkeeping update).\n- No task exceptions go unobserved: a done-callback always retrieves the\n  shared future's exception.\n\"\"\"\n\nimport asyncio\n\n\nclass SingleFlight:\n    def __init__(self) -> None:\n        self._cache: dict = {}\n        self._inflight: dict = {}  # key -> asyncio.Future\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        fut = self._inflight.get(key)\n        if fut is None:\n            loop = asyncio.get_running_loop()\n            fut = loop.create_future()\n            self._inflight[key] = fut\n            # Run the load in its own task so waiter cancellation cannot\n            # cancel it, even when the caller is the only waiter.\n            asyncio.create_task(self._load(key, fut, loader))\n            # Ensure the future's exception (if any) is always retrieved,\n            # avoiding \"exception was never retrieved\" warnings.\n            fut.add_done_callback(lambda f: f.exception())\n        # shield() keeps the shared future alive if this waiter is cancelled.\n        return await asyncio.shield(fut)\n\n    async def _load(self, key, fut, loader):\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            # Only possible if the whole loop/tasks are being torn down.\n            if not fut.done():\n                fut.cancel()\n            if self._inflight.get(key) is fut:\n                del self._inflight[key]\n            raise\n        except BaseException as exc:\n            # Deliver the exception to every waiter; never cache failures.\n            if not fut.done():\n                fut.set_exception(exc)\n            if self._inflight.get(key) is fut:\n                del self._inflight[key]\n            return\n        # Give existing waiters their value regardless of generation, but\n        # only touch bookkeeping/cache if this is still the current entry.\n        if not fut.done():\n            if self._inflight.get(key) is fut:\n                self._cache[key] = value\n            fut.set_result(value)\n        if self._inflight.get(key) is fut:\n            del self._inflight[key]\n\n    async def invalidate(self, key) -> None:\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```\n\nNotes on edge cases covered:\n\n- A cancelled sole waiter leaves the load running; the background task completes and caches the value (a done-callback also consumes any exception, so nothing goes unobserved).\n- After `invalidate`, an old in-flight load still resolves for its original waiters, but cannot repopulate cache or delete a newer in-flight entry because every bookkeeping update is guarded by `self._inflight.get(key) is fut`.\n- `None` results are cached like any other value; exceptions propagate to all waiters and are not cached.",
+      "provider": "Friendli",
+      "generation_id": "gen-1796707556-4sNpoL3yYUg4e575nTsV",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 288,
+        "completion_tokens": 1678,
+        "total_tokens": 1966,
+        "cost": 0.0077864,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0077864,
+          "upstream_inference_prompt_cost": 0.0004032,
+          "upstream_inference_completions_cost": 0.0073832
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1118,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 9.739,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "83ba08975c8fdca4b92804c0b488858b0058f7e17eced394e608646492e2f75f",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\n\"\"\"SingleFlight: de-duplicate concurrent async loads per key.\n\n- Concurrent `get` calls for the same key share a single loader execution.\n- Successful results (including None) are cached; exceptions propagate to\n  every waiter and are not cached.\n- Cancelling a waiter never cancels the shared load (the load runs in its\n  own task; waiters await it through ``asyncio.shield``).\n- ``invalidate`` drops cached and in-flight bookkeeping for a key so future\n  callers start fresh; existing waiters keep their result. Stale completions\n  from an invalidated generation never write to cache or clobber a newer one\n  (identity-checked before any bookkeeping update).\n- No task exceptions go unobserved: a done-callback always retrieves the\n  shared future's exception.\n\"\"\"\n\nimport asyncio\n\n\nclass SingleFlight:\n    def __init__(self) -> None:\n        self._cache: dict = {}\n        self._inflight: dict = {}  # key -> asyncio.Future\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        fut = self._inflight.get(key)\n        if fut is None:\n            loop = asyncio.get_running_loop()\n            fut = loop.create_future()\n            self._inflight[key] = fut\n            # Run the load in its own task so waiter cancellation cannot\n            # cancel it, even when the caller is the only waiter.\n            asyncio.create_task(self._load(key, fut, loader))\n            # Ensure the future's exception (if any) is always retrieved,\n            # avoiding \"exception was never retrieved\" warnings.\n            fut.add_done_callback(lambda f: f.exception())\n        # shield() keeps the shared future alive if this waiter is cancelled.\n        return await asyncio.shield(fut)\n\n    async def _load(self, key, fut, loader):\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            # Only possible if the whole loop/tasks are being torn down.\n            if not fut.done():\n                fut.cancel()\n            if self._inflight.get(key) is fut:\n                del self._inflight[key]\n            raise\n        except BaseException as exc:\n            # Deliver the exception to every waiter; never cache failures.\n            if not fut.done():\n                fut.set_exception(exc)\n            if self._inflight.get(key) is fut:\n                del self._inflight[key]\n            return\n        # Give existing waiters their value regardless of generation, but\n        # only touch bookkeeping/cache if this is still the current entry.\n        if not fut.done():\n            if self._inflight.get(key) is fut:\n                self._cache[key] = value\n            fut.set_result(value)\n        if self._inflight.get(key) is fut:\n            del self._inflight[key]\n\n    async def invalidate(self, key) -> None:\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```",
+      "provider": "Friendli",
+      "generation_id": "gen-1796707566-bXjjvrhhmPb81ajGPkPf",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1079,
+        "completion_tokens": 627,
+        "total_tokens": 1706,
+        "cost": 0.0042694,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0042694,
+          "upstream_inference_prompt_cost": 0.0015106,
+          "upstream_inference_completions_cost": 0.0027588
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.253,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "\"\"\"SingleFlight: de-duplicate concurrent async loads per key.\n\n- Concurrent `get` calls for the same key share a single loader execution.\n- Successful results (including None) are cached; exceptions propagate to\n  every waiter and are not cached.\n- Cancelling a waiter never cancels the shared load (the load runs in its\n  own task; waiters await it through ``asyncio.shield``).\n- ``invalidate`` drops cached and in-flight bookkeeping for a key so future\n  callers start fresh; existing waiters keep their result. Stale completions\n  from an invalidated generation never write to cache or clobber a newer one\n  (identity-checked before any bookkeeping update).\n- No task exceptions go unobserved: a done-callback always retrieves the\n  shared future's exception.\n\"\"\"\n\nimport asyncio\n\n\nclass SingleFlight:\n    def __init__(self) -> None:\n        self._cache: dict = {}\n        self._inflight: dict = {}  # key -> asyncio.Future\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        fut = self._inflight.get(key)\n        if fut is None:\n            loop = asyncio.get_running_loop()\n            fut = loop.create_future()\n            self._inflight[key] = fut\n            # Run the load in its own task so waiter cancellation cannot\n            # cancel it, even when the caller is the only waiter.\n            asyncio.create_task(self._load(key, fut, loader))\n            # Ensure the future's exception (if any) is always retrieved,\n            # avoiding \"exception was never retrieved\" warnings.\n            fut.add_done_callback(lambda f: f.exception())\n        # shield() keeps the shared future alive if this waiter is cancelled.\n        return await asyncio.shield(fut)\n\n    async def _load(self, key, fut, loader):\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            # Only possible if the whole loop/tasks are being torn down.\n            if not fut.done():\n                fut.cancel()\n            if self._inflight.get(key) is fut:\n                del self._inflight[key]\n            raise\n        except BaseException as exc:\n            # Deliver the exception to every waiter; never cache failures.\n            if not fut.done():\n                fut.set_exception(exc)\n            if self._inflight.get(key) is fut:\n                del self._inflight[key]\n            return\n        # Give existing waiters their value regardless of generation, but\n        # only touch bookkeeping/cache if this is still the current entry.\n        if not fut.done():\n            if self._inflight.get(key) is fut:\n                self._cache[key] = value\n            fut.set_result(value)\n        if self._inflight.get(key) is fut:\n            del self._inflight[key]\n\n    async def invalidate(self, key) -> None:\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "4b1adc66957096e42f99579bf7e3565557947d78cd4ad822884bb37384753efc",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 12.337,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

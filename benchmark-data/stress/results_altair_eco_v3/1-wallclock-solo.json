@@ -1,0 +1,135 @@
+{
+  "task": "wallclock",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python wallclock.py\nfrom datetime import datetime, timedelta, timezone\n\nfrom zoneinfo import ZoneInfo\n\ntry:\n    ZoneInfo(\"UTC\")\nexcept Exception:  # pragma: no cover\n    pass\n\n_MIN_PER_DAY = 24 * 60\n\n\ndef _validate(weekdays, minutes):\n    if not isinstance(weekdays, (set, frozenset)):\n        weekdays = set(weekdays)\n    if not weekdays:\n        raise ValueError(\"weekdays must not be empty\")\n    for w in weekdays:\n        if isinstance(w, bool) or not isinstance(w, int) or not (0 <= w <= 6):\n            raise ValueError(\"invalid weekday\")\n    if not isinstance(minutes, (set, frozenset)):\n        minutes = set(minutes)\n    if not minutes:\n        raise ValueError(\"minutes must not be empty\")\n    for m in minutes:\n        if isinstance(m, bool) or not isinstance(m, int) or not (0 <= m < _MIN_PER_DAY):\n            raise ValueError(\"invalid minute\")\n    return set(weekdays), sorted(minutes)\n\n\ndef _local_instant(local_dt, zone):\n    \"\"\"Return list of UTC instants for a local wall time; [] if nonexistent.\"\"\"\n    out = []\n    for fold in (0, 1):\n        dt = local_dt.replace(fold=fold)\n        utc = dt.astimezone(timezone.utc)\n        back = utc.astimezone(zone)\n        if back.replace(tzinfo=None, fold=0) == local_dt.replace(tzinfo=None):\n            out.append(utc)\n    # dedupe while preserving order\n    seen = []\n    for u in out:\n        if u not in seen:\n            seen.append(u)\n    return seen\n\n\ndef next_run(zone, after, weekdays, minutes):\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n    try:\n        tz = ZoneInfo(zone)\n    except Exception:\n        raise ValueError(\"invalid zone\") from None\n    weekdays, minutes_sorted = _validate(weekdays, minutes)\n\n    after_utc = after.astimezone(timezone.utc)\n    local_after = after_utc.astimezone(tz)\n    day = local_after.date()\n\n    best = None\n    for offset_days in range(0, 800):\n        d = day + timedelta(days=offset_days)\n        if d.weekday() not in weekdays:\n            continue\n        for m in minutes_sorted:\n            local_dt = datetime(d.year, d.month, d.day, m // 60, m % 60)\n            for inst in _local_instant(local_dt, tz):\n                if inst > after_utc and (best is None or inst < best):\n                    best = inst\n        if best is not None and offset_days >= 7:\n            break\n    if best is None:\n        raise ValueError(\"no next run found\")\n    return best.astimezone(timezone.utc)\n```\n\nNotes:\n\n- Slots are generated from local wall times: each candidate local minute is mapped to UTC with both folds; a slot is skipped when the round-trip back to the zone doesn't reproduce the wall time (nonexistent gap slot). Ambiguous slots therefore yield two instants and can fire at both.\n- The scan is per-day (at most a week per matching weekday cycle), never per-minute, and only the given sparse `minutes` are checked — each day costs O(|minutes|) conversions.\n- All comparisons are done on UTC instants, so chronological order is respected even when wall time goes backwards across a fold. The result is strictly later than `after`.\n- Empty sets, out-of-range/non-int weekdays or minutes, invalid zone IDs, and naive `after` raise `ValueError`.",
+      "provider": "Modal",
+      "generation_id": "gen-1796707661-9bNu6HGkDEqoHGLf2XMY",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 288,
+        "completion_tokens": 1707,
+        "total_tokens": 1995,
+        "cost": 0.00776808,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00776808,
+          "upstream_inference_prompt_cost": 0.00025728,
+          "upstream_inference_completions_cost": 0.0075108
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 930,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 4.996,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_fold_order",
+            "exception": "ValueError: no next run found"
+          },
+          {
+            "case": "public_gap",
+            "exception": "ValueError: no next run found"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "wallclock.py": "from datetime import datetime, timedelta, timezone\n\nfrom zoneinfo import ZoneInfo\n\ntry:\n    ZoneInfo(\"UTC\")\nexcept Exception:  # pragma: no cover\n    pass\n\n_MIN_PER_DAY = 24 * 60\n\n\ndef _validate(weekdays, minutes):\n    if not isinstance(weekdays, (set, frozenset)):\n        weekdays = set(weekdays)\n    if not weekdays:\n        raise ValueError(\"weekdays must not be empty\")\n    for w in weekdays:\n        if isinstance(w, bool) or not isinstance(w, int) or not (0 <= w <= 6):\n            raise ValueError(\"invalid weekday\")\n    if not isinstance(minutes, (set, frozenset)):\n        minutes = set(minutes)\n    if not minutes:\n        raise ValueError(\"minutes must not be empty\")\n    for m in minutes:\n        if isinstance(m, bool) or not isinstance(m, int) or not (0 <= m < _MIN_PER_DAY):\n            raise ValueError(\"invalid minute\")\n    return set(weekdays), sorted(minutes)\n\n\ndef _local_instant(local_dt, zone):\n    \"\"\"Return list of UTC instants for a local wall time; [] if nonexistent.\"\"\"\n    out = []\n    for fold in (0, 1):\n        dt = local_dt.replace(fold=fold)\n        utc = dt.astimezone(timezone.utc)\n        back = utc.astimezone(zone)\n        if back.replace(tzinfo=None, fold=0) == local_dt.replace(tzinfo=None):\n            out.append(utc)\n    # dedupe while preserving order\n    seen = []\n    for u in out:\n        if u not in seen:\n            seen.append(u)\n    return seen\n\n\ndef next_run(zone, after, weekdays, minutes):\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n    try:\n        tz = ZoneInfo(zone)\n    except Exception:\n        raise ValueError(\"invalid zone\") from None\n    weekdays, minutes_sorted = _validate(weekdays, minutes)\n\n    after_utc = after.astimezone(timezone.utc)\n    local_after = after_utc.astimezone(tz)\n    day = local_after.date()\n\n    best = None\n    for offset_days in range(0, 800):\n        d = day + timedelta(days=offset_days)\n        if d.weekday() not in weekdays:\n            continue\n        for m in minutes_sorted:\n            local_dt = datetime(d.year, d.month, d.day, m // 60, m % 60)\n            for inst in _local_instant(local_dt, tz):\n                if inst > after_utc and (best is None or inst < best):\n                    best = inst\n        if best is not None and offset_days >= 7:\n            break\n    if best is None:\n        raise ValueError(\"no next run found\")\n    return best.astimezone(timezone.utc)\n"
+      },
+      "output_sha256": "1f7a2db1aafdf3c8609fd5043b965fcf077f776b364e6ab30a3cc8c67e20561c",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_oracle",
+            "exception": "ValueError: no next run found"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "The bug: `_local_instant` built naive datetimes and attached no zone before `astimezone`, so every candidate was converted in the *local system* zone and the round-trip check always failed. Fixed by attaching `tz` explicitly; also widened the post-hit scan window so chronological ordering is safe even across large offset changes.\n\n```python wallclock.py\nfrom datetime import datetime, timedelta, timezone\n\nfrom zoneinfo import ZoneInfo\n\n_MIN_PER_DAY = 24 * 60\n\n\ndef _validate(weekdays, minutes):\n    if not isinstance(weekdays, (set, frozenset)):\n        weekdays = set(weekdays)\n    if not weekdays:\n        raise ValueError(\"weekdays must not be empty\")\n    for w in weekdays:\n        if isinstance(w, bool) or not isinstance(w, int) or not (0 <= w <= 6):\n            raise ValueError(\"invalid weekday\")\n    if not isinstance(minutes, (set, frozenset)):\n        minutes = set(minutes)\n    if not minutes:\n        raise ValueError(\"minutes must not be empty\")\n    for m in minutes:\n        if isinstance(m, bool) or not isinstance(m, int) or not (0 <= m < _MIN_PER_DAY):\n            raise ValueError(\"invalid minute\")\n    return set(weekdays), sorted(minutes)\n\n\ndef _local_instant(local_naive, tz):\n    \"\"\"Return the UTC instants (0, 1 or 2) for a naive local wall time in tz.\"\"\"\n    out = []\n    for fold in (0, 1):\n        dt = local_naive.replace(tzinfo=tz, fold=fold)\n        utc = dt.astimezone(timezone.utc)\n        back = utc.astimezone(tz)\n        if back.replace(tzinfo=None) == local_naive:\n            if utc not in out:\n                out.append(utc)\n    return out\n\n\ndef next_run(zone, after, weekdays, minutes):\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n    try:\n        tz = ZoneInfo(zone)\n    except Exception:\n        raise ValueError(\"invalid zone\") from None\n    weekdays, minutes_sorted = _validate(weekdays, minutes)\n\n    after_utc = after.astimezone(timezone.utc)\n    day = after_utc.astimezone(tz).date()\n\n    best = None\n    for offset_days in range(0, 900):\n        d = day + timedelta(days=offset_days)\n        if d.weekday() in weekdays:\n            for m in minutes_sorted:\n                local_naive = datetime(d.year, d.month, d.day, m // 60, m % 60)\n                for inst in _local_instant(local_naive, tz):\n                    if inst > after_utc and (best is None or inst < best):\n                        best = inst\n        # once found, keep scanning a buffer window so a wall-time inversion\n        # across an offset change cannot hide a chronologically earlier hit\n        if best is not None and offset_days >= 13:\n            break\n    if best is None:\n        raise ValueError(\"no next run found\")\n    return best.astimezone(timezone.utc)\n```\n\n- `_local_instant` now builds `local_naive.replace(tzinfo=tz, fold=fold)` so folds resolve in the target zone; nonexistent slots round-trip to a different wall time and are dropped, ambiguous slots yield both instants.\n- Scan is per-day and per-specified-minute only (no minute-by-minute UTC scan); it stops once a hit exists and a 14-day safety buffer has been checked, so sparse schedules stay fast while chronological minimum is still guaranteed.",
+      "provider": "Modal",
+      "generation_id": "gen-1796707667-PePdUa8HWCEouSG18VYn",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1125,
+        "completion_tokens": 1528,
+        "total_tokens": 2653,
+        "cost": 0.0082982,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0082982,
+          "upstream_inference_prompt_cost": 0.001575,
+          "upstream_inference_completions_cost": 0.0067232
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 761,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 6.873,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "from datetime import datetime, timedelta, timezone\n\nfrom zoneinfo import ZoneInfo\n\n_MIN_PER_DAY = 24 * 60\n\n\ndef _validate(weekdays, minutes):\n    if not isinstance(weekdays, (set, frozenset)):\n        weekdays = set(weekdays)\n    if not weekdays:\n        raise ValueError(\"weekdays must not be empty\")\n    for w in weekdays:\n        if isinstance(w, bool) or not isinstance(w, int) or not (0 <= w <= 6):\n            raise ValueError(\"invalid weekday\")\n    if not isinstance(minutes, (set, frozenset)):\n        minutes = set(minutes)\n    if not minutes:\n        raise ValueError(\"minutes must not be empty\")\n    for m in minutes:\n        if isinstance(m, bool) or not isinstance(m, int) or not (0 <= m < _MIN_PER_DAY):\n            raise ValueError(\"invalid minute\")\n    return set(weekdays), sorted(minutes)\n\n\ndef _local_instant(local_naive, tz):\n    \"\"\"Return the UTC instants (0, 1 or 2) for a naive local wall time in tz.\"\"\"\n    out = []\n    for fold in (0, 1):\n        dt = local_naive.replace(tzinfo=tz, fold=fold)\n        utc = dt.astimezone(timezone.utc)\n        back = utc.astimezone(tz)\n        if back.replace(tzinfo=None) == local_naive:\n            if utc not in out:\n                out.append(utc)\n    return out\n\n\ndef next_run(zone, after, weekdays, minutes):\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n    try:\n        tz = ZoneInfo(zone)\n    except Exception:\n        raise ValueError(\"invalid zone\") from None\n    weekdays, minutes_sorted = _validate(weekdays, minutes)\n\n    after_utc = after.astimezone(timezone.utc)\n    day = after_utc.astimezone(tz).date()\n\n    best = None\n    for offset_days in range(0, 900):\n        d = day + timedelta(days=offset_days)\n        if d.weekday() in weekdays:\n            for m in minutes_sorted:\n                local_naive = datetime(d.year, d.month, d.day, m // 60, m % 60)\n                for inst in _local_instant(local_naive, tz):\n                    if inst > after_utc and (best is None or inst < best):\n                        best = inst\n        # once found, keep scanning a buffer window so a wall-time inversion\n        # across an offset change cannot hide a chronologically earlier hit\n        if best is not None and offset_days >= 13:\n            break\n    if best is None:\n        raise ValueError(\"no next run found\")\n    return best.astimezone(timezone.utc)\n"
+      },
+      "output_sha256": "041a6aee6c61fa7cde3bfb488f325ac09244c2352c9b07afc0de60f7b9a6cf55",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 12.559,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

@@ -158,13 +158,11 @@ def gen_rows():
 
 
 
-# ---------- Hard-task stress runs (bench/vega_stress harness) ----------
+# ---------- Hard-task stress runs (bench/vega_stress harness, current gateway only) ----------
 STRESS_RUNS = [
-    ("results_vega_stress", "Vega, as shipped", "Sonnet 5.5 alone", "Vega · Balanced"),
-    ("results_vega_stress_tuned", "Vega, Sidekick limits and fallback", "Sonnet 5.5 alone", "Vega · Balanced"),
-    ("results_vega_stress_tuned2", "Vega, plus first-turn routing", "Sonnet 5.5 alone", "Vega · Balanced"),
-    ("results_altair_eco", "Altair, Sidekick capped at 20,480 tokens", "GLM 5.4 alone", "Altair · Eco"),
-    ("results_altair_eco_v2", "Altair, per-model Sidekick cap", "GLM 5.4 alone", "Altair · Eco"),
+    ("results_vega_stress_tuned2", "Vega · Balanced (current gateway)", "Sonnet 5.5 alone", "Vega · Balanced"),
+    ("results_altair_eco_v3", "Altair · Eco (live Worker, speed & cache overhaul)", "GLM 5.4 alone", "Altair · Eco"),
+    ("results_mira_eco_v1", "Mira · Eco (live Worker, MiniMax M4 + Inkling-2-Mini)", "MiniMax M4 alone", "Mira · Eco"),
 ]
 
 
@@ -204,7 +202,8 @@ def copy_stress_data():
             _sh.copytree(ROOT / folder, dest / folder)
     _sh.copytree(ROOT / "vega_stress", dest / "harness", ignore=_sh.ignore_patterns("__pycache__"))
 
-ALT = json.loads((ROOT / "results_altair_eco_v2" / "summary.json").read_text())["summary"]
+ALT = json.loads((ROOT / "results_altair_eco_v3" / "summary.json").read_text())["summary"]
+MIRA = json.loads((ROOT / "results_mira_eco_v1" / "summary.json").read_text())["summary"]
 scale_a = max(SA["total_tokens"], FA["total_tokens"])
 run_date = A["date"].replace("T", " ").replace("Z", " UTC")
 
@@ -436,8 +435,8 @@ curl https://openrouter.ai/api/v1/generation?id=<span class="k">gen-…</span> \
 <section class="bm-sec" id="stress">
   <div class="wrap">
     <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>hard-task stress tests</p>
-    <h2>Eight harder tasks, held-out tests, five runs</h2>
-    <p class="bm-intro">Multi-file Python tasks: stream decoding, dependency backtracking, daylight-saving gaps, three-way merges, async singleflight, SQLite transactions, external sorting and event replay. Each answer runs in an offline Docker sandbox against public checks, which can trigger one retry, and held-out checks, which only score. Two repeats per task, a 24,576-token cap and medium reasoning in both arms. The pair runs through the Albireo gateway code itself.</p>
+    <h2>Eight harder tasks, held-out tests, current gateway</h2>
+    <p class="bm-intro">Multi-file Python tasks: stream decoding, dependency backtracking, daylight-saving gaps, three-way merges, async singleflight, SQLite transactions, external sorting and event replay. Each answer runs in an offline Docker sandbox against public checks, which can trigger one retry, and held-out checks, which only score. Two repeats per task, a 24,576-token cap, throughput-first routing, and role-aware Sidekick effort step-down. Superseded pre-overhaul runs have been removed.</p>
     <div class="bm-table-wrap">
       <table class="bm-table bm-table--stress">
         <thead><tr><th scope="col">Run</th><th scope="col">Model alone</th><th scope="col">Cost per pass</th><th scope="col">Fusion pair</th><th scope="col">Cost per pass</th></tr></thead>
@@ -448,10 +447,10 @@ curl https://openrouter.ai/api/v1/generation?id=<span class="k">gen-…</span> \
     </div>
     <div class="bm-split bm-split--notes">
       <div class="bm-prose">
-        <p><strong>Vega</strong> exposed gateway faults we have since fixed: a moderation block on the Sidekick failed a task outright, slow hosts ran for four minutes, and hard first prompts went to a Sidekick that solved 5 of 19 alone. After the fixes Vega passes 16/16, but on these single-shot tasks it now routes every first turn to Sonnet, so it shows no saving here. Vega's savings are meant to come from multi-turn agent loops, which this test does not run.</p>
+        <p><strong>Altair</strong> (GLM 5.4 + Particle-1, Eco dial) passed <strong>{ALT["vega"]["passed"]}/{ALT["vega"]["cases"]}</strong> (all on the first try) at <strong>{money(ALT["vega"]["cost_per_pass_usd"], 4)}/pass</strong> — 8.3× cheaper per pass than GLM 5.4 alone ({ALT["solo"]["passed"]}/{ALT["solo"]["cases"]} at {money(ALT["solo"]["cost_per_pass_usd"], 4)}/pass, where many GLM misses were fence-label formatting). Stepping Particle-1 to low effort cut median latency from 70 s to <strong>{ALT["vega"]["median_task_seconds"]:.0f} s</strong> with zero fallbacks.</p>
       </div>
       <div class="bm-prose">
-        <p><strong>Altair</strong> runs on the Eco dial, so the Particle-1 Sidekick answers first and GLM 5.4 takes over on a failure. Many of GLM's own misses were formatting: it wrote file names as code comments instead of fence labels, which the harness rejects in both arms. Read the GLM baseline with that in mind. The cost of Altair's result is time: Particle-1 writes {ALT["vega"]["completion_tokens"] // max(1, ALT["vega"]["sidekick_calls"]):,} tokens per answer on average, mostly reasoning, so the median Altair task took {ALT["vega"]["median_task_seconds"]:.0f} s against {ALT["solo"]["median_task_seconds"]:.0f} s for GLM alone. Full per-call records, generated code and test results are in the <a class="link" href="benchmark-data/stress/harness/README.md">stress harness</a> folder and each run's data.</p>
+        <p><strong>Mira</strong> (MiniMax M4 + Inkling-2-Mini, Eco dial) passed <strong>{MIRA["vega"]["passed"]}/{MIRA["vega"]["scored"]}</strong> scored ({MIRA["vega"]["cases"]} total; 1 transport timeout after a 120 s Sidekick stall + Lead fallback) at <strong>{money(MIRA["vega"]["cost_per_pass_usd"], 4)}/pass</strong> and <strong>{MIRA["vega"]["median_task_seconds"]:.0f} s</strong> median — <strong>3.0× cheaper per pass</strong> and <strong>2.4× faster</strong> than MiniMax M4 alone ({MIRA["solo"]["passed"]}/{MIRA["solo"]["cases"]} at {money(MIRA["solo"]["cost_per_pass_usd"], 4)}/pass and {MIRA["solo"]["median_task_seconds"]:.0f} s median). Full per-call records are in the <a class="link" href="benchmark-data/stress/harness/README.md">stress harness</a> folder.</p>
       </div>
     </div>
   </div>

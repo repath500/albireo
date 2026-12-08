@@ -1,0 +1,67 @@
+{
+  "task": "ledger",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 1268,
+  "calls": [
+    {
+      "text": "```python\nledger.py\n\"\"\"SQLite-backed inventory transaction ledger.\"\"\"\n\nfrom collections.abc import Mapping\nfrom contextlib import contextmanager\nimport itertools\nimport json\nimport sqlite3\nfrom typing import Iterator\n\n_MIN_DELTA = -(2**63)\n_MAX_DELTA = 2**63 - 1\n_MAX_QTY = 2**63 - 1\n\n_SAVEPOINT_SEQUENCE = itertools.count()\n\n_STOCK_SCHEMA = \"\"\"\nCREATE TABLE IF NOT EXISTS stock (\n    sku TEXT PRIMARY KEY,\n    qty INTEGER NOT NULL\n)\n\"\"\"\n\n_EVENT_SCHEMA = \"\"\"\nCREATE TABLE IF NOT EXISTS ledger_events (\n    event_id TEXT PRIMARY KEY,\n    changes TEXT NOT NULL\n)\n\"\"\"\n\n_UPSERT_STOCK = \"\"\"\nINSERT INTO stock (sku, qty) VALUES (?, ?)\nON CONFLICT (sku) DO UPDATE SET qty = excluded.qty\n\"\"\"\n\n\ndef _require_nonempty_text(value: object, description: str) -> str:\n    if not isinstance(value, str) or value == \"\":\n        raise ValueError(f\"{description} must be a nonempty string\")\n\n    try:\n        value.encode(\"utf-8\")\n    except UnicodeEncodeError:\n        raise ValueError(f\"{description} must be valid Unicode text\") from None\n\n    return value\n\n\ndef _normalize(event_id: object, changes: object) -> tuple[list[tuple[str, int]], str]:\n    event_id = _require_nonempty_text(event_id, \"event_id\")\n\n    if isinstance(changes, (str, bytes, bytearray, memoryview, Mapping)):\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n\n    try:\n        iterator = iter(changes)\n    except TypeError:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\") from None\n\n    totals: dict[str, int] = {}\n\n    for change in iterator:\n        if not isinstance(change, (tuple, list)) or len(change) != 2:\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n\n        sku, delta = change\n        sku = _require_nonempty_text(sku, \"sku\")\n\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"each delta must be an integer and not a bool\")\n\n        delta = int(delta)\n        if delta < _MIN_DELTA or delta > _MAX_DELTA:\n            raise ValueError(\"each delta must be a signed 64-bit integer\")\n\n        totals[sku] = totals.get(sku, 0) + delta\n\n    normalized = sorted(totals.items(), key=lambda item: item[0])\n    encoded = json.dumps(\n        normalized,\n        ensure_ascii=True,\n        separators=(\",\", \":\"),\n        allow_nan=False,\n    )\n    return normalized, encoded\n\n\ndef _ensure_schema(conn: sqlite3.Connection) -> None:\n    conn.execute(_STOCK_SCHEMA)\n    conn.execute(_EVENT_SCHEMA)\n\n\n@contextmanager\ndef _atomic_write(conn: sqlite3.Connection) -> Iterator[None]:\n    \"\"\"Run a write atomically without ending a caller-owned transaction.\"\"\"\n    if conn.in_transaction:\n        savepoint = f\"ledger_savepoint_{next(_SAVEPOINT_SEQUENCE)}\"\n        conn.execute(f\"SAVEPOINT {savepoint}\")\n        try:\n            yield\n        except BaseException:\n            try:\n                conn.execute(f\"ROLLBACK TO {savepoint}\")\n            finally:\n                conn.execute(f\"RELEASE {savepoint}\")\n            raise\n        else:\n            conn.execute(f\"RELEASE {savepoint}\")\n        return\n\n    conn.execute(\"BEGIN IMMEDIATE\")\n    try:\n        yield\n    except BaseException:\n        if conn.in_transaction:\n            conn.rollback()\n        raise\n    else:\n        try:\n            conn.commit()\n        except BaseException:\n            if conn.in_transaction:\n                conn.rollback()\n            raise\n\n\ndef setup(conn: sqlite3.Connection) -> None:\n    \"\"\"Create the ledger schema, preserving any caller-owned transaction.\"\"\"\n    with _atomic_write(conn):\n        _ensure_schema(conn)\n\n\ndef apply(conn: sqlite3.Connection, event_id: object, changes: object) -> bool:\n    \"\"\"Apply an inventory event once.\n\n    Returns True for a new event and False for an exact normalized replay.\n    \"\"\"\n    normalized, encoded_changes = _normalize(event_id, changes)\n\n    with _atomic_write(conn):\n        _ensure_schema(conn)\n\n        existing = conn.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n\n        if existing is not None:\n            if existing[0] != encoded_changes:\n                raise ValueError(\"event_id was already used with different changes\")\n            return False\n\n        updates: list[tuple[str, int]] = []\n        for sku, delta in normalized:\n            row = conn.execute(\n                \"SELECT qty FROM stock WHERE sku = ?\",\n                (sku,),\n            ).fetchone()\n            current = 0 if row is None else row[0]\n\n            if type(current) is not int:\n                raise ValueError(f\"stored quantity for {sku!r} is not an integer\")\n\n            new_qty = current + delta\n            if new_qty < 0:\n                raise ValueError(f\"insufficient stock for {sku!r}\")\n            if new_qty > _MAX_QTY:\n                raise ValueError(f\"quantity overflow for {sku!r}\")\n\n            updates.append((sku, new_qty))\n\n        for sku, qty in updates:\n            conn.execute(_UPSERT_STOCK, (sku, qty))\n\n        conn.execute(\n            \"INSERT INTO ledger_events (event_id, changes) VALUES (?, ?)\",\n            (event_id, encoded_changes),\n        )\n\n    return True\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709460-hV6OU4kzlf2XMyuecngG",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 596,
+        "completion_tokens": 15738,
+        "total_tokens": 16334,
+        "cost": 0.0490126,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 336,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0490126,
+          "upstream_inference_prompt_cost": 0.0002248,
+          "upstream_inference_completions_cost": 0.0487878
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14541,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 218.121,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "ledger.py": "\"\"\"SQLite-backed inventory transaction ledger.\"\"\"\n\nfrom collections.abc import Mapping\nfrom contextlib import contextmanager\nimport itertools\nimport json\nimport sqlite3\nfrom typing import Iterator\n\n_MIN_DELTA = -(2**63)\n_MAX_DELTA = 2**63 - 1\n_MAX_QTY = 2**63 - 1\n\n_SAVEPOINT_SEQUENCE = itertools.count()\n\n_STOCK_SCHEMA = \"\"\"\nCREATE TABLE IF NOT EXISTS stock (\n    sku TEXT PRIMARY KEY,\n    qty INTEGER NOT NULL\n)\n\"\"\"\n\n_EVENT_SCHEMA = \"\"\"\nCREATE TABLE IF NOT EXISTS ledger_events (\n    event_id TEXT PRIMARY KEY,\n    changes TEXT NOT NULL\n)\n\"\"\"\n\n_UPSERT_STOCK = \"\"\"\nINSERT INTO stock (sku, qty) VALUES (?, ?)\nON CONFLICT (sku) DO UPDATE SET qty = excluded.qty\n\"\"\"\n\n\ndef _require_nonempty_text(value: object, description: str) -> str:\n    if not isinstance(value, str) or value == \"\":\n        raise ValueError(f\"{description} must be a nonempty string\")\n\n    try:\n        value.encode(\"utf-8\")\n    except UnicodeEncodeError:\n        raise ValueError(f\"{description} must be valid Unicode text\") from None\n\n    return value\n\n\ndef _normalize(event_id: object, changes: object) -> tuple[list[tuple[str, int]], str]:\n    event_id = _require_nonempty_text(event_id, \"event_id\")\n\n    if isinstance(changes, (str, bytes, bytearray, memoryview, Mapping)):\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n\n    try:\n        iterator = iter(changes)\n    except TypeError:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\") from None\n\n    totals: dict[str, int] = {}\n\n    for change in iterator:\n        if not isinstance(change, (tuple, list)) or len(change) != 2:\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n\n        sku, delta = change\n        sku = _require_nonempty_text(sku, \"sku\")\n\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"each delta must be an integer and not a bool\")\n\n        delta = int(delta)\n        if delta < _MIN_DELTA or delta > _MAX_DELTA:\n            raise ValueError(\"each delta must be a signed 64-bit integer\")\n\n        totals[sku] = totals.get(sku, 0) + delta\n\n    normalized = sorted(totals.items(), key=lambda item: item[0])\n    encoded = json.dumps(\n        normalized,\n        ensure_ascii=True,\n        separators=(\",\", \":\"),\n        allow_nan=False,\n    )\n    return normalized, encoded\n\n\ndef _ensure_schema(conn: sqlite3.Connection) -> None:\n    conn.execute(_STOCK_SCHEMA)\n    conn.execute(_EVENT_SCHEMA)\n\n\n@contextmanager\ndef _atomic_write(conn: sqlite3.Connection) -> Iterator[None]:\n    \"\"\"Run a write atomically without ending a caller-owned transaction.\"\"\"\n    if conn.in_transaction:\n        savepoint = f\"ledger_savepoint_{next(_SAVEPOINT_SEQUENCE)}\"\n        conn.execute(f\"SAVEPOINT {savepoint}\")\n        try:\n            yield\n        except BaseException:\n            try:\n                conn.execute(f\"ROLLBACK TO {savepoint}\")\n            finally:\n                conn.execute(f\"RELEASE {savepoint}\")\n            raise\n        else:\n            conn.execute(f\"RELEASE {savepoint}\")\n        return\n\n    conn.execute(\"BEGIN IMMEDIATE\")\n    try:\n        yield\n    except BaseException:\n        if conn.in_transaction:\n            conn.rollback()\n        raise\n    else:\n        try:\n            conn.commit()\n        except BaseException:\n            if conn.in_transaction:\n                conn.rollback()\n            raise\n\n\ndef setup(conn: sqlite3.Connection) -> None:\n    \"\"\"Create the ledger schema, preserving any caller-owned transaction.\"\"\"\n    with _atomic_write(conn):\n        _ensure_schema(conn)\n\n\ndef apply(conn: sqlite3.Connection, event_id: object, changes: object) -> bool:\n    \"\"\"Apply an inventory event once.\n\n    Returns True for a new event and False for an exact normalized replay.\n    \"\"\"\n    normalized, encoded_changes = _normalize(event_id, changes)\n\n    with _atomic_write(conn):\n        _ensure_schema(conn)\n\n        existing = conn.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n\n        if existing is not None:\n            if existing[0] != encoded_changes:\n                raise ValueError(\"event_id was already used with different changes\")\n            return False\n\n        updates: list[tuple[str, int]] = []\n        for sku, delta in normalized:\n            row = conn.execute(\n                \"SELECT qty FROM stock WHERE sku = ?\",\n                (sku,),\n            ).fetchone()\n            current = 0 if row is None else row[0]\n\n            if type(current) is not int:\n                raise ValueError(f\"stored quantity for {sku!r} is not an integer\")\n\n            new_qty = current + delta\n            if new_qty < 0:\n                raise ValueError(f\"insufficient stock for {sku!r}\")\n            if new_qty > _MAX_QTY:\n                raise ValueError(f\"quantity overflow for {sku!r}\")\n\n            updates.append((sku, new_qty))\n\n        for sku, qty in updates:\n            conn.execute(_UPSERT_STOCK, (sku, qty))\n\n        conn.execute(\n            \"INSERT INTO ledger_events (event_id, changes) VALUES (?, ?)\",\n            (event_id, encoded_changes),\n        )\n\n    return True\n"
+      },
+      "output_sha256": "ea7190b70fb2e3a18b684c00f860839d3964735097e9060a3754d68521219d06",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 218.462,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

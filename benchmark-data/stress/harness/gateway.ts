@@ -12,7 +12,7 @@ const db = {
       },
       async first() {
         if (sql.includes("FROM api_key")) {
-          return { id: "benchmark-key", userId: "benchmark" };
+          return { id: "benchmark-key", keyId: "benchmark-key", userId: "benchmark", ciphertext: null, iv: null };
         }
         if (sql.includes("FROM provider_key")) return null;
         throw new Error("Unexpected query in benchmark binding");

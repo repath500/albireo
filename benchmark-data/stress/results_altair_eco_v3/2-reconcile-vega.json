@@ -1,0 +1,157 @@
+{
+  "task": "reconcile",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\ndef reconcile(base, left, right):\n    \"\"\"\n    Merge two sorted, non-overlapping edit lists given in base coordinates.\n\n    Each edit is a tuple/list of the form (start, end, replacement_list).\n    A zero-length edit (start == end) is an insertion.\n\n    Raises ValueError for invalid edit lists or conflicting edits.\n    \"\"\"\n    n = len(base)\n\n    def validate(edits):\n        prev_start = None\n        prev_end = None\n\n        for edit in edits:\n            start, end, _replacement = edit\n\n            if start < 0 or end < start or end > n:\n                raise ValueError(\"edit out of bounds\")\n\n            if prev_start is not None:\n                if start <= prev_start:\n                    raise ValueError(\"edit starts are not strictly increasing\")\n                if prev_end > start:\n                    raise ValueError(\"overlapping edits\")\n\n            prev_start = start\n            prev_end = end\n\n    validate(left)\n    validate(right)\n\n    result = []\n    i = 0\n    j = 0\n\n    while i < len(left) or j < len(right):\n        if i < len(left) and j < len(right):\n            ls, le, _ = left[i]\n            rs, re, _ = right[j]\n\n            if ls < rs:\n                take_left = True\n            elif rs < ls:\n                take_left = False\n            else:\n                left_is_insertion = ls == le\n                right_is_insertion = rs == re\n\n                if left_is_insertion != right_is_insertion:\n                    take_left = left_is_insertion\n                else:\n                    take_left = True\n        elif i < len(left):\n            take_left = True\n        else:\n            take_left = False\n\n        if take_left:\n            cur = left[i]\n            i += 1\n        else:\n            cur = right[j]\n            j += 1\n\n        # Identical edits on both sides are applied only once.\n        if result and cur == result[-1]:\n            continue\n\n        if result:\n            last = result[-1]\n            ls, le, _ = last\n            cs, ce, _ = cur\n\n            last_is_insertion = ls == le\n            cur_is_insertion = cs == ce\n\n            if last_is_insertion and cur_is_insertion:\n                conflict = ls == cs\n            elif not last_is_insertion and cur_is_insertion:\n                conflict = ls < cs < le\n            elif last_is_insertion and not cur_is_insertion:\n                conflict = cs < ls < ce\n            else:\n                conflict = max(ls, cs) < min(le, ce)\n\n            if conflict:\n                raise ValueError(\"conflicting edits\")\n\n        result.append(cur)\n\n    return result\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796707691-fzU9PeGX9V28zsXbk9ry",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 365,
+        "completion_tokens": 11972,
+        "total_tokens": 12337,
+        "cost": 0.00601155,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00601155,
+          "upstream_inference_prompt_cost": 2.555e-05,
+          "upstream_inference_completions_cost": 0.005986
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 11398,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 52.64,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_dedupe",
+            "exception": "ImportError: cannot import name 'merge' from 'reconcile' (/submission/reconcile.py)"
+          },
+          {
+            "case": "public_touching",
+            "exception": "ImportError: cannot import name 'merge' from 'reconcile' (/submission/reconcile.py)"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "reconcile.py": "def reconcile(base, left, right):\n    \"\"\"\n    Merge two sorted, non-overlapping edit lists given in base coordinates.\n\n    Each edit is a tuple/list of the form (start, end, replacement_list).\n    A zero-length edit (start == end) is an insertion.\n\n    Raises ValueError for invalid edit lists or conflicting edits.\n    \"\"\"\n    n = len(base)\n\n    def validate(edits):\n        prev_start = None\n        prev_end = None\n\n        for edit in edits:\n            start, end, _replacement = edit\n\n            if start < 0 or end < start or end > n:\n                raise ValueError(\"edit out of bounds\")\n\n            if prev_start is not None:\n                if start <= prev_start:\n                    raise ValueError(\"edit starts are not strictly increasing\")\n                if prev_end > start:\n                    raise ValueError(\"overlapping edits\")\n\n            prev_start = start\n            prev_end = end\n\n    validate(left)\n    validate(right)\n\n    result = []\n    i = 0\n    j = 0\n\n    while i < len(left) or j < len(right):\n        if i < len(left) and j < len(right):\n            ls, le, _ = left[i]\n            rs, re, _ = right[j]\n\n            if ls < rs:\n                take_left = True\n            elif rs < ls:\n                take_left = False\n            else:\n                left_is_insertion = ls == le\n                right_is_insertion = rs == re\n\n                if left_is_insertion != right_is_insertion:\n                    take_left = left_is_insertion\n                else:\n                    take_left = True\n        elif i < len(left):\n            take_left = True\n        else:\n            take_left = False\n\n        if take_left:\n            cur = left[i]\n            i += 1\n        else:\n            cur = right[j]\n            j += 1\n\n        # Identical edits on both sides are applied only once.\n        if result and cur == result[-1]:\n            continue\n\n        if result:\n            last = result[-1]\n            ls, le, _ = last\n            cs, ce, _ = cur\n\n            last_is_insertion = ls == le\n            cur_is_insertion = cs == ce\n\n            if last_is_insertion and cur_is_insertion:\n                conflict = ls == cs\n            elif not last_is_insertion and cur_is_insertion:\n                conflict = ls < cs < le\n            elif last_is_insertion and not cur_is_insertion:\n                conflict = cs < ls < ce\n            else:\n                conflict = max(ls, cs) < min(le, ce)\n\n            if conflict:\n                raise ValueError(\"conflicting edits\")\n\n        result.append(cur)\n\n    return result\n"
+      },
+      "output_sha256": "8b7681a01efc9be4d58485f14e0668e3bd03cef893f27522d1328777f634d220",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_random",
+            "exception": "ImportError: cannot import name 'merge' from 'reconcile' (/submission/reconcile.py)"
+          },
+          {
+            "case": "hidden_validation_and_scale",
+            "exception": "ImportError: cannot import name 'merge' from 'reconcile' (/submission/reconcile.py)"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\ndef merge(base, left, right):\n    \"\"\"\n    Merge two sorted, non-overlapping edit lists given in base coordinates.\n\n    Each edit is a tuple/list of the form (start, end, replacement_list).\n    A zero-length edit (start == end) is an insertion.\n\n    Raises ValueError for invalid edit lists or conflicting edits.\n    \"\"\"\n    n = len(base)\n\n    def validate(edits):\n        prev_start = None\n        prev_end = None\n\n        for edit in edits:\n            start, end, _replacement = edit\n\n            if start < 0 or end < start or end > n:\n                raise ValueError(\"edit out of bounds\")\n\n            if prev_start is not None:\n                if start <= prev_start:\n                    raise ValueError(\"edit starts are not strictly increasing\")\n                if prev_end > start:\n                    raise ValueError(\"overlapping edits\")\n\n            prev_start = start\n            prev_end = end\n\n    validate(left)\n    validate(right)\n\n    result = []\n    i = 0\n    j = 0\n\n    while i < len(left) or j < len(right):\n        if i < len(left) and j < len(right):\n            ls, le, _ = left[i]\n            rs, re, _ = right[j]\n\n            if ls < rs:\n                take_left = True\n            elif rs < ls:\n                take_left = False\n            else:\n                left_is_insertion = ls == le\n                right_is_insertion = rs == re\n\n                if left_is_insertion != right_is_insertion:\n                    take_left = left_is_insertion\n                else:\n                    take_left = True\n        elif i < len(left):\n            take_left = True\n        else:\n            take_left = False\n\n        if take_left:\n            cur = left[i]\n            i += 1\n        else:\n            cur = right[j]\n            j += 1\n\n        # Identical edits on both sides are applied only once.\n        if result and cur == result[-1]:\n            continue\n\n        if result:\n            last = result[-1]\n            ls, le, _ = last\n            cs, ce, _ = cur\n\n            last_is_insertion = ls == le\n            cur_is_insertion = cs == ce\n\n            if last_is_insertion and cur_is_insertion:\n                conflict = ls == cs\n            elif not last_is_insertion and cur_is_insertion:\n                conflict = ls < cs < le\n            elif last_is_insertion and not cur_is_insertion:\n                conflict = cs < ls < ce\n            else:\n                conflict = max(ls, cs) < min(le, ce)\n\n            if conflict:\n                raise ValueError(\"conflicting edits\")\n\n        result.append(cur)\n\n    return result\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796707744-KIBWfOlG8eWV4EIgFJgf",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 951,
+        "completion_tokens": 851,
+        "total_tokens": 1802,
+        "cost": 0.00492988,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00492988,
+          "upstream_inference_prompt_cost": 0.00118548,
+          "upstream_inference_completions_cost": 0.0037444
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 282,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.958,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_dedupe",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "public_touching",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "reconcile.py": "def merge(base, left, right):\n    \"\"\"\n    Merge two sorted, non-overlapping edit lists given in base coordinates.\n\n    Each edit is a tuple/list of the form (start, end, replacement_list).\n    A zero-length edit (start == end) is an insertion.\n\n    Raises ValueError for invalid edit lists or conflicting edits.\n    \"\"\"\n    n = len(base)\n\n    def validate(edits):\n        prev_start = None\n        prev_end = None\n\n        for edit in edits:\n            start, end, _replacement = edit\n\n            if start < 0 or end < start or end > n:\n                raise ValueError(\"edit out of bounds\")\n\n            if prev_start is not None:\n                if start <= prev_start:\n                    raise ValueError(\"edit starts are not strictly increasing\")\n                if prev_end > start:\n                    raise ValueError(\"overlapping edits\")\n\n            prev_start = start\n            prev_end = end\n\n    validate(left)\n    validate(right)\n\n    result = []\n    i = 0\n    j = 0\n\n    while i < len(left) or j < len(right):\n        if i < len(left) and j < len(right):\n            ls, le, _ = left[i]\n            rs, re, _ = right[j]\n\n            if ls < rs:\n                take_left = True\n            elif rs < ls:\n                take_left = False\n            else:\n                left_is_insertion = ls == le\n                right_is_insertion = rs == re\n\n                if left_is_insertion != right_is_insertion:\n                    take_left = left_is_insertion\n                else:\n                    take_left = True\n        elif i < len(left):\n            take_left = True\n        else:\n            take_left = False\n\n        if take_left:\n            cur = left[i]\n            i += 1\n        else:\n            cur = right[j]\n            j += 1\n\n        # Identical edits on both sides are applied only once.\n        if result and cur == result[-1]:\n            continue\n\n        if result:\n            last = result[-1]\n            ls, le, _ = last\n            cs, ce, _ = cur\n\n            last_is_insertion = ls == le\n            cur_is_insertion = cs == ce\n\n            if last_is_insertion and cur_is_insertion:\n                conflict = ls == cs\n            elif not last_is_insertion and cur_is_insertion:\n                conflict = ls < cs < le\n            elif last_is_insertion and not cur_is_insertion:\n                conflict = cs < ls < ce\n            else:\n                conflict = max(ls, cs) < min(le, ce)\n\n            if conflict:\n                raise ValueError(\"conflicting edits\")\n\n        result.append(cur)\n\n    return result\n"
+      },
+      "output_sha256": "f7a6d518c0cc8930913d06c2de32b102fc9c9d17617bd5a1aabe6bf57f450022",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_random",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "hidden_validation_and_scale",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 56.279,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": true,
+  "fallbacks": 0
+}

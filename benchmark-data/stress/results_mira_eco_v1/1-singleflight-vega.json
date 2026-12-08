@@ -1,0 +1,137 @@
+{
+  "task": "singleflight",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python filename=singleflight.py\n\"\"\"A small asynchronous single-flight cache.\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nimport threading\nfrom collections.abc import Awaitable, Callable, Hashable\nfrom typing import Any, Generic, TypeVar\n\n__all__ = [\"SingleFlight\"]\n\nT = TypeVar(\"T\")\n\n\nclass _Call(Generic[T]):\n    \"\"\"State shared by all callers waiting for one load.\"\"\"\n\n    __slots__ = (\n        \"error\",\n        \"event\",\n        \"invalidated\",\n        \"outcome_set\",\n        \"resolved\",\n        \"result\",\n        \"success\",\n    )\n\n    def __init__(self) -> None:\n        self.event = asyncio.Event()\n        self.result: T | None = None\n        self.error: BaseException | None = None\n        self.success = False\n        self.outcome_set = False\n        self.resolved = False\n        self.invalidated = False\n\n\nclass SingleFlight:\n    \"\"\"Deduplicate concurrent loads and cache successful results.\n\n    An instance is bound to the first event loop on which it is used.  A load\n    is run in an independent task, so cancelling a caller only cancels that\n    caller, never the shared load.\n    \"\"\"\n\n    def __init__(self) -> None:\n        self._cache: dict[Hashable, Any] = {}\n        self._inflight: dict[Hashable, _Call[Any]] = {}\n        self._loop: asyncio.AbstractEventLoop | None = None\n        self._loop_lock = threading.Lock()\n\n    def _bind_loop(self) -> asyncio.AbstractEventLoop:\n        loop = asyncio.get_running_loop()\n        with self._loop_lock:\n            if self._loop is None:\n                self._loop = loop\n            elif self._loop is not loop:\n                raise RuntimeError(\n                    \"a SingleFlight instance may only be used on one event loop\"\n                )\n        return loop\n\n    async def get(\n        self,\n        key: Hashable,\n        loader: Callable[[], Awaitable[T]],\n    ) -> T:\n        \"\"\"Return the cached value or await a shared load for ``key``.\"\"\"\n        loop = self._bind_loop()\n\n        if key in self._cache:\n            return self._cache[key]\n\n        call = self._inflight.get(key)\n        if call is None:\n            call = _Call[T]()\n            self._inflight[key] = call\n            coroutine = self._load(call, loader)\n            try:\n                task = loop.create_task(coroutine)\n            except BaseException:\n                if self._inflight.get(key) is call:\n                    del self._inflight[key]\n                coroutine.close()\n                raise\n\n            def completed(done: asyncio.Task[None]) -> None:\n                self._finish(key, call, done)\n\n            task.add_done_callback(completed)\n\n        # Event.wait() creates a waiter-local future.  Cancelling it therefore\n        # does not cancel or otherwise affect the independently running load.\n        await call.event.wait()\n\n        if call.success:\n            return call.result  # type: ignore[return-value]\n        assert call.error is not None\n        raise call.error\n\n    async def invalidate(self, key: Hashable) -> None:\n        \"\"\"Invalidate cached and in-flight state for future callers.\n\n        Existing waiters are deliberately left attached to their original\n        load.  That load may finish, but its result is stale and cannot affect\n        any newer generation for the key.\n        \"\"\"\n        self._bind_loop()\n\n        self._cache.pop(key, None)\n        call = self._inflight.pop(key, None)\n        if call is not None:\n            call.invalidated = True\n\n    @staticmethod\n    async def _load(\n        call: _Call[T],\n        loader: Callable[[], Awaitable[T]],\n    ) -> None:\n        # The task stores the outcome instead of raising it.  This both sends\n        # the same failure to all waiters and guarantees that a load which\n        # outlives all of its callers cannot leave an unobserved task error.\n        try:\n            result = await loader()\n        except BaseException as exc:\n            call.error = exc\n        else:\n            call.result = result\n            call.success = True\n        finally:\n            call.outcome_set = True\n\n    def _finish(\n        self,\n        key: Hashable,\n        call: _Call[Any],\n        task: asyncio.Task[None],\n    ) -> None:\n        # Normally _load records the outcome.  The remaining cases cover a\n        # task cancelled before it started or an unexpected internal failure.\n        if task.cancelled():\n            if not call.outcome_set:\n                call.error = asyncio.CancelledError()\n                call.success = False\n                call.outcome_set = True\n        else:\n            try:\n                error = task.exception()\n            except BaseException as exc:\n                error = exc\n\n            if error is not None:\n                call.error = error\n                call.success = False\n                call.outcome_set = True\n            elif not call.outcome_set:\n                try:\n                    result = task.result()\n                except BaseException as exc:\n                    call.error = exc\n                    call.success = False\n                else:\n                    call.result = result\n                    call.success = True\n                call.outcome_set = True\n\n        call.resolved = True\n\n        try:\n            # Identity is the generation check: an invalidated call must not\n            # cache its result, remove a newer call, or otherwise alter it.\n            if not call.invalidated and self._inflight.get(key) is call:\n                del self._inflight[key]\n                if call.success:\n                    self._cache[key] = call.result\n        finally:\n            call.event.set()\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709095-2oRNJqh9xKD1ldeMjJ1S",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "sidekick_fallback",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 464,
+        "completion_tokens": 11208,
+        "total_tokens": 11672,
+        "cost": 0.034924,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.034924,
+          "upstream_inference_prompt_cost": 0.0001792,
+          "upstream_inference_completions_cost": 0.0347448
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 10018,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 275.687,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "40a4a3e296a8f0724141ebcb08559743b689657ef87ba54e97c9e101059e2fd6",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python filename=singleflight.py\n\"\"\"An asynchronous single-flight cache.\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nimport threading\nfrom collections.abc import Awaitable, Callable, Hashable\nfrom typing import Any, Generic, TypeVar\n\n__all__ = [\"SingleFlight\"]\n\nT = TypeVar(\"T\")\n\n\nclass _Call(Generic[T]):\n    \"\"\"State shared by all callers waiting for one load.\"\"\"\n\n    __slots__ = (\n        \"error\",\n        \"event\",\n        \"invalidated\",\n        \"outcome_set\",\n        \"result\",\n        \"success\",\n    )\n\n    def __init__(self) -> None:\n        self.event = asyncio.Event()\n        self.result: T | None = None\n        self.error: BaseException | None = None\n        self.success = False\n        self.outcome_set = False\n        self.invalidated = False\n\n\nclass SingleFlight:\n    \"\"\"Deduplicate concurrent loads and cache successful results.\n\n    Each load runs in an independent task. Consequently, cancelling a caller\n    only cancels that caller's wait and never cancels the shared load.\n    \"\"\"\n\n    def __init__(self) -> None:\n        self._cache: dict[Hashable, Any] = {}\n        self._inflight: dict[Hashable, _Call[Any]] = {}\n        self._loop: asyncio.AbstractEventLoop | None = None\n        self._loop_lock = threading.Lock()\n\n    def _bind_loop(self) -> asyncio.AbstractEventLoop:\n        loop = asyncio.get_running_loop()\n        with self._loop_lock:\n            if self._loop is None:\n                self._loop = loop\n            elif self._loop is not loop:\n                raise RuntimeError(\n                    \"a SingleFlight instance may only be used on one event loop\"\n                )\n        return loop\n\n    async def get(\n        self,\n        key: Hashable,\n        loader: Callable[[], Awaitable[T]],\n    ) -> T:\n        \"\"\"Return the cached value or await a shared load for ``key``.\"\"\"\n        loop = self._bind_loop()\n\n        if key in self._cache:\n            return self._cache[key]\n\n        call = self._inflight.get(key)\n        if call is None:\n            call = _Call[T]()\n            self._inflight[key] = call\n            coroutine = self._load(call, loader)\n            try:\n                task = loop.create_task(coroutine)\n            except BaseException:\n                if self._inflight.get(key) is call:\n                    del self._inflight[key]\n                coroutine.close()\n                raise\n\n            task.add_done_callback(\n                lambda completed, call=call, key=key: self._finish(\n                    key, call, completed\n                )\n            )\n\n        # Event.wait() registers a waiter-local future. Cancelling this await\n        # therefore leaves the independently running load untouched.\n        await call.event.wait()\n\n        if call.success:\n            return call.result  # type: ignore[return-value]\n\n        error = call.error\n        if error is None:\n            error = RuntimeError(\"shared load completed without an outcome\")\n        raise error\n\n    async def invalidate(self, key: Hashable) -> None:\n        \"\"\"Remove cached and in-flight state for future callers.\n\n        Existing waiters remain attached to their original load. Its result is\n        stale and cannot affect a newer generation of the same key.\n        \"\"\"\n        self._bind_loop()\n\n        self._cache.pop(key, None)\n        call = self._inflight.pop(key, None)\n        if call is not None:\n            call.invalidated = True\n\n    @staticmethod\n    async def _load(\n        call: _Call[T],\n        loader: Callable[[], Awaitable[T]],\n    ) -> None:\n        # Store the outcome rather than raising from the task. This sends the\n        # same failure to every waiter and prevents a load that outlives all\n        # its waiters from producing an unobserved task exception.\n        try:\n            result = await loader()\n        except BaseException as exc:\n            call.error = exc\n        else:\n            call.result = result\n            call.success = True\n        finally:\n            call.outcome_set = True\n\n    def _finish(\n        self,\n        key: Hashable,\n        call: _Call[Any],\n        task: asyncio.Task[None],\n    ) -> None:\n        # Normally _load has already recorded the outcome. These cases cover\n        # cancellation before the task started and unexpected internal errors.\n        if not call.outcome_set:\n            try:\n                if task.cancelled():\n                    call.error = asyncio.CancelledError()\n                else:\n                    error = task.exception()\n                    if error is not None:\n                        call.error = error\n                    else:\n                        call.result = task.result()\n                        call.success = True\n            except BaseException as exc:\n                call.error = exc\n                call.success = False\n            finally:\n                call.outcome_set = True\n        else:\n            # Retrieve any task exception so asyncio never reports it as\n            # unobserved, even though _load normally stores it itself.\n            if not task.cancelled():\n                try:\n                    task.exception()\n                except BaseException:\n                    pass\n\n        try:\n            # Identity is the generation check. A stale completion must not\n            # cache its result or remove a newer in-flight generation.\n            if not call.invalidated and self._inflight.get(key) is call:\n                del self._inflight[key]\n                if call.success:\n                    self._cache[key] = call.result\n        finally:\n            call.event.set()\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709251-esWdRVVLCVBKTCxo5AND",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1720,
+        "completion_tokens": 3057,
+        "total_tokens": 4777,
+        "cost": 0.0106607,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0106607,
+          "upstream_inference_prompt_cost": 0.001184,
+          "upstream_inference_completions_cost": 0.0094767
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1908,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 37.483,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "739dfb9ab4512606f4349311d0826219aeee97cdec1b4a7fa9916d3e87e3b578",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 313.171,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 1
+}

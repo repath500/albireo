@@ -1,0 +1,67 @@
+{
+  "task": "reconcile",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\ndef _validate(edits, base_length):\n    previous_start = None\n    previous_end = None\n\n    for edit in edits:\n        try:\n            start, end, replacement = edit\n        except (TypeError, ValueError):\n            raise ValueError(\"invalid edit\")\n\n        if not isinstance(start, int) or not isinstance(end, int):\n            raise ValueError(\"edit coordinates must be integers\")\n\n        if start < 0 or end < start or end > base_length:\n            raise ValueError(\"edit coordinates out of range\")\n\n        if previous_start is not None:\n            if start <= previous_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if previous_end > start:\n                raise ValueError(\"edits must not overlap\")\n\n        previous_start = start\n        previous_end = end\n\n\ndef _same_edit(a, b):\n    return a[0] == b[0] and a[1] == b[1] and a[2] == b[2]\n\n\ndef _conflicts(a, b):\n    start_a, end_a, _ = a\n    start_b, end_b, _ = b\n\n    insertion_a = start_a == end_a\n    insertion_b = start_b == end_b\n\n    if insertion_a and insertion_b:\n        return start_a == start_b\n\n    if insertion_a:\n        return start_b < start_a < end_b\n\n    if insertion_b:\n        return start_a < start_b < end_a\n\n    return max(start_a, start_b) < min(end_a, end_b)\n\n\ndef merge(base, left, right):\n    \"\"\"\n    Merge two independently edited versions of the same base sequence.\n\n    Edits are triples (start, end, replacement_list) in original base\n    coordinates.  Returns the reconciled result as a list.\n    \"\"\"\n    left = list(left)\n    right = list(right)\n\n    _validate(left, len(base))\n    _validate(right, len(base))\n\n    merged = []\n    i = 0\n    j = 0\n\n    while i < len(left) or j < len(right):\n        if i < len(left) and j < len(right):\n            left_edit = left[i]\n            right_edit = right[j]\n\n            left_start, left_end, _ = left_edit\n            right_start, right_end, _ = right_edit\n\n            if left_start == right_start:\n                if _same_edit(left_edit, right_edit):\n                    merged.append(left_edit)\n                    i += 1\n                    j += 1\n                    continue\n\n                left_insertion = left_start == left_end\n                right_insertion = right_start == right_end\n\n                if left_insertion and right_insertion:\n                    raise ValueError(\"conflicting insertions\")\n\n                if left_insertion != right_insertion:\n                    if left_insertion:\n                        merged.append(left_edit)\n                        i += 1\n                    else:\n                        merged.append(right_edit)\n                        j += 1\n                    continue\n\n                raise ValueError(\"conflicting edits\")\n\n            if left_start < right_start:\n                merged.append(left_edit)\n                i += 1\n            else:\n                merged.append(right_edit)\n                j += 1\n\n        elif i < len(left):\n            merged.append(left[i])\n            i += 1\n        else:\n            merged.append(right[j])\n            j += 1\n\n    for index in range(1, len(merged)):\n        if _conflicts(merged[index - 1], merged[index]):\n            raise ValueError(\"conflicting edits\")\n\n    result = []\n    previous = 0\n\n    for start, end, replacement in merged:\n        if start > previous:\n            result.extend(base[previous:start])\n\n        result.extend(replacement)\n\n        if end > previous:\n            previous = end\n\n    result.extend(base[previous:])\n    return result\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796707637-72hqqS92w8TRGug3oFtN",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 365,
+        "completion_tokens": 12841,
+        "total_tokens": 13206,
+        "cost": 0.00644605,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00644605,
+          "upstream_inference_prompt_cost": 2.555e-05,
+          "upstream_inference_completions_cost": 0.0064205
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 12043,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 53.859,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "reconcile.py": "def _validate(edits, base_length):\n    previous_start = None\n    previous_end = None\n\n    for edit in edits:\n        try:\n            start, end, replacement = edit\n        except (TypeError, ValueError):\n            raise ValueError(\"invalid edit\")\n\n        if not isinstance(start, int) or not isinstance(end, int):\n            raise ValueError(\"edit coordinates must be integers\")\n\n        if start < 0 or end < start or end > base_length:\n            raise ValueError(\"edit coordinates out of range\")\n\n        if previous_start is not None:\n            if start <= previous_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if previous_end > start:\n                raise ValueError(\"edits must not overlap\")\n\n        previous_start = start\n        previous_end = end\n\n\ndef _same_edit(a, b):\n    return a[0] == b[0] and a[1] == b[1] and a[2] == b[2]\n\n\ndef _conflicts(a, b):\n    start_a, end_a, _ = a\n    start_b, end_b, _ = b\n\n    insertion_a = start_a == end_a\n    insertion_b = start_b == end_b\n\n    if insertion_a and insertion_b:\n        return start_a == start_b\n\n    if insertion_a:\n        return start_b < start_a < end_b\n\n    if insertion_b:\n        return start_a < start_b < end_a\n\n    return max(start_a, start_b) < min(end_a, end_b)\n\n\ndef merge(base, left, right):\n    \"\"\"\n    Merge two independently edited versions of the same base sequence.\n\n    Edits are triples (start, end, replacement_list) in original base\n    coordinates.  Returns the reconciled result as a list.\n    \"\"\"\n    left = list(left)\n    right = list(right)\n\n    _validate(left, len(base))\n    _validate(right, len(base))\n\n    merged = []\n    i = 0\n    j = 0\n\n    while i < len(left) or j < len(right):\n        if i < len(left) and j < len(right):\n            left_edit = left[i]\n            right_edit = right[j]\n\n            left_start, left_end, _ = left_edit\n            right_start, right_end, _ = right_edit\n\n            if left_start == right_start:\n                if _same_edit(left_edit, right_edit):\n                    merged.append(left_edit)\n                    i += 1\n                    j += 1\n                    continue\n\n                left_insertion = left_start == left_end\n                right_insertion = right_start == right_end\n\n                if left_insertion and right_insertion:\n                    raise ValueError(\"conflicting insertions\")\n\n                if left_insertion != right_insertion:\n                    if left_insertion:\n                        merged.append(left_edit)\n                        i += 1\n                    else:\n                        merged.append(right_edit)\n                        j += 1\n                    continue\n\n                raise ValueError(\"conflicting edits\")\n\n            if left_start < right_start:\n                merged.append(left_edit)\n                i += 1\n            else:\n                merged.append(right_edit)\n                j += 1\n\n        elif i < len(left):\n            merged.append(left[i])\n            i += 1\n        else:\n            merged.append(right[j])\n            j += 1\n\n    for index in range(1, len(merged)):\n        if _conflicts(merged[index - 1], merged[index]):\n            raise ValueError(\"conflicting edits\")\n\n    result = []\n    previous = 0\n\n    for start, end, replacement in merged:\n        if start > previous:\n            result.extend(base[previous:start])\n\n        result.extend(replacement)\n\n        if end > previous:\n            previous = end\n\n    result.extend(base[previous:])\n    return result\n"
+      },
+      "output_sha256": "bba5333f18aae5792e86d394bd2d34ec2757c5890696d44a1841d7fbf94ca9f5",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 54.191,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

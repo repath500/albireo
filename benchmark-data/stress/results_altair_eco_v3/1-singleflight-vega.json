@@ -1,0 +1,67 @@
+{
+  "task": "singleflight",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\n\"\"\"Coalesce concurrent asynchronous loads for the same key.\n\nA SingleFlight instance is bound to a single asyncio event loop.  Concurrent\n``get`` calls for one key share a single in-flight load.  Successful loads are\ncached (including a cached ``None``), while exceptions are delivered to every\nwaiter and are never cached.\n\nInvalidating a key only affects future callers: waiters that are already\nattached to an older load still receive that load's outcome, and a stale load\ncompletion can never overwrite or remove a newer entry for the same key.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nfrom typing import Any, Awaitable, Callable, Dict, List, Optional, Set, TypeVar\n\n__all__ = [\"SingleFlight\"]\n\nT = TypeVar(\"T\")\n\n\ndef _consume_task_exception(task: \"asyncio.Task[Any]\") -> None:\n    \"\"\"Retrieve a spawned task's exception so asyncio never warns about it.\"\"\"\n    if task.cancelled():\n        return\n    try:\n        task.exception()\n    except asyncio.CancelledError:\n        pass\n\n\nclass _Entry:\n    \"\"\"One generation of a load for a particular key.\"\"\"\n\n    __slots__ = (\"task\", \"waiters\", \"done\", \"value\", \"error\")\n\n    def __init__(self) -> None:\n        self.task: Optional[\"asyncio.Task[Any]\"] = None\n        self.waiters: List[\"asyncio.Future[Any]\"] = []\n        self.done: bool = False\n        self.value: Any = None\n        self.error: Optional[BaseException] = None\n\n\nclass SingleFlight:\n    \"\"\"Share one asynchronous load per key within a single event loop.\"\"\"\n\n    def __init__(self) -> None:\n        self._loop: Optional[asyncio.AbstractEventLoop] = None\n        self._entries: Dict[Any, _Entry] = {}\n        # Keep strong references to spawned tasks until they finish, so a\n        # task cannot disappear merely because its entry was invalidated.\n        self._tasks: Set[\"asyncio.Task[Any]\"] = set()\n\n    def _bind_loop(self) -> asyncio.AbstractEventLoop:\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\n                \"SingleFlight instance is bound to a different event loop\"\n            )\n        return loop\n\n    async def get(self, key: Any, loader: Callable[[], Awaitable[T]]) -> T:\n        \"\"\"Return the cached value for *key*, or load it with *loader*.\n\n        If a load for *key* is already in progress, this call waits for that\n        same load rather than invoking *loader* again.\n        \"\"\"\n        loop = self._bind_loop()\n\n        entry = self._entries.get(key)\n        if entry is not None and entry.done:\n            if entry.error is not None:\n                raise entry.error\n            return entry.value  # type: ignore[no-any-return]\n\n        if entry is None:\n            entry = _Entry()\n            self._entries[key] = entry\n\n            task = loop.create_task(self._run(key, entry, loader))\n            entry.task = task\n            self._tasks.add(task)\n            task.add_done_callback(self._tasks.discard)\n            task.add_done_callback(_consume_task_exception)\n\n        waiter = loop.create_future()\n        entry.waiters.append(waiter)\n        try:\n            return await waiter\n        finally:\n            try:\n                entry.waiters.remove(waiter)\n            except ValueError:\n                pass\n            # If this waiter is cancelled after its future has already been\n            # resolved, retrieve any exception to avoid an asyncio warning.\n            if waiter.done() and not waiter.cancelled():\n                waiter.exception()\n\n    async def invalidate(self, key: Any) -> None:\n        \"\"\"Forget the cached or in-flight entry for *key*.\n\n        Existing waiters continue waiting for the old load.  Future callers\n        start a fresh generation, and the old generation will not be allowed\n        to overwrite the new one.\n        \"\"\"\n        self._bind_loop()\n        self._entries.pop(key, None)\n\n    async def _run(\n        self,\n        key: Any,\n        entry: _Entry,\n        loader: Callable[[], Awaitable[Any]],\n    ) -> None:\n        try:\n            value = await loader()\n        except BaseException as exc:  # includes CancelledError\n            self._deliver_exception(key, entry, exc)\n            return\n        self._deliver_value(key, entry, value)\n\n    def _deliver_value(self, key: Any, entry: _Entry, value: Any) -> None:\n        entry.done = True\n        entry.value = value\n        waiters, entry.waiters = entry.waiters, []\n        for waiter in waiters:\n            if not waiter.done():\n                waiter.set_result(value)\n\n        # If the entry was invalidated while the load was running, it is\n        # already absent from self._entries and must stay absent.  If it is\n        # still current, leaving it in place is what caches the value.\n\n    def _deliver_exception(\n        self, key: Any, entry: _Entry, exc: BaseException\n    ) -> None:\n        entry.done = True\n        entry.error = exc\n        waiters, entry.waiters = entry.waiters, []\n        for waiter in waiters:\n            if not waiter.done():\n                waiter.set_exception(exc)\n\n        # Only remove the current generation.  A stale generation must never\n        # clear a newer entry that may have replaced it.\n        if self._entries.get(key) is entry:\n            del self._entries[key]\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796707568-OyD2oJVvysJuccp0C13P",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 14351,
+        "total_tokens": 14719,
+        "cost": 0.00720126,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00720126,
+          "upstream_inference_prompt_cost": 2.576e-05,
+          "upstream_inference_completions_cost": 0.0071755
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13081,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 56.242,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "\"\"\"Coalesce concurrent asynchronous loads for the same key.\n\nA SingleFlight instance is bound to a single asyncio event loop.  Concurrent\n``get`` calls for one key share a single in-flight load.  Successful loads are\ncached (including a cached ``None``), while exceptions are delivered to every\nwaiter and are never cached.\n\nInvalidating a key only affects future callers: waiters that are already\nattached to an older load still receive that load's outcome, and a stale load\ncompletion can never overwrite or remove a newer entry for the same key.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nfrom typing import Any, Awaitable, Callable, Dict, List, Optional, Set, TypeVar\n\n__all__ = [\"SingleFlight\"]\n\nT = TypeVar(\"T\")\n\n\ndef _consume_task_exception(task: \"asyncio.Task[Any]\") -> None:\n    \"\"\"Retrieve a spawned task's exception so asyncio never warns about it.\"\"\"\n    if task.cancelled():\n        return\n    try:\n        task.exception()\n    except asyncio.CancelledError:\n        pass\n\n\nclass _Entry:\n    \"\"\"One generation of a load for a particular key.\"\"\"\n\n    __slots__ = (\"task\", \"waiters\", \"done\", \"value\", \"error\")\n\n    def __init__(self) -> None:\n        self.task: Optional[\"asyncio.Task[Any]\"] = None\n        self.waiters: List[\"asyncio.Future[Any]\"] = []\n        self.done: bool = False\n        self.value: Any = None\n        self.error: Optional[BaseException] = None\n\n\nclass SingleFlight:\n    \"\"\"Share one asynchronous load per key within a single event loop.\"\"\"\n\n    def __init__(self) -> None:\n        self._loop: Optional[asyncio.AbstractEventLoop] = None\n        self._entries: Dict[Any, _Entry] = {}\n        # Keep strong references to spawned tasks until they finish, so a\n        # task cannot disappear merely because its entry was invalidated.\n        self._tasks: Set[\"asyncio.Task[Any]\"] = set()\n\n    def _bind_loop(self) -> asyncio.AbstractEventLoop:\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\n                \"SingleFlight instance is bound to a different event loop\"\n            )\n        return loop\n\n    async def get(self, key: Any, loader: Callable[[], Awaitable[T]]) -> T:\n        \"\"\"Return the cached value for *key*, or load it with *loader*.\n\n        If a load for *key* is already in progress, this call waits for that\n        same load rather than invoking *loader* again.\n        \"\"\"\n        loop = self._bind_loop()\n\n        entry = self._entries.get(key)\n        if entry is not None and entry.done:\n            if entry.error is not None:\n                raise entry.error\n            return entry.value  # type: ignore[no-any-return]\n\n        if entry is None:\n            entry = _Entry()\n            self._entries[key] = entry\n\n            task = loop.create_task(self._run(key, entry, loader))\n            entry.task = task\n            self._tasks.add(task)\n            task.add_done_callback(self._tasks.discard)\n            task.add_done_callback(_consume_task_exception)\n\n        waiter = loop.create_future()\n        entry.waiters.append(waiter)\n        try:\n            return await waiter\n        finally:\n            try:\n                entry.waiters.remove(waiter)\n            except ValueError:\n                pass\n            # If this waiter is cancelled after its future has already been\n            # resolved, retrieve any exception to avoid an asyncio warning.\n            if waiter.done() and not waiter.cancelled():\n                waiter.exception()\n\n    async def invalidate(self, key: Any) -> None:\n        \"\"\"Forget the cached or in-flight entry for *key*.\n\n        Existing waiters continue waiting for the old load.  Future callers\n        start a fresh generation, and the old generation will not be allowed\n        to overwrite the new one.\n        \"\"\"\n        self._bind_loop()\n        self._entries.pop(key, None)\n\n    async def _run(\n        self,\n        key: Any,\n        entry: _Entry,\n        loader: Callable[[], Awaitable[Any]],\n    ) -> None:\n        try:\n            value = await loader()\n        except BaseException as exc:  # includes CancelledError\n            self._deliver_exception(key, entry, exc)\n            return\n        self._deliver_value(key, entry, value)\n\n    def _deliver_value(self, key: Any, entry: _Entry, value: Any) -> None:\n        entry.done = True\n        entry.value = value\n        waiters, entry.waiters = entry.waiters, []\n        for waiter in waiters:\n            if not waiter.done():\n                waiter.set_result(value)\n\n        # If the entry was invalidated while the load was running, it is\n        # already absent from self._entries and must stay absent.  If it is\n        # still current, leaving it in place is what caches the value.\n\n    def _deliver_exception(\n        self, key: Any, entry: _Entry, exc: BaseException\n    ) -> None:\n        entry.done = True\n        entry.error = exc\n        waiters, entry.waiters = entry.waiters, []\n        for waiter in waiters:\n            if not waiter.done():\n                waiter.set_exception(exc)\n\n        # Only remove the current generation.  A stale generation must never\n        # clear a newer entry that may have replaced it.\n        if self._entries.get(key) is entry:\n            del self._entries[key]\n"
+      },
+      "output_sha256": "a5e4c48522c6f8771624c5ae140adc9caae4d3aaab9679bde5a2687fa24be308",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 56.591,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

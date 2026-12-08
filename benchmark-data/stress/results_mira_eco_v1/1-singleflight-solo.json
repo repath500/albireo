@@ -1,0 +1,67 @@
+{
+  "task": "singleflight",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\n\"\"\"An asyncio implementation of single-flight loading with generation safety.\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nfrom collections.abc import Awaitable, Callable, Hashable\nfrom typing import Any, Generic, TypeVar\n\n__all__ = [\"SingleFlight\"]\n\nT = TypeVar(\"T\")\n\n\nclass SingleFlight(Generic[T]):\n    \"\"\"Deduplicate concurrent loads while caching successful results.\n\n    An instance is bound to the first event loop that uses it. Loads are kept\n    alive independently of their waiters, so cancelling every waiter does not\n    cancel the shared load.\n    \"\"\"\n\n    def __init__(self) -> None:\n        self._loop: asyncio.AbstractEventLoop | None = None\n        self._cache: dict[Hashable, Any] = {}\n        self._inflight: dict[Hashable, asyncio.Task[Any]] = {}\n        # Strong references are required even for invalidated loads: the event\n        # loop only weakly tracks tasks, and invalidated loads must still run.\n        self._tasks: set[asyncio.Task[Any]] = set()\n\n    def _ensure_loop(self) -> asyncio.AbstractEventLoop:\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\n                \"a SingleFlight instance may only be used from one event loop\"\n            )\n        return loop\n\n    @staticmethod\n    async def _load(loader: Callable[[], Awaitable[T]]) -> T:\n        # Invoking the loader inside the task also turns a synchronous failure\n        # from a callable into a shared load failure.\n        return await loader()\n\n    def _finish(self, key: Hashable, task: asyncio.Task[Any]) -> None:\n        try:\n            # Retrieve any exception unconditionally, including for stale\n            # loads, so a task exception can never remain unobserved.\n            if task.cancelled():\n                succeeded = False\n                value: Any = None\n            else:\n                error = task.exception()\n                succeeded = error is None\n                value = task.result() if succeeded else None\n\n            # Identity is the generation guard. An invalidated task may finish\n            # after a replacement has started or completed, in which case it\n            # must not touch either the replacement or the cache.\n            if self._inflight.get(key) is task:\n                del self._inflight[key]\n                if succeeded:\n                    self._cache[key] = value\n        finally:\n            self._tasks.discard(task)\n\n    async def get(\n        self,\n        key: Hashable,\n        loader: Callable[[], Awaitable[T]],\n    ) -> T:\n        \"\"\"Return the cached value or await a shared load for ``key``.\"\"\"\n        self._ensure_loop()\n\n        if key in self._cache:\n            return self._cache[key]\n\n        task = self._inflight.get(key)\n        if task is None:\n            task = asyncio.create_task(self._load(loader))\n            self._inflight[key] = task\n            self._tasks.add(task)\n            task.add_done_callback(lambda done: self._finish(key, done))\n\n        # Shielding prevents cancellation of this caller from propagating to\n        # the shared task, including when this is its only waiter.\n        return await asyncio.shield(task)\n\n    async def invalidate(self, key: Hashable) -> None:\n        \"\"\"Remove cached and in-flight state for future callers of ``key``.\n\n        Existing waiters and their shared load are deliberately left alone.\n        A completion from such a stale load cannot affect newer state.\n        \"\"\"\n        self._ensure_loop()\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796708849-0ieA6pxryrmun3rgWeqR",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 464,
+        "completion_tokens": 9253,
+        "total_tokens": 9717,
+        "cost": 0.0288635,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0288635,
+          "upstream_inference_prompt_cost": 0.0001792,
+          "upstream_inference_completions_cost": 0.0286843
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 8479,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 125.747,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "\"\"\"An asyncio implementation of single-flight loading with generation safety.\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nfrom collections.abc import Awaitable, Callable, Hashable\nfrom typing import Any, Generic, TypeVar\n\n__all__ = [\"SingleFlight\"]\n\nT = TypeVar(\"T\")\n\n\nclass SingleFlight(Generic[T]):\n    \"\"\"Deduplicate concurrent loads while caching successful results.\n\n    An instance is bound to the first event loop that uses it. Loads are kept\n    alive independently of their waiters, so cancelling every waiter does not\n    cancel the shared load.\n    \"\"\"\n\n    def __init__(self) -> None:\n        self._loop: asyncio.AbstractEventLoop | None = None\n        self._cache: dict[Hashable, Any] = {}\n        self._inflight: dict[Hashable, asyncio.Task[Any]] = {}\n        # Strong references are required even for invalidated loads: the event\n        # loop only weakly tracks tasks, and invalidated loads must still run.\n        self._tasks: set[asyncio.Task[Any]] = set()\n\n    def _ensure_loop(self) -> asyncio.AbstractEventLoop:\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\n                \"a SingleFlight instance may only be used from one event loop\"\n            )\n        return loop\n\n    @staticmethod\n    async def _load(loader: Callable[[], Awaitable[T]]) -> T:\n        # Invoking the loader inside the task also turns a synchronous failure\n        # from a callable into a shared load failure.\n        return await loader()\n\n    def _finish(self, key: Hashable, task: asyncio.Task[Any]) -> None:\n        try:\n            # Retrieve any exception unconditionally, including for stale\n            # loads, so a task exception can never remain unobserved.\n            if task.cancelled():\n                succeeded = False\n                value: Any = None\n            else:\n                error = task.exception()\n                succeeded = error is None\n                value = task.result() if succeeded else None\n\n            # Identity is the generation guard. An invalidated task may finish\n            # after a replacement has started or completed, in which case it\n            # must not touch either the replacement or the cache.\n            if self._inflight.get(key) is task:\n                del self._inflight[key]\n                if succeeded:\n                    self._cache[key] = value\n        finally:\n            self._tasks.discard(task)\n\n    async def get(\n        self,\n        key: Hashable,\n        loader: Callable[[], Awaitable[T]],\n    ) -> T:\n        \"\"\"Return the cached value or await a shared load for ``key``.\"\"\"\n        self._ensure_loop()\n\n        if key in self._cache:\n            return self._cache[key]\n\n        task = self._inflight.get(key)\n        if task is None:\n            task = asyncio.create_task(self._load(loader))\n            self._inflight[key] = task\n            self._tasks.add(task)\n            task.add_done_callback(lambda done: self._finish(key, done))\n\n        # Shielding prevents cancellation of this caller from propagating to\n        # the shared task, including when this is its only waiter.\n        return await asyncio.shield(task)\n\n    async def invalidate(self, key: Hashable) -> None:\n        \"\"\"Remove cached and in-flight state for future callers of ``key``.\n\n        Existing waiters and their shared load are deliberately left alone.\n        A completion from such a stale load cannot affect newer state.\n        \"\"\"\n        self._ensure_loop()\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "fa0a9a48aff1b71055b2b864c8689acfa0008b78ec5aecb537e68b67ce9134b9",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 126.062,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

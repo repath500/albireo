@@ -1,0 +1,139 @@
+{
+  "task": "reconcile",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python reconcile.py\n\"\"\"Reconcile two independently sorted edit lists against a common base.\"\"\"\n\nfrom operator import index as _index\n\n\ndef _normalise_edits(edits, base_length, side):\n    \"\"\"Validate one side and return its edits in a uniform tuple form.\"\"\"\n    try:\n        edits = list(edits)\n    except TypeError as exc:\n        raise ValueError(f\"{side} edits must be iterable\") from exc\n\n    normalised = []\n    previous_start = None\n    span_start = None\n    span_end = None\n\n    for edit in edits:\n        try:\n            raw_start, raw_end, replacement = edit\n        except (TypeError, ValueError) as exc:\n            raise ValueError(\n                f\"{side} edits must contain (start, end, replacement)\"\n            ) from exc\n\n        try:\n            start = _index(raw_start)\n            end = _index(raw_end)\n        except TypeError as exc:\n            raise ValueError(f\"{side} edit coordinates must be integers\") from exc\n\n        if not 0 <= start <= end <= base_length:\n            raise ValueError(f\"{side} edit coordinates are out of range\")\n\n        if previous_start is not None and start <= previous_start:\n            raise ValueError(f\"{side} edit starts must be strictly increasing\")\n        previous_start = start\n\n        if start == end:\n            # An insertion is compatible with span endpoints, but not with a\n            # span's interior.\n            if (\n                span_start is not None\n                and span_start < start < span_end\n            ):\n                raise ValueError(f\"{side} edits overlap\")\n        else:\n            if span_end is not None and start < span_end:\n                raise ValueError(f\"{side} edits overlap\")\n            span_start = start\n            span_end = end\n\n        normalised.append((start, end, replacement))\n\n    return normalised\n\n\ndef _copy_replacement(replacement):\n    \"\"\"Copy list replacements so the returned edits do not alias the inputs.\"\"\"\n    if isinstance(replacement, list):\n        return replacement.copy()\n    return replacement\n\n\ndef _conflicts_with_span(edit, span):\n    \"\"\"Return whether an edit conflicts with an already processed span.\"\"\"\n    if span is None:\n        return False\n\n    start, end, _ = edit\n    span_start, span_end = span\n\n    if start == end:\n        return span_start < start < span_end\n\n    return start < span_end and span_start < end\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two compatible, sorted edit lists.\n\n    Edits use original base coordinates and have the form\n    ``(start, end, replacement_list)``. Identical edits present on both sides\n    are emitted once. Any incompatible edits raise ``ValueError``.\n    \"\"\"\n    base_length = len(base)\n    left_edits = _normalise_edits(left, base_length, \"left\")\n    right_edits = _normalise_edits(right, base_length, \"right\")\n\n    result = []\n    active_spans = [None, None]\n\n    def emit(edit, side):\n        other_span = active_spans[1 - side]\n        if _conflicts_with_span(edit, other_span):\n            raise ValueError(\"left and right edits conflict\")\n\n        start, end, replacement = edit\n        if start != end:\n            active_spans[side] = (start, end)\n\n        result.append((start, end, _copy_replacement(replacement)))\n\n    left_index = 0\n    right_index = 0\n\n    while left_index < len(left_edits) or right_index < len(right_edits):\n        if right_index == len(right_edits):\n            emit(left_edits[left_index], 0)\n            left_index += 1\n            continue\n\n        if left_index == len(left_edits):\n            emit(right_edits[right_index], 1)\n            right_index += 1\n            continue\n\n        left_edit = left_edits[left_index]\n        right_edit = right_edits[right_index]\n        left_start, left_end, left_replacement = left_edit\n        right_start, right_end, right_replacement = right_edit\n\n        if left_start != right_start:\n            if left_start < right_start:\n                emit(left_edit, 0)\n                left_index += 1\n            else:\n                emit(right_edit, 1)\n                right_index += 1\n            continue\n\n        if left_end == right_end:\n            if left_replacement != right_replacement:\n                raise ValueError(\"left and right edits conflict\")\n\n            if (\n                _conflicts_with_span(left_edit, active_spans[1])\n                or _conflicts_with_span(right_edit, active_spans[0])\n            ):\n                raise ValueError(\"left and right edits conflict\")\n\n            if left_start != left_end:\n                span = (left_start, left_end)\n                active_spans[0] = span\n                active_spans[1] = span\n\n            result.append(\n                (left_start, left_end, _copy_replacement(left_replacement))\n            )\n            left_index += 1\n            right_index += 1\n            continue\n\n        left_is_insertion = left_start == left_end\n        right_is_insertion = right_start == right_end\n\n        if left_is_insertion == right_is_insertion:\n            # Two different nonempty spans starting together overlap, while\n            # two insertions at one position were handled above only when\n            # their replacements were equal.\n            raise ValueError(\"left and right edits conflict\")\n\n        if left_is_insertion:\n            emit(left_edit, 0)\n            emit(right_edit, 1)\n        else:\n            emit(right_edit, 1)\n            emit(left_edit, 0)\n\n        left_index += 1\n        right_index += 1\n\n    return result\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709742-VeiKNsBdTfvBCDKByjwl",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 469,
+        "completion_tokens": 13071,
+        "total_tokens": 13540,
+        "cost": 0.0407033,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0407033,
+          "upstream_inference_prompt_cost": 0.0001832,
+          "upstream_inference_completions_cost": 0.0405201
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 11869,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 176.367,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_dedupe",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "public_touching",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "reconcile.py": "\"\"\"Reconcile two independently sorted edit lists against a common base.\"\"\"\n\nfrom operator import index as _index\n\n\ndef _normalise_edits(edits, base_length, side):\n    \"\"\"Validate one side and return its edits in a uniform tuple form.\"\"\"\n    try:\n        edits = list(edits)\n    except TypeError as exc:\n        raise ValueError(f\"{side} edits must be iterable\") from exc\n\n    normalised = []\n    previous_start = None\n    span_start = None\n    span_end = None\n\n    for edit in edits:\n        try:\n            raw_start, raw_end, replacement = edit\n        except (TypeError, ValueError) as exc:\n            raise ValueError(\n                f\"{side} edits must contain (start, end, replacement)\"\n            ) from exc\n\n        try:\n            start = _index(raw_start)\n            end = _index(raw_end)\n        except TypeError as exc:\n            raise ValueError(f\"{side} edit coordinates must be integers\") from exc\n\n        if not 0 <= start <= end <= base_length:\n            raise ValueError(f\"{side} edit coordinates are out of range\")\n\n        if previous_start is not None and start <= previous_start:\n            raise ValueError(f\"{side} edit starts must be strictly increasing\")\n        previous_start = start\n\n        if start == end:\n            # An insertion is compatible with span endpoints, but not with a\n            # span's interior.\n            if (\n                span_start is not None\n                and span_start < start < span_end\n            ):\n                raise ValueError(f\"{side} edits overlap\")\n        else:\n            if span_end is not None and start < span_end:\n                raise ValueError(f\"{side} edits overlap\")\n            span_start = start\n            span_end = end\n\n        normalised.append((start, end, replacement))\n\n    return normalised\n\n\ndef _copy_replacement(replacement):\n    \"\"\"Copy list replacements so the returned edits do not alias the inputs.\"\"\"\n    if isinstance(replacement, list):\n        return replacement.copy()\n    return replacement\n\n\ndef _conflicts_with_span(edit, span):\n    \"\"\"Return whether an edit conflicts with an already processed span.\"\"\"\n    if span is None:\n        return False\n\n    start, end, _ = edit\n    span_start, span_end = span\n\n    if start == end:\n        return span_start < start < span_end\n\n    return start < span_end and span_start < end\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two compatible, sorted edit lists.\n\n    Edits use original base coordinates and have the form\n    ``(start, end, replacement_list)``. Identical edits present on both sides\n    are emitted once. Any incompatible edits raise ``ValueError``.\n    \"\"\"\n    base_length = len(base)\n    left_edits = _normalise_edits(left, base_length, \"left\")\n    right_edits = _normalise_edits(right, base_length, \"right\")\n\n    result = []\n    active_spans = [None, None]\n\n    def emit(edit, side):\n        other_span = active_spans[1 - side]\n        if _conflicts_with_span(edit, other_span):\n            raise ValueError(\"left and right edits conflict\")\n\n        start, end, replacement = edit\n        if start != end:\n            active_spans[side] = (start, end)\n\n        result.append((start, end, _copy_replacement(replacement)))\n\n    left_index = 0\n    right_index = 0\n\n    while left_index < len(left_edits) or right_index < len(right_edits):\n        if right_index == len(right_edits):\n            emit(left_edits[left_index], 0)\n            left_index += 1\n            continue\n\n        if left_index == len(left_edits):\n            emit(right_edits[right_index], 1)\n            right_index += 1\n            continue\n\n        left_edit = left_edits[left_index]\n        right_edit = right_edits[right_index]\n        left_start, left_end, left_replacement = left_edit\n        right_start, right_end, right_replacement = right_edit\n\n        if left_start != right_start:\n            if left_start < right_start:\n                emit(left_edit, 0)\n                left_index += 1\n            else:\n                emit(right_edit, 1)\n                right_index += 1\n            continue\n\n        if left_end == right_end:\n            if left_replacement != right_replacement:\n                raise ValueError(\"left and right edits conflict\")\n\n            if (\n                _conflicts_with_span(left_edit, active_spans[1])\n                or _conflicts_with_span(right_edit, active_spans[0])\n            ):\n                raise ValueError(\"left and right edits conflict\")\n\n            if left_start != left_end:\n                span = (left_start, left_end)\n                active_spans[0] = span\n                active_spans[1] = span\n\n            result.append(\n                (left_start, left_end, _copy_replacement(left_replacement))\n            )\n            left_index += 1\n            right_index += 1\n            continue\n\n        left_is_insertion = left_start == left_end\n        right_is_insertion = right_start == right_end\n\n        if left_is_insertion == right_is_insertion:\n            # Two different nonempty spans starting together overlap, while\n            # two insertions at one position were handled above only when\n            # their replacements were equal.\n            raise ValueError(\"left and right edits conflict\")\n\n        if left_is_insertion:\n            emit(left_edit, 0)\n            emit(right_edit, 1)\n        else:\n            emit(right_edit, 1)\n            emit(left_edit, 0)\n\n        left_index += 1\n        right_index += 1\n\n    return result\n"
+      },
+      "output_sha256": "fda65c83af1f197c2eb00d421617f27fe3625289cc4b2a13c2d00d1b1e512524",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_random",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "hidden_validation_and_scale",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python reconcile.py\n\"\"\"Reconcile two independently sorted edit lists against a common base.\"\"\"\n\nfrom operator import index as _index\n\n\ndef _normalise_edits(edits, base_length, side):\n    \"\"\"Validate one side and return its edits in a uniform tuple form.\"\"\"\n    try:\n        edits = list(edits)\n    except TypeError as exc:\n        raise ValueError(f\"{side} edits must be iterable\") from exc\n\n    normalised = []\n    previous_start = None\n    span_start = None\n    span_end = None\n\n    for edit in edits:\n        try:\n            raw_start, raw_end, replacement = edit\n        except (TypeError, ValueError) as exc:\n            raise ValueError(\n                f\"{side} edits must contain (start, end, replacement)\"\n            ) from exc\n\n        try:\n            start = _index(raw_start)\n            end = _index(raw_end)\n        except TypeError as exc:\n            raise ValueError(f\"{side} edit coordinates must be integers\") from exc\n\n        if not 0 <= start <= end <= base_length:\n            raise ValueError(f\"{side} edit coordinates are out of range\")\n\n        if previous_start is not None and start <= previous_start:\n            raise ValueError(f\"{side} edit starts must be strictly increasing\")\n        previous_start = start\n\n        if start == end:\n            # Insertions may touch a span's endpoints, but may not occur\n            # strictly inside it.\n            if span_start is not None and span_start < start < span_end:\n                raise ValueError(f\"{side} edits overlap\")\n        else:\n            if span_end is not None and start < span_end:\n                raise ValueError(f\"{side} edits overlap\")\n            span_start = start\n            span_end = end\n\n        normalised.append((start, end, replacement))\n\n    return normalised\n\n\ndef _conflicts_with_span(edit, span):\n    \"\"\"Return whether an edit conflicts with an already processed span.\"\"\"\n    if span is None:\n        return False\n\n    start, end, _ = edit\n    span_start, span_end = span\n\n    if start == end:\n        return span_start < start < span_end\n\n    return start < span_end and span_start < end\n\n\ndef _reconcile(left_edits, right_edits):\n    \"\"\"Return the combined edits in application order.\"\"\"\n    merged = []\n    active_spans = [None, None]\n\n    def emit(edit, side):\n        if _conflicts_with_span(edit, active_spans[1 - side]):\n            raise ValueError(\"left and right edits conflict\")\n\n        start, end, _ = edit\n        if start != end:\n            active_spans[side] = (start, end)\n\n        merged.append(edit)\n\n    left_index = 0\n    right_index = 0\n\n    while left_index < len(left_edits) or right_index < len(right_edits):\n        if right_index == len(right_edits):\n            emit(left_edits[left_index], 0)\n            left_index += 1\n            continue\n\n        if left_index == len(left_edits):\n            emit(right_edits[right_index], 1)\n            right_index += 1\n            continue\n\n        left_edit = left_edits[left_index]\n        right_edit = right_edits[right_index]\n        left_start, left_end, left_replacement = left_edit\n        right_start, right_end, right_replacement = right_edit\n\n        if left_start != right_start:\n            if left_start < right_start:\n                emit(left_edit, 0)\n                left_index += 1\n            else:\n                emit(right_edit, 1)\n                right_index += 1\n            continue\n\n        if left_end == right_end:\n            if left_replacement != right_replacement:\n                raise ValueError(\"left and right edits conflict\")\n\n            if (\n                _conflicts_with_span(left_edit, active_spans[1])\n                or _conflicts_with_span(right_edit, active_spans[0])\n            ):\n                raise ValueError(\"left and right edits conflict\")\n\n            if left_start != left_end:\n                span = (left_start, left_end)\n                active_spans[0] = span\n                active_spans[1] = span\n\n            merged.append(left_edit)\n            left_index += 1\n            right_index += 1\n            continue\n\n        left_is_insertion = left_start == left_end\n        right_is_insertion = right_start == right_end\n\n        if left_is_insertion == right_is_insertion:\n            # Different spans beginning at the same position overlap.\n            raise ValueError(\"left and right edits conflict\")\n\n        # An insertion and a span can share a start. The insertion is applied\n        # first so that the span still refers to the original base coordinates.\n        if left_is_insertion:\n            emit(left_edit, 0)\n            emit(right_edit, 1)\n        else:\n            emit(right_edit, 1)\n            emit(left_edit, 0)\n\n        left_index += 1\n        right_index += 1\n\n    return merged\n\n\ndef _apply(base, edits):\n    \"\"\"Apply original-coordinate edits without modifying the base or edits.\"\"\"\n    result = []\n    cursor = 0\n\n    for start, end, replacement in edits:\n        result.extend(base[cursor:start])\n        result.extend(replacement)\n        cursor = end\n\n    result.extend(base[cursor:])\n    return result\n\n\ndef merge(base, left, right):\n    \"\"\"Apply two compatible sorted edit lists to ``base`` and return a list.\n\n    Each edit has the form ``(start, end, replacement_list)`` and uses\n    original base coordinates. Identical edits supplied by both sides are\n    applied once. Invalid edit lists or incompatible edits raise ``ValueError``.\n    Neither ``base`` nor either edit list is modified.\n    \"\"\"\n    base_length = len(base)\n    left_edits = _normalise_edits(left, base_length, \"left\")\n    right_edits = _normalise_edits(right, base_length, \"right\")\n    return _apply(base, _reconcile(left_edits, right_edits))\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709919-ZWgHxd1kdhVnvX8nEkSR",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1747,
+        "completion_tokens": 5245,
+        "total_tokens": 6992,
+        "cost": 0.0174651,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0174651,
+          "upstream_inference_prompt_cost": 0.0012056,
+          "upstream_inference_completions_cost": 0.0162595
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3974,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 63.58,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "reconcile.py": "\"\"\"Reconcile two independently sorted edit lists against a common base.\"\"\"\n\nfrom operator import index as _index\n\n\ndef _normalise_edits(edits, base_length, side):\n    \"\"\"Validate one side and return its edits in a uniform tuple form.\"\"\"\n    try:\n        edits = list(edits)\n    except TypeError as exc:\n        raise ValueError(f\"{side} edits must be iterable\") from exc\n\n    normalised = []\n    previous_start = None\n    span_start = None\n    span_end = None\n\n    for edit in edits:\n        try:\n            raw_start, raw_end, replacement = edit\n        except (TypeError, ValueError) as exc:\n            raise ValueError(\n                f\"{side} edits must contain (start, end, replacement)\"\n            ) from exc\n\n        try:\n            start = _index(raw_start)\n            end = _index(raw_end)\n        except TypeError as exc:\n            raise ValueError(f\"{side} edit coordinates must be integers\") from exc\n\n        if not 0 <= start <= end <= base_length:\n            raise ValueError(f\"{side} edit coordinates are out of range\")\n\n        if previous_start is not None and start <= previous_start:\n            raise ValueError(f\"{side} edit starts must be strictly increasing\")\n        previous_start = start\n\n        if start == end:\n            # Insertions may touch a span's endpoints, but may not occur\n            # strictly inside it.\n            if span_start is not None and span_start < start < span_end:\n                raise ValueError(f\"{side} edits overlap\")\n        else:\n            if span_end is not None and start < span_end:\n                raise ValueError(f\"{side} edits overlap\")\n            span_start = start\n            span_end = end\n\n        normalised.append((start, end, replacement))\n\n    return normalised\n\n\ndef _conflicts_with_span(edit, span):\n    \"\"\"Return whether an edit conflicts with an already processed span.\"\"\"\n    if span is None:\n        return False\n\n    start, end, _ = edit\n    span_start, span_end = span\n\n    if start == end:\n        return span_start < start < span_end\n\n    return start < span_end and span_start < end\n\n\ndef _reconcile(left_edits, right_edits):\n    \"\"\"Return the combined edits in application order.\"\"\"\n    merged = []\n    active_spans = [None, None]\n\n    def emit(edit, side):\n        if _conflicts_with_span(edit, active_spans[1 - side]):\n            raise ValueError(\"left and right edits conflict\")\n\n        start, end, _ = edit\n        if start != end:\n            active_spans[side] = (start, end)\n\n        merged.append(edit)\n\n    left_index = 0\n    right_index = 0\n\n    while left_index < len(left_edits) or right_index < len(right_edits):\n        if right_index == len(right_edits):\n            emit(left_edits[left_index], 0)\n            left_index += 1\n            continue\n\n        if left_index == len(left_edits):\n            emit(right_edits[right_index], 1)\n            right_index += 1\n            continue\n\n        left_edit = left_edits[left_index]\n        right_edit = right_edits[right_index]\n        left_start, left_end, left_replacement = left_edit\n        right_start, right_end, right_replacement = right_edit\n\n        if left_start != right_start:\n            if left_start < right_start:\n                emit(left_edit, 0)\n                left_index += 1\n            else:\n                emit(right_edit, 1)\n                right_index += 1\n            continue\n\n        if left_end == right_end:\n            if left_replacement != right_replacement:\n                raise ValueError(\"left and right edits conflict\")\n\n            if (\n                _conflicts_with_span(left_edit, active_spans[1])\n                or _conflicts_with_span(right_edit, active_spans[0])\n            ):\n                raise ValueError(\"left and right edits conflict\")\n\n            if left_start != left_end:\n                span = (left_start, left_end)\n                active_spans[0] = span\n                active_spans[1] = span\n\n            merged.append(left_edit)\n            left_index += 1\n            right_index += 1\n            continue\n\n        left_is_insertion = left_start == left_end\n        right_is_insertion = right_start == right_end\n\n        if left_is_insertion == right_is_insertion:\n            # Different spans beginning at the same position overlap.\n            raise ValueError(\"left and right edits conflict\")\n\n        # An insertion and a span can share a start. The insertion is applied\n        # first so that the span still refers to the original base coordinates.\n        if left_is_insertion:\n            emit(left_edit, 0)\n            emit(right_edit, 1)\n        else:\n            emit(right_edit, 1)\n            emit(left_edit, 0)\n\n        left_index += 1\n        right_index += 1\n\n    return merged\n\n\ndef _apply(base, edits):\n    \"\"\"Apply original-coordinate edits without modifying the base or edits.\"\"\"\n    result = []\n    cursor = 0\n\n    for start, end, replacement in edits:\n        result.extend(base[cursor:start])\n        result.extend(replacement)\n        cursor = end\n\n    result.extend(base[cursor:])\n    return result\n\n\ndef merge(base, left, right):\n    \"\"\"Apply two compatible sorted edit lists to ``base`` and return a list.\n\n    Each edit has the form ``(start, end, replacement_list)`` and uses\n    original base coordinates. Identical edits supplied by both sides are\n    applied once. Invalid edit lists or incompatible edits raise ``ValueError``.\n    Neither ``base`` nor either edit list is modified.\n    \"\"\"\n    base_length = len(base)\n    left_edits = _normalise_edits(left, base_length, \"left\")\n    right_edits = _normalise_edits(right, base_length, \"right\")\n    return _apply(base, _reconcile(left_edits, right_edits))\n"
+      },
+      "output_sha256": "616359d5593eaed3b98dc6a8329d9114326ced865d4f288ecefffea445f8f743",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 240.624,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

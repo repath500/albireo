@@ -1,0 +1,137 @@
+{
+  "task": "resolver",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python\nresolver.py\n```\n\n```python\n\"\"\"Backtracking dependency resolver.\"\"\"\n\n\ndef resolve(index, roots):\n    \"\"\"Resolve packages reachable from roots.\n\n    index: {name: {version: {dep: (min_inclusive, max_exclusive)}}}\n    roots: {dep: (min_inclusive, max_exclusive)}\n    Returns {name: version} or raises ValueError if unsatisfiable.\n    \"\"\"\n    # constraints[name] = list of (min, max) bounds\n    constraints = {}\n    for dep, bound in roots.items():\n        constraints.setdefault(dep, []).append(bound)\n\n    assigned = {}\n\n    def domain(name):\n        \"\"\"Versions of name satisfying all current constraints, descending.\"\"\"\n        if name not in index:\n            return []\n        versions = index[name]\n        out = []\n        for v in sorted(versions, reverse=True):\n            ok = True\n            for lo, hi in constraints[name]:\n                if not (lo <= v < hi):\n                    ok = False\n                    break\n            if ok:\n                out.append(v)\n        return out\n\n    def consistent():\n        \"\"\"All assigned versions satisfy constraints; all domains nonempty.\"\"\"\n        for name, v in assigned.items():\n            for lo, hi in constraints[name]:\n                if not (lo <= v < hi):\n                    return False\n        for name in constraints:\n            if not domain(name):\n                return False\n        return True\n\n    def search():\n        unassigned = sorted(n for n in constraints if n not in assigned)\n        if not unassigned:\n            return True\n        name = unassigned[0]\n        for version in domain(name):\n            assigned[name] = version\n            added = []\n            ok = True\n            for dep, bound in index[name][version].items():\n                constraints.setdefault(dep, []).append(bound)\n                added.append(dep)\n            if consistent() and search():\n                return True\n            for dep in added:\n                constraints[dep].pop()\n            del assigned[name]\n        return False\n\n    if search():\n        return dict(assigned)\n    raise ValueError(\"unsatisfiable dependencies\")\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796707518-oaH5soCAULun8wnmWKgC",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 318,
+        "completion_tokens": 605,
+        "total_tokens": 923,
+        "cost": 0.0028016,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0028016,
+          "upstream_inference_prompt_cost": 0.0003816,
+          "upstream_inference_completions_cost": 0.00242
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 171,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.993,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "74c41d992f524126474abc4c1c33bf67a91163b88bbbf578ec8bc53341a270d8",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nresolver.py\n```\n\n```python\n\"\"\"Backtracking dependency resolver.\"\"\"\n\n\ndef resolve(index, roots):\n    \"\"\"Resolve packages reachable from roots.\n\n    index: {name: {version: {dep: (min_inclusive, max_exclusive)}}}\n    roots: {dep: (min_inclusive, max_exclusive)}\n    Returns {name: version} or raises ValueError if unsatisfiable.\n    \"\"\"\n    constraints = {}\n    for dep, bound in roots.items():\n        constraints.setdefault(dep, []).append(bound)\n\n    assigned = {}\n\n    def domain(name):\n        if name not in index:\n            return []\n        versions = index[name]\n        out = []\n        for v in sorted(versions, reverse=True):\n            ok = True\n            for lo, hi in constraints[name]:\n                if not (lo <= v < hi):\n                    ok = False\n                    break\n            if ok:\n                out.append(v)\n        return out\n\n    def consistent():\n        for name, v in assigned.items():\n            for lo, hi in constraints[name]:\n                if not (lo <= v < hi):\n                    return False\n        for name in constraints:\n            if not domain(name):\n                return False\n        return True\n\n    def search():\n        unassigned = sorted(n for n in constraints if n not in assigned)\n        if not unassigned:\n            return True\n        name = unassigned[0]\n        for version in domain(name):\n            assigned[name] = version\n            added = []\n            for dep, bound in index[name][version].items():\n                constraints.setdefault(dep, []).append(bound)\n                added.append(dep)\n            if consistent() and search():\n                return True\n            for dep in added:\n                constraints[dep].pop()\n            del assigned[name]\n        return False\n\n    if search():\n        return dict(assigned)\n    raise ValueError(\"unsatisfiable dependencies\")\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796707521-kCP7YsSbEJxYmL6M29aU",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 756,
+        "completion_tokens": 389,
+        "total_tokens": 1145,
+        "cost": 0.00277,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00277,
+          "upstream_inference_prompt_cost": 0.0010584,
+          "upstream_inference_completions_cost": 0.0017116
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.187,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "8ec54a273a2cfcb630836a4b193bce3bf143c569957d209b927bd2ab69ae80c4",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 4.181,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

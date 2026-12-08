@@ -1,0 +1,126 @@
+{
+  "task": "wallclock",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\nfrom datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo\n\nUTC = timezone.utc\nMIN_YEAR, MAX_YEAR = 2000, 2090\n\n\ndef _coerce_int_set(values, name, lo, hi):\n    if isinstance(values, str):\n        raise ValueError(f\"{name} must be an iterable of ints\")\n    try:\n        items = list(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of ints\")\n    out = set()\n    for v in items:\n        if isinstance(v, bool) or not isinstance(v, int):\n            raise ValueError(f\"{name} entries must be ints\")\n        if not (lo <= v <= hi):\n            raise ValueError(f\"{name} entry {v!r} out of range [{lo}, {hi}]\")\n        out.add(v)\n    if not out:\n        raise ValueError(f\"{name} must not be empty\")\n    return out\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the aware UTC datetime of the next slot strictly after `after`.\n\n    Args:\n        zone: IANA zone id string (or a ZoneInfo instance).\n        after: timezone-aware datetime (2000-2090).\n        weekdays: iterable of ints, Monday=0 .. Sunday=6.\n        minutes: set/iterable of ints, minutes after local midnight (0..1439).\n\n    Returns:\n        Aware datetime in UTC.\n\n    Raises:\n        ValueError: on invalid inputs or when no future slot exists in range.\n    \"\"\"\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n\n    after_utc = after.astimezone(UTC)\n    if (after_utc < datetime(MIN_YEAR, 1, 1, tzinfo=UTC)\n            or after_utc >= datetime(MAX_YEAR + 1, 1, 1, tzinfo=UTC)):\n        raise ValueError(\"after must be within 2000-2090\")\n\n    if isinstance(zone, ZoneInfo):\n        zi = zone\n    elif isinstance(zone, str):\n        try:\n            zi = ZoneInfo(zone)\n        except Exception as exc:\n            raise ValueError(f\"invalid IANA zone id: {zone!r}\") from exc\n    else:\n        raise ValueError(\"zone must be an IANA zone id string\")\n\n    wdset = _coerce_int_set(weekdays, \"weekdays\", 0, 6)\n    mset = _coerce_int_set(minutes, \"minutes\", 0, 1439)\n    sorted_minutes = sorted(mset)\n\n    after_local_naive = after.astimezone(zi).replace(tzinfo=None)\n    start_date = after_local_naive.date()\n    end_date = start_date.replace(year=MAX_YEAR, month=12, day=31) if start_date.year == MAX_YEAR else datetime(MAX_YEAR, 12, 31).date()\n\n    window_start = 0\n    while True:\n        first = start_date + timedelta(weeks=window_start)\n        if first > end_date:\n            raise ValueError(\"no future run within 2000-2090\")\n\n        window_best = None\n        for d in range(7):\n            day = first + timedelta(days=d)\n            if day > end_date:\n                break\n            if day.weekday() not in wdset:\n                continue\n            for m in sorted_minutes:\n                naive = datetime(day.year, day.month, day.day, m // 60, m % 60)\n                if window_start == 0 and d == 0 and naive < after_local_naive:\n                    continue\n                for fold in (0, 1):\n                    aday = naive.replace(tzinfo=zi, fold=fold)\n                    # round-trip check: only valid local times pass;\n                    # repeated times pass for both folds (both instants)\n                    if aday.astimezone(UTC).astimezone(zi).replace(tzinfo=None) != naive:\n                        continue\n                    u = aday.astimezone(UTC)\n                    if u > after_utc and (window_best is None or u < window_best):\n                        window_best = u\n        if window_best is not None:\n            return window_best\n        window_start += 1\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796709656-RDiBCptfYFkc3OBLeEmr",
+      "response_model": "thinkingmachines/inkling-2-mini",
+      "model": "thinkingmachines/inkling-2-mini",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 322,
+        "completion_tokens": 13707,
+        "total_tokens": 14029,
+        "cost": 0.003309,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.003309,
+          "upstream_inference_prompt_cost": 1.932e-05,
+          "upstream_inference_completions_cost": 0.00328968
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 11400,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 79.747,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_fold_order",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "wallclock.py": "from datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo\n\nUTC = timezone.utc\nMIN_YEAR, MAX_YEAR = 2000, 2090\n\n\ndef _coerce_int_set(values, name, lo, hi):\n    if isinstance(values, str):\n        raise ValueError(f\"{name} must be an iterable of ints\")\n    try:\n        items = list(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of ints\")\n    out = set()\n    for v in items:\n        if isinstance(v, bool) or not isinstance(v, int):\n            raise ValueError(f\"{name} entries must be ints\")\n        if not (lo <= v <= hi):\n            raise ValueError(f\"{name} entry {v!r} out of range [{lo}, {hi}]\")\n        out.add(v)\n    if not out:\n        raise ValueError(f\"{name} must not be empty\")\n    return out\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the aware UTC datetime of the next slot strictly after `after`.\n\n    Args:\n        zone: IANA zone id string (or a ZoneInfo instance).\n        after: timezone-aware datetime (2000-2090).\n        weekdays: iterable of ints, Monday=0 .. Sunday=6.\n        minutes: set/iterable of ints, minutes after local midnight (0..1439).\n\n    Returns:\n        Aware datetime in UTC.\n\n    Raises:\n        ValueError: on invalid inputs or when no future slot exists in range.\n    \"\"\"\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n\n    after_utc = after.astimezone(UTC)\n    if (after_utc < datetime(MIN_YEAR, 1, 1, tzinfo=UTC)\n            or after_utc >= datetime(MAX_YEAR + 1, 1, 1, tzinfo=UTC)):\n        raise ValueError(\"after must be within 2000-2090\")\n\n    if isinstance(zone, ZoneInfo):\n        zi = zone\n    elif isinstance(zone, str):\n        try:\n            zi = ZoneInfo(zone)\n        except Exception as exc:\n            raise ValueError(f\"invalid IANA zone id: {zone!r}\") from exc\n    else:\n        raise ValueError(\"zone must be an IANA zone id string\")\n\n    wdset = _coerce_int_set(weekdays, \"weekdays\", 0, 6)\n    mset = _coerce_int_set(minutes, \"minutes\", 0, 1439)\n    sorted_minutes = sorted(mset)\n\n    after_local_naive = after.astimezone(zi).replace(tzinfo=None)\n    start_date = after_local_naive.date()\n    end_date = start_date.replace(year=MAX_YEAR, month=12, day=31) if start_date.year == MAX_YEAR else datetime(MAX_YEAR, 12, 31).date()\n\n    window_start = 0\n    while True:\n        first = start_date + timedelta(weeks=window_start)\n        if first > end_date:\n            raise ValueError(\"no future run within 2000-2090\")\n\n        window_best = None\n        for d in range(7):\n            day = first + timedelta(days=d)\n            if day > end_date:\n                break\n            if day.weekday() not in wdset:\n                continue\n            for m in sorted_minutes:\n                naive = datetime(day.year, day.month, day.day, m // 60, m % 60)\n                if window_start == 0 and d == 0 and naive < after_local_naive:\n                    continue\n                for fold in (0, 1):\n                    aday = naive.replace(tzinfo=zi, fold=fold)\n                    # round-trip check: only valid local times pass;\n                    # repeated times pass for both folds (both instants)\n                    if aday.astimezone(UTC).astimezone(zi).replace(tzinfo=None) != naive:\n                        continue\n                    u = aday.astimezone(UTC)\n                    if u > after_utc and (window_best is None or u < window_best):\n                        window_best = u\n        if window_best is not None:\n            return window_best\n        window_start += 1\n"
+      },
+      "output_sha256": "fba1968c2858392eb12a6daf737d509383cec484faa580927783692c539a9086",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nfrom datetime import date, datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo\n\nUTC = timezone.utc\n\n# Weekly schedules always resolve within a few windows; the cap only guards\n# against pathological zones where every candidate slot is nonexistent.\n_MAX_WINDOWS = 520\n_WINDOW_DAYS = 7\n\n\ndef _coerce_int_set(values, name, lo, hi):\n    \"\"\"Validate and normalize an iterable of ints into a sorted list.\"\"\"\n    if isinstance(values, (str, bytes, bytearray)):\n        raise ValueError(f\"{name} must be an iterable of ints\")\n    try:\n        items = list(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of ints\") from None\n\n    out = set()\n    for value in items:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} entries must be integers\")\n        if not (lo <= value <= hi):\n            raise ValueError(f\"{name} entry {value!r} is out of range [{lo}, {hi}]\")\n        out.add(value)\n    if not out:\n        raise ValueError(f\"{name} must not be empty\")\n    return sorted(out)\n\n\ndef _resolve_zone(zone):\n    if isinstance(zone, ZoneInfo):\n        return zone\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA time zone id string\")\n    try:\n        return ZoneInfo(zone)\n    except Exception as exc:  # unknown id, bad key shape, missing tzdata, ...\n        raise ValueError(f\"invalid IANA time zone id: {zone!r}\") from exc\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Next scheduled instant strictly after ``after``, as an aware UTC datetime.\n\n    ``weekdays`` uses Monday=0 .. Sunday=6 and refers to the *local* date in\n    ``zone``.  ``minutes`` is a set of minutes after local midnight.\n\n    Local times that are repeated (a DST fall-back) fire at both instants; local\n    times that do not exist (a DST spring-forward gap) never fire.  Candidates\n    are compared chronologically, so a later real instant may correspond to an\n    earlier wall-clock reading.\n\n    Raises ValueError for empty/invalid inputs, invalid zone ids, or a naive\n    ``after``.\n    \"\"\"\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime instance\")\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    tz = _resolve_zone(zone)\n    day_set = set(_coerce_int_set(weekdays, \"weekdays\", 0, 6))\n    minute_list = _coerce_int_set(minutes, \"minutes\", 0, 1439)\n\n    after_utc = after.astimezone(UTC)\n\n    # Start one local day early: a large backwards offset change can place an\n    # instant of an earlier wall date after ``after``.  Windows are anchored on\n    # this date so consecutive windows tile the calendar without gaps.\n    anchor = after.astimezone(tz).date() - timedelta(days=1)\n\n    for window in range(_MAX_WINDOWS):\n        first = anchor + timedelta(days=window * _WINDOW_DAYS)\n        best = None\n        for offset in range(_WINDOW_DAYS):\n            day = first + timedelta(days=offset)\n            if day.weekday() not in day_set:\n                continue\n            for minute in minute_list:\n                naive = datetime(day.year, day.month, day.day,\n                                 minute // 60, minute % 60)\n                for fold in (0, 1):\n                    local = naive.replace(tzinfo=tz, fold=fold)\n                    instant = local.astimezone(UTC)\n                    # Nonexistent wall times round-trip to a different local\n                    # reading; repeated ones round-trip to themselves for both\n                    # folds and therefore yield two distinct instants.\n                    if instant.astimezone(tz).replace(tzinfo=None) != naive:\n                        continue\n                    if instant <= after_utc:\n                        continue\n                    if best is None or instant < best:\n                        best = instant\n        if best is not None:\n            return best\n\n    raise ValueError(\"no scheduled run exists after the given instant\")\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796709736-jEAljuvX6On29XIa1BtJ",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1473,
+        "completion_tokens": 4181,
+        "total_tokens": 5654,
+        "cost": 0.0137885,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 468,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0137885,
+          "upstream_inference_prompt_cost": 0.0008274,
+          "upstream_inference_completions_cost": 0.0129611
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 3251,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 49.441,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "from datetime import date, datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo\n\nUTC = timezone.utc\n\n# Weekly schedules always resolve within a few windows; the cap only guards\n# against pathological zones where every candidate slot is nonexistent.\n_MAX_WINDOWS = 520\n_WINDOW_DAYS = 7\n\n\ndef _coerce_int_set(values, name, lo, hi):\n    \"\"\"Validate and normalize an iterable of ints into a sorted list.\"\"\"\n    if isinstance(values, (str, bytes, bytearray)):\n        raise ValueError(f\"{name} must be an iterable of ints\")\n    try:\n        items = list(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of ints\") from None\n\n    out = set()\n    for value in items:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} entries must be integers\")\n        if not (lo <= value <= hi):\n            raise ValueError(f\"{name} entry {value!r} is out of range [{lo}, {hi}]\")\n        out.add(value)\n    if not out:\n        raise ValueError(f\"{name} must not be empty\")\n    return sorted(out)\n\n\ndef _resolve_zone(zone):\n    if isinstance(zone, ZoneInfo):\n        return zone\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA time zone id string\")\n    try:\n        return ZoneInfo(zone)\n    except Exception as exc:  # unknown id, bad key shape, missing tzdata, ...\n        raise ValueError(f\"invalid IANA time zone id: {zone!r}\") from exc\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Next scheduled instant strictly after ``after``, as an aware UTC datetime.\n\n    ``weekdays`` uses Monday=0 .. Sunday=6 and refers to the *local* date in\n    ``zone``.  ``minutes`` is a set of minutes after local midnight.\n\n    Local times that are repeated (a DST fall-back) fire at both instants; local\n    times that do not exist (a DST spring-forward gap) never fire.  Candidates\n    are compared chronologically, so a later real instant may correspond to an\n    earlier wall-clock reading.\n\n    Raises ValueError for empty/invalid inputs, invalid zone ids, or a naive\n    ``after``.\n    \"\"\"\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime instance\")\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    tz = _resolve_zone(zone)\n    day_set = set(_coerce_int_set(weekdays, \"weekdays\", 0, 6))\n    minute_list = _coerce_int_set(minutes, \"minutes\", 0, 1439)\n\n    after_utc = after.astimezone(UTC)\n\n    # Start one local day early: a large backwards offset change can place an\n    # instant of an earlier wall date after ``after``.  Windows are anchored on\n    # this date so consecutive windows tile the calendar without gaps.\n    anchor = after.astimezone(tz).date() - timedelta(days=1)\n\n    for window in range(_MAX_WINDOWS):\n        first = anchor + timedelta(days=window * _WINDOW_DAYS)\n        best = None\n        for offset in range(_WINDOW_DAYS):\n            day = first + timedelta(days=offset)\n            if day.weekday() not in day_set:\n                continue\n            for minute in minute_list:\n                naive = datetime(day.year, day.month, day.day,\n                                 minute // 60, minute % 60)\n                for fold in (0, 1):\n                    local = naive.replace(tzinfo=tz, fold=fold)\n                    instant = local.astimezone(UTC)\n                    # Nonexistent wall times round-trip to a different local\n                    # reading; repeated ones round-trip to themselves for both\n                    # folds and therefore yield two distinct instants.\n                    if instant.astimezone(tz).replace(tzinfo=None) != naive:\n                        continue\n                    if instant <= after_utc:\n                        continue\n                    if best is None or instant < best:\n                        best = instant\n        if best is not None:\n            return best\n\n    raise ValueError(\"no scheduled run exists after the given instant\")\n"
+      },
+      "output_sha256": "11f916a1d315284eaa0921363cb23b06b1ba0bf9d2d1ce36b303116e88618681",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 129.872,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": true,
+  "fallbacks": 0
+}

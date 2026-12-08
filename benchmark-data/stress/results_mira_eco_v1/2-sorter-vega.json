@@ -1,0 +1,13 @@
+{
+  "task": "sorter",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 1163,
+  "calls": [],
+  "infrastructure_error": "vega transport failure: TimeoutError",
+  "runtime_seconds": 360.037,
+  "passed": null,
+  "pass_at_1": null,
+  "escalated": false,
+  "fallbacks": 0
+}

@@ -1,0 +1,148 @@
+{
+  "task": "ledger",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 1268,
+  "calls": [
+    {
+      "text": "```python\nledger.py\n```python\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\nimport sqlite3\n\nINT64_MIN = -(2**63)\nINT64_MAX = 2**63 - 1\n\n_SETUP_DONE = False\n\n\ndef setup(conn):\n    \"\"\"Create tables if missing. Idempotent; safe inside caller transactions.\"\"\"\n    with conn:  # no-op semantic if already in transaction? see below\n        pass\n\n\ndef _ensure_schema(conn):\n    cur = conn.cursor()\n    cur.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    cur.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently, preserving existing data/transactions.\"\"\"\n    _ensure_schema(conn)\n\n\ndef _validate_event_id(event_id):\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"event_id must be a nonempty string\")\n\n\ndef _normalize(changes):\n    if changes is None:\n        raise ValueError(\"changes must be a list of (sku, delta) tuples\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"changes must be iterable\")\n    nets = {}\n    for item in items:\n        try:\n            sku, delta = item\n        except (TypeError, ValueError):\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (INT64_MIN <= delta <= INT64_MAX):\n            raise ValueError(\"delta out of signed 64-bit range\")\n        nets[sku] = nets.get(sku, 0) + delta\n    normalized = [(sku, nets[sku]) for sku in sorted(nets)]\n    for sku, net in normalized:\n        if not (INT64_MIN <= net <= INT64_MAX):\n            raise ValueError(\"net change out of signed 64-bit range\")\n    return normalized\n\n\ndef _apply_changes(conn, normalized):\n    cur = conn.cursor()\n    for sku, net in normalized:\n        row = cur.execute(\"SELECT qty FROM stock WHERE sku = ?\", (sku,)).fetchone()\n        current = row[0] if row is not None else 0\n        new_qty = current + net\n        if new_qty < 0:\n            raise ValueError(\"insufficient stock for sku %r\" % sku)\n        if new_qty > INT64_MAX:\n            raise ValueError(\"quantity exceeds 64-bit maximum for sku %r\" % sku)\n        cur.execute(\n            \"INSERT INTO stock(sku, qty) VALUES(?, ?) \"\n            \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n            (sku, new_qty),\n        )\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an event atomically. Returns True if new, False if replay.\"\"\"\n    _validate_event_id(event_id)\n    normalized = _normalize(changes)\n\n    # Work inside a savepoint so we never commit/rollback the caller's\n    # transaction, while keeping our own writes atomic.\n    _ensure_schema(conn)\n    cur = conn.cursor()\n    cur.execute(\"SAVEPOINT ledger_apply\")\n    try:\n        row = cur.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n        canonical = json.dumps(normalized, ensure_ascii=True, sort_keys=True)\n        if row is not None:\n            if row[0] != canonical:\n                raise ValueError(\n                    \"event_id %r already used with different changes\" % event_id\n                )\n            cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n            return False\n        _apply_changes(conn, normalized)\n        cur.execute(\n            \"INSERT INTO ledger_events(event_id, changes) VALUES(?, ?)\",\n            (event_id, canonical),\n        )\n        cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n        return True\n    except BaseException:\n        try:\n            cur.execute(\"ROLLBACK TO SAVEPOINT ledger_apply\")\n            cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n        except sqlite3.Error:\n            pass\n        raise\n```\n\nNote on behavior:\n\n- **Idempotent `setup`**: uses `CREATE TABLE IF NOT EXISTS`, preserves data and works inside an existing transaction (no implicit commit; schema statements participate in the caller's transaction).\n- **Normalization**: deltas are combined per SKU (order-invariant), affected SKUs with net zero are kept, the list is sorted by SKU, and validation (net overdraw, signed 64-bit bounds) happens on net values — so intermediate list order never overdraws incorrectly.\n- **Atomicity without owning the transaction**: `SAVEPOINT`/`RELEASE` wraps all ledger writes; on any error it rolls back only the savepoint. Neither `setup` nor `apply` ever calls `commit()` or `rollback()` on the connection, so caller-owned transactions stay intact. If no transaction is active, SQLite's autocommit applies after the savepoint release (in Python's default `isolation_level`, the DDL/DML open a transaction that the savepoint release completes via implicit commit rules; if the caller commits, everything lands together).\n- **Replay detection**: event IDs with their canonical normalized changes are durably stored; identical normalized replays return `False` with no stock changes, conflicting ones raise `ValueError` (rolled back).\n- **Zero balances**: any affected SKU ends with a row, including net-zero and zero-balance rows; absent SKUs read as zero.\n- **Busy timeouts**: use `sqlite3.connect(path, timeout=...)`; SQLite's default busy handling allows two separate connections to serialize writes.",
+      "provider": "Friendli",
+      "generation_id": "gen-1796707578-3BcusL6zvTt4H0HPDBYJ",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 415,
+        "completion_tokens": 1344,
+        "total_tokens": 1759,
+        "cost": 0.0064946,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0064946,
+          "upstream_inference_prompt_cost": 0.000581,
+          "upstream_inference_completions_cost": 0.0059136
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 132,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 6.414,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_durable",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "public_rollback",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "ledger.py": "```python\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\nimport sqlite3\n\nINT64_MIN = -(2**63)\nINT64_MAX = 2**63 - 1\n\n_SETUP_DONE = False\n\n\ndef setup(conn):\n    \"\"\"Create tables if missing. Idempotent; safe inside caller transactions.\"\"\"\n    with conn:  # no-op semantic if already in transaction? see below\n        pass\n\n\ndef _ensure_schema(conn):\n    cur = conn.cursor()\n    cur.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    cur.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently, preserving existing data/transactions.\"\"\"\n    _ensure_schema(conn)\n\n\ndef _validate_event_id(event_id):\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"event_id must be a nonempty string\")\n\n\ndef _normalize(changes):\n    if changes is None:\n        raise ValueError(\"changes must be a list of (sku, delta) tuples\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"changes must be iterable\")\n    nets = {}\n    for item in items:\n        try:\n            sku, delta = item\n        except (TypeError, ValueError):\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (INT64_MIN <= delta <= INT64_MAX):\n            raise ValueError(\"delta out of signed 64-bit range\")\n        nets[sku] = nets.get(sku, 0) + delta\n    normalized = [(sku, nets[sku]) for sku in sorted(nets)]\n    for sku, net in normalized:\n        if not (INT64_MIN <= net <= INT64_MAX):\n            raise ValueError(\"net change out of signed 64-bit range\")\n    return normalized\n\n\ndef _apply_changes(conn, normalized):\n    cur = conn.cursor()\n    for sku, net in normalized:\n        row = cur.execute(\"SELECT qty FROM stock WHERE sku = ?\", (sku,)).fetchone()\n        current = row[0] if row is not None else 0\n        new_qty = current + net\n        if new_qty < 0:\n            raise ValueError(\"insufficient stock for sku %r\" % sku)\n        if new_qty > INT64_MAX:\n            raise ValueError(\"quantity exceeds 64-bit maximum for sku %r\" % sku)\n        cur.execute(\n            \"INSERT INTO stock(sku, qty) VALUES(?, ?) \"\n            \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n            (sku, new_qty),\n        )\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an event atomically. Returns True if new, False if replay.\"\"\"\n    _validate_event_id(event_id)\n    normalized = _normalize(changes)\n\n    # Work inside a savepoint so we never commit/rollback the caller's\n    # transaction, while keeping our own writes atomic.\n    _ensure_schema(conn)\n    cur = conn.cursor()\n    cur.execute(\"SAVEPOINT ledger_apply\")\n    try:\n        row = cur.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n        canonical = json.dumps(normalized, ensure_ascii=True, sort_keys=True)\n        if row is not None:\n            if row[0] != canonical:\n                raise ValueError(\n                    \"event_id %r already used with different changes\" % event_id\n                )\n            cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n            return False\n        _apply_changes(conn, normalized)\n        cur.execute(\n            \"INSERT INTO ledger_events(event_id, changes) VALUES(?, ?)\",\n            (event_id, canonical),\n        )\n        cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n        return True\n    except BaseException:\n        try:\n            cur.execute(\"ROLLBACK TO SAVEPOINT ledger_apply\")\n            cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n        except sqlite3.Error:\n            pass\n        raise\n"
+      },
+      "output_sha256": "2250f2ad156dba9c12cfd98da5da95b2370845850fa325f868ad33b34d402205",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_integer_and_zero",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_outer_transaction",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_two_writers",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\nimport sqlite3\n\nINT64_MIN = -(2**63)\nINT64_MAX = 2**63 - 1\n\n\ndef _ensure_schema(conn):\n    cur = conn.cursor()\n    cur.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    cur.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently, preserving existing data/transactions.\"\"\"\n    _ensure_schema(conn)\n\n\ndef _validate_event_id(event_id):\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"event_id must be a nonempty string\")\n\n\ndef _normalize(changes):\n    if changes is None:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    nets = {}\n    for item in items:\n        try:\n            sku, delta = item\n        except (TypeError, ValueError):\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (INT64_MIN <= delta <= INT64_MAX):\n            raise ValueError(\"delta out of signed 64-bit range\")\n        nets[sku] = nets.get(sku, 0) + delta\n    normalized = [(sku, nets[sku]) for sku in sorted(nets)]\n    for sku, net in normalized:\n        if not (INT64_MIN <= net <= INT64_MAX):\n            raise ValueError(\"net change out of signed 64-bit range\")\n    return normalized\n\n\ndef _apply_changes(conn, normalized):\n    cur = conn.cursor()\n    for sku, net in normalized:\n        row = cur.execute(\"SELECT qty FROM stock WHERE sku = ?\", (sku,)).fetchone()\n        current = row[0] if row is not None else 0\n        new_qty = current + net\n        if new_qty < 0:\n            raise ValueError(\"insufficient stock for sku %r\" % sku)\n        if new_qty > INT64_MAX:\n            raise ValueError(\"quantity exceeds 64-bit maximum for sku %r\" % sku)\n        cur.execute(\n            \"INSERT INTO stock(sku, qty) VALUES(?, ?) \"\n            \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n            (sku, new_qty),\n        )\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an event atomically. Returns True if new, False if replay.\"\"\"\n    _validate_event_id(event_id)\n    normalized = _normalize(changes)\n\n    _ensure_schema(conn)\n    cur = conn.cursor()\n    cur.execute(\"SAVEPOINT ledger_apply\")\n    try:\n        row = cur.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n        canonical = json.dumps(normalized, ensure_ascii=True, sort_keys=True)\n        if row is not None:\n            if row[0] != canonical:\n                raise ValueError(\n                    \"event_id %r already used with different changes\" % event_id\n                )\n            cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n            return False\n        _apply_changes(conn, normalized)\n        cur.execute(\n            \"INSERT INTO ledger_events(event_id, changes) VALUES(?, ?)\",\n            (event_id, canonical),\n        )\n        cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n        return True\n    except BaseException:\n        try:\n            cur.execute(\"ROLLBACK TO SAVEPOINT ledger_apply\")\n            cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n        except sqlite3.Error:\n            pass\n        raise\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796707585-WYgiviF8gAyX5Ozucp62",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1702,
+        "completion_tokens": 876,
+        "total_tokens": 2578,
+        "cost": 0.0062372,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0062372,
+          "upstream_inference_prompt_cost": 0.0023828,
+          "upstream_inference_completions_cost": 0.0038544
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 35,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.416,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "ledger.py": "\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\nimport sqlite3\n\nINT64_MIN = -(2**63)\nINT64_MAX = 2**63 - 1\n\n\ndef _ensure_schema(conn):\n    cur = conn.cursor()\n    cur.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    cur.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently, preserving existing data/transactions.\"\"\"\n    _ensure_schema(conn)\n\n\ndef _validate_event_id(event_id):\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"event_id must be a nonempty string\")\n\n\ndef _normalize(changes):\n    if changes is None:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    nets = {}\n    for item in items:\n        try:\n            sku, delta = item\n        except (TypeError, ValueError):\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (INT64_MIN <= delta <= INT64_MAX):\n            raise ValueError(\"delta out of signed 64-bit range\")\n        nets[sku] = nets.get(sku, 0) + delta\n    normalized = [(sku, nets[sku]) for sku in sorted(nets)]\n    for sku, net in normalized:\n        if not (INT64_MIN <= net <= INT64_MAX):\n            raise ValueError(\"net change out of signed 64-bit range\")\n    return normalized\n\n\ndef _apply_changes(conn, normalized):\n    cur = conn.cursor()\n    for sku, net in normalized:\n        row = cur.execute(\"SELECT qty FROM stock WHERE sku = ?\", (sku,)).fetchone()\n        current = row[0] if row is not None else 0\n        new_qty = current + net\n        if new_qty < 0:\n            raise ValueError(\"insufficient stock for sku %r\" % sku)\n        if new_qty > INT64_MAX:\n            raise ValueError(\"quantity exceeds 64-bit maximum for sku %r\" % sku)\n        cur.execute(\n            \"INSERT INTO stock(sku, qty) VALUES(?, ?) \"\n            \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n            (sku, new_qty),\n        )\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an event atomically. Returns True if new, False if replay.\"\"\"\n    _validate_event_id(event_id)\n    normalized = _normalize(changes)\n\n    _ensure_schema(conn)\n    cur = conn.cursor()\n    cur.execute(\"SAVEPOINT ledger_apply\")\n    try:\n        row = cur.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n        canonical = json.dumps(normalized, ensure_ascii=True, sort_keys=True)\n        if row is not None:\n            if row[0] != canonical:\n                raise ValueError(\n                    \"event_id %r already used with different changes\" % event_id\n                )\n            cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n            return False\n        _apply_changes(conn, normalized)\n        cur.execute(\n            \"INSERT INTO ledger_events(event_id, changes) VALUES(?, ?)\",\n            (event_id, canonical),\n        )\n        cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n        return True\n    except BaseException:\n        try:\n            cur.execute(\"ROLLBACK TO SAVEPOINT ledger_apply\")\n            cur.execute(\"RELEASE SAVEPOINT ledger_apply\")\n        except sqlite3.Error:\n            pass\n        raise\n"
+      },
+      "output_sha256": "6e8f689e7702ef3565268059aaa1efec4928c00f29e15a843c926a4bb7e8ceb3",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_two_writers",
+            "exception": "sqlite3.OperationalError: database is locked"
+          }
+        ],
+        "passed_count": 2,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 8.496,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

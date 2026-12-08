@@ -1,0 +1,67 @@
+{
+  "task": "singleflight",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\n\"\"\"Single-flight caching for asynchronous loaders.\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nfrom collections.abc import Callable, Hashable\nfrom functools import partial\nfrom typing import Any\n\n\nclass _Flight:\n    \"\"\"A shared load and the task performing it.\"\"\"\n\n    __slots__ = (\"task\",)\n\n    def __init__(self, task: asyncio.Task[Any]) -> None:\n        self.task = task\n\n\nclass SingleFlight:\n    \"\"\"Deduplicate concurrent loads and cache successful results.\n\n    An instance is bound to the first event loop on which it is used.  A\n    caller waiting for a shared load may be cancelled without cancelling that\n    load, even when no other caller remains.\n    \"\"\"\n\n    def __init__(self) -> None:\n        self._cache: dict[Hashable, Any] = {}\n        self._inflight: dict[Hashable, _Flight] = {}\n        self._loop: asyncio.AbstractEventLoop | None = None\n\n    def _bind_loop(self) -> None:\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\"a SingleFlight instance may only use one event loop\")\n\n    @staticmethod\n    async def _run_loader(loader: Callable[[], Any]) -> Any:\n        # Calling the loader inside the task ensures synchronous errors from\n        # the callable are also shared with every waiter.\n        return await loader()\n\n    def _finish(\n        self,\n        key: Hashable,\n        flight: _Flight,\n        task: asyncio.Task[Any],\n    ) -> None:\n        is_current = self._inflight.get(key) is flight\n\n        if task.cancelled():\n            if is_current:\n                del self._inflight[key]\n            return\n\n        # Always retrieve the exception.  This marks it observed even when all\n        # callers were cancelled or the flight became stale after invalidation.\n        error = task.exception()\n\n        if not is_current:\n            return\n\n        del self._inflight[key]\n        if error is None:\n            self._cache[key] = task.result()\n\n    async def get(\n        self,\n        key: Hashable,\n        loader: Callable[[], Any],\n    ) -> Any:\n        \"\"\"Return the cached value or share one invocation of ``loader``.\n\n        Successful results, including ``None``, are cached.  Loader failures\n        are propagated to all current waiters and are never cached.\n        \"\"\"\n        self._bind_loop()\n\n        if key in self._cache:\n            return self._cache[key]\n\n        flight = self._inflight.get(key)\n        if flight is None:\n            task = asyncio.create_task(self._run_loader(loader))\n            flight = _Flight(task)\n            self._inflight[key] = flight\n            task.add_done_callback(partial(self._finish, key, flight))\n\n        # Shielding makes cancellation local to this waiter.  The shared task\n        # remains responsible for running to completion and updating state.\n        return await asyncio.shield(flight.task)\n\n    async def invalidate(self, key: Hashable) -> None:\n        \"\"\"Discard the cached value and detach any in-flight load for ``key``.\n\n        Existing waiters are not cancelled.  Their load may finish, but its\n        completion cannot affect a newer generation created after this call.\n        \"\"\"\n        self._bind_loop()\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```",
+      "provider": "Minimax",
+      "generation_id": "gen-1796708696-7MIMExylZEy1Q9hPpkaI",
+      "response_model": "minimax/minimax-m4",
+      "model": "minimax/minimax-m4",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 464,
+        "completion_tokens": 6265,
+        "total_tokens": 6729,
+        "cost": 0.0195407,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 336,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0195407,
+          "upstream_inference_prompt_cost": 0.0001192,
+          "upstream_inference_completions_cost": 0.0194215
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 5536,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 80.756,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "\"\"\"Single-flight caching for asynchronous loaders.\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nfrom collections.abc import Callable, Hashable\nfrom functools import partial\nfrom typing import Any\n\n\nclass _Flight:\n    \"\"\"A shared load and the task performing it.\"\"\"\n\n    __slots__ = (\"task\",)\n\n    def __init__(self, task: asyncio.Task[Any]) -> None:\n        self.task = task\n\n\nclass SingleFlight:\n    \"\"\"Deduplicate concurrent loads and cache successful results.\n\n    An instance is bound to the first event loop on which it is used.  A\n    caller waiting for a shared load may be cancelled without cancelling that\n    load, even when no other caller remains.\n    \"\"\"\n\n    def __init__(self) -> None:\n        self._cache: dict[Hashable, Any] = {}\n        self._inflight: dict[Hashable, _Flight] = {}\n        self._loop: asyncio.AbstractEventLoop | None = None\n\n    def _bind_loop(self) -> None:\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\"a SingleFlight instance may only use one event loop\")\n\n    @staticmethod\n    async def _run_loader(loader: Callable[[], Any]) -> Any:\n        # Calling the loader inside the task ensures synchronous errors from\n        # the callable are also shared with every waiter.\n        return await loader()\n\n    def _finish(\n        self,\n        key: Hashable,\n        flight: _Flight,\n        task: asyncio.Task[Any],\n    ) -> None:\n        is_current = self._inflight.get(key) is flight\n\n        if task.cancelled():\n            if is_current:\n                del self._inflight[key]\n            return\n\n        # Always retrieve the exception.  This marks it observed even when all\n        # callers were cancelled or the flight became stale after invalidation.\n        error = task.exception()\n\n        if not is_current:\n            return\n\n        del self._inflight[key]\n        if error is None:\n            self._cache[key] = task.result()\n\n    async def get(\n        self,\n        key: Hashable,\n        loader: Callable[[], Any],\n    ) -> Any:\n        \"\"\"Return the cached value or share one invocation of ``loader``.\n\n        Successful results, including ``None``, are cached.  Loader failures\n        are propagated to all current waiters and are never cached.\n        \"\"\"\n        self._bind_loop()\n\n        if key in self._cache:\n            return self._cache[key]\n\n        flight = self._inflight.get(key)\n        if flight is None:\n            task = asyncio.create_task(self._run_loader(loader))\n            flight = _Flight(task)\n            self._inflight[key] = flight\n            task.add_done_callback(partial(self._finish, key, flight))\n\n        # Shielding makes cancellation local to this waiter.  The shared task\n        # remains responsible for running to completion and updating state.\n        return await asyncio.shield(flight.task)\n\n    async def invalidate(self, key: Hashable) -> None:\n        \"\"\"Discard the cached value and detach any in-flight load for ``key``.\n\n        Existing waiters are not cancelled.  Their load may finish, but its\n        completion cannot affect a newer generation created after this call.\n        \"\"\"\n        self._bind_loop()\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "1b59cf4790566da787491831b2eed56a343b5a2f9d4b1ce641f64a6ea5fd6144",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 81.106,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}
