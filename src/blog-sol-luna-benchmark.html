@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Verifiable benchmark: GPT-6.2-Sol solo vs GPT-6.2-Sol + GPT-6-Luna Fusion</title>
+<meta name="description" content="Detailed, verifiable OpenRouter benchmark with prompt-cache tracking, reasoning tokens, throughput, and generation IDs: GPT-6.2-Sol solo vs GPT-6.2-Sol + GPT-6-Luna (openai-ii) — 12/12 pass rate at 89.5% lower cost.">
+<meta property="og:title" content="Verifiable benchmark: GPT-6.2-Sol vs Sol + Luna Fusion">
+<meta property="og:description" content="12/12 pass rate, 85.3% prompt cache hits, 137.1 tok/s, and 89.5% lower cost ($0.0102 vs $0.0974) with OpenRouter generation IDs.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="is-article">
+{{NAV}}
+<main id="top">
+  <article class="post">
+    <header class="wrap post__head">
+      <a class="link post__back" href="blog.html">← All notes</a>
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>verifiable benchmark · 8 Dec 2026</p>
+      <h1>GPT-6.2-Sol solo vs. GPT-6.2-Sol + GPT-6-Luna Fusion (<code class="inline-code">openai-ii</code>)</h1>
+      <p class="post__dek">Same 12 executable Python coding tasks run live on OpenRouter with a ~1,400-token shared repo prefix to exercise real prompt caching. Both hit 12/12 (100%). Fusion saved <strong>89.5%</strong> ($0.0102 vs. $0.0974) with <strong>85.3% cache hits</strong> and <strong>2.1× faster generation</strong>.</p>
+      <p class="post__by"><span>Albireo Engineering</span> · <span>openai-ii · medium reasoning · verifiable OpenRouter IDs</span></p>
+    </header>
+
+    <div class="post__body">
+      <p>Following our <a class="link" href="blog-inkling-benchmark.html">Inkling-2-Small benchmark</a>, we ran the exact same 12 executable Python coding tasks on our <strong>OpenAI II</strong> Constellation: <code>openai/gpt-6.2-sol</code> solo vs. <code>openai/gpt-6.2-sol</code> (Lead) + <code>openai/gpt-6-luna</code> (Sidekick), both at <code>medium</code> reasoning effort.</p>
+      <p>To measure real-world coding-harness economics, every call included a realistic ~1,400-token shared repository style &amp; architecture prefix (above OpenAI's 1,024-token prefix-caching threshold), and we logged OpenRouter's exact reported <code>cached_tokens</code>, <code>reasoning_tokens</code>, <code>cost</code>, latency, throughput, and verifiable generation IDs.</p>
+
+      <h2>Headline results (live OpenRouter run)</h2>
+      <div class="callout">
+        <span class="callout__dots" aria-hidden="true"><i></i><i></i></span>
+        <p><strong>12 / 12 (100%) on both — 89.5% cheaper (9.5×) on Fusion:</strong> Solo <code>GPT-6.2-Sol</code> passed 12/12 (11/12 Pass@1) for <strong>$0.09737</strong> (83.2% cache hit, saving $0.0300 from caching alone). Fusion passed <strong>12/12 on Pass@1</strong> for <strong>$0.01020</strong> (85.3% cache hit, 137.1 tok/s vs. 65.8 tok/s).</p>
+      </div>
+
+      <h2>Summary metrics</h2>
+      <div class="rate-table rate-table--light rate-table--catalog" role="table" aria-label="Summary comparison">
+        <div class="rate-table__row rate-table__row--head" role="row"><span role="columnheader">#</span><span role="columnheader">Metric</span><span role="columnheader">Notes</span><span role="columnheader">Solo (Sol)</span><span role="columnheader">Fusion (Sol+Luna)</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">01</span><span role="cell">Pass Rate / Pass@1</span><span role="cell">12 executable Python test suites</span><span role="cell" class="n">12/12 (11@1)</span><span role="cell" class="n">12/12 (12@1)</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">02</span><span role="cell">Total OpenRouter Cost</span><span role="cell">89.5% savings (9.5× cheaper)</span><span role="cell" class="n">$0.09737</span><span role="cell" class="n">$0.01020</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">03</span><span role="cell">Cost per Solved Task</span><span role="cell">Including retries &amp; cache reads</span><span role="cell" class="n">$0.00812</span><span role="cell" class="n">$0.00085</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">04</span><span role="cell">Prompt Cache Hit Rate</span><span role="cell">Cached / total prompt tokens</span><span role="cell" class="n">83.2%</span><span role="cell" class="n">85.3%</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">05</span><span role="cell">Uncached Equiv. Cost</span><span role="cell">Cache saved $0.0300 (Solo) / $0.0013 (Fusion)</span><span role="cell" class="n">$0.12739</span><span role="cell" class="n">$0.01151</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">06</span><span role="cell">Output / Reasoning Tokens</span><span role="cell">Luna thinks 5.7× more at 20× lower price</span><span role="cell" class="n">8,734 (2,177)</span><span role="cell" class="n">19,444 (12,498)</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">07</span><span role="cell">Avg Latency / Throughput</span><span role="cell">Luna generates 2.1× faster (tok/s)</span><span role="cell" class="n">11.07s · 66/s</span><span role="cell" class="n">11.82s · 137/s</span></div>
+      </div>
+
+      <h2>Task-by-task verifiable audit log</h2>
+      <p>Every task below includes its measured prompt-cache hit rate, reasoning tokens, OpenRouter cost, and verifiable OpenRouter generation ID (full JSON with code SHA-256 hashes in <code>bench/results_sol_luna.json</code>).</p>
+      <div class="rate-table rate-table--light rate-table--catalog" role="table" aria-label="Task-by-task verifiable results">
+        <div class="rate-table__row rate-table__row--head" role="row"><span role="columnheader">#</span><span role="columnheader">Task</span><span role="columnheader">Cache hit · Fusion gen ID</span><span role="columnheader">Solo $</span><span role="columnheader">Fusion $</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">01</span><span role="cell">merge_intervals (easy)</span><span role="cell">0% cold · <code>gen-1796688436-4ZGy…</code></span><span role="cell" class="n">$0.00502</span><span role="cell" class="n">$0.00043</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">02</span><span role="cell">lru_cache (easy)</span><span role="cell">94.0% · <code>gen-1796688441-cYV6…</code></span><span role="cell" class="n">$0.00218</span><span role="cell" class="n">$0.00017</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">03</span><span role="cell">semver_sort (easy)</span><span role="cell">94.0% · <code>gen-1796688445-VVZy…</code></span><span role="cell" class="n">$0.00542</span><span role="cell" class="n">$0.00066</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">04</span><span role="cell">token_bucket (medium)</span><span role="cell">92.9% · <code>gen-1796688454-DCi7…</code></span><span role="cell" class="n">$0.00347</span><span role="cell" class="n">$0.00035</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">05</span><span role="cell">topo_sort_cycle (medium)</span><span role="cell">94.0% · <code>gen-1796688459-E3C4…</code></span><span role="cell" class="n">$0.00300</span><span role="cell" class="n">$0.00021</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">06</span><span role="cell">rle_escape (medium)</span><span role="cell">94.7% (Solo 2 att) · <code>gen-1796688462-BXMc…</code></span><span role="cell" class="n">$0.01660</span><span role="cell" class="n">$0.00157</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">07</span><span role="cell">glob_match (medium)</span><span role="cell">94.0% · <code>gen-1796688484-XUDs…</code></span><span role="cell" class="n">$0.00652</span><span role="cell" class="n">$0.00120</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">08</span><span role="cell">expr_eval (hard)</span><span role="cell">90.5% · <code>gen-1796688503-PkDu…</code></span><span role="cell" class="n">$0.01030</span><span role="cell" class="n">$0.00084</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">09</span><span role="cell">json_patch (hard)</span><span role="cell">92.5% · <code>gen-1796688515-OC8b…</code></span><span role="cell" class="n">$0.01689</span><span role="cell" class="n">$0.00115</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">10</span><span role="cell">cron_next (hard)</span><span role="cell">88.5% · <code>gen-1796688531-MnBI…</code></span><span role="cell" class="n">$0.01299</span><span role="cell" class="n">$0.00124</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">11</span><span role="cell">mini_diff (hard)</span><span role="cell">93.3% · <code>gen-1796688547-GGqx…</code></span><span role="cell" class="n">$0.01171</span><span role="cell" class="n">$0.00191</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">12</span><span role="cell">dijkstra_k_stops (medium)</span><span role="cell">92.8% · <code>gen-1796688572-XIne…</code></span><span role="cell" class="n">$0.00328</span><span role="cell" class="n">$0.00047</span></div>
+      </div>
+
+      <h2>Why the economics are so lopsided</h2>
+      <p><strong>1. Prompt caching compounds the savings.</strong> Once task 1 warmed the shared 1,389-token prefix, tasks 2–12 consistently hit <strong>88.5–94.7% cache reads</strong> on both models. Keeping the Sidekick anchored on its own warm context prevented cache thrashing across all 12 tasks.</p>
+      <p><strong>2. Cheap reasoning tokens win.</strong> <code>GPT-6-Luna</code> spent 12,498 reasoning tokens vs. Sol's 2,177 (5.7× more internal thinking) at <strong>137.1 tok/s</strong>—and because Luna's output rate is 20× lower ($0.50/M vs. $10.00/M), those extra reasoning tokens still cost almost nothing while pushing Pass@1 to 12/12.</p>
+      <p><strong>3. Honest caveat on escalation:</strong> Because these 12 tasks were well-specified self-contained problems, Luna needed 0 escalations to Sol. On ambiguous multi-file production repositories, Sol's Lead role is what catches architecture drift and rescues failed tests—giving you Luna's 10× cheaper execution with Sol's safety net on standby.</p>
+    </div>
+
+    <div class="post__end">
+      <div class="post__cta">
+        <p>Run <code>albireo/openai-ii</code> (GPT-6.2-Sol + GPT-6-Luna) today.</p>
+        <a class="btn btn--primary" href="account.html">Open Account</a>
+      </div>
+    </div>
+  </article>
+</main>
+<!--CLOSE h="Frontier quality without frontier bills" p="Start free with your OpenRouter key, or run openai-ii on Albireo."-->
+{{FOOTER}}
+</body>
+</html>
