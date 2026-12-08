@@ -223,7 +223,11 @@ export const SIDEKICK_POLICIES: Record<string, Partial<SidekickPolicy>> = {
     provider: { sort: "throughput", allow_fallbacks: true },
   },
   // Pin fast hosts (Prime Intellect 144 tok/s, DeepInfra 122 tok/s) to eliminate 28-32s tail stalls.
+  // Mira stress run hit 4x 120s stalls on inkling-2-mini; cap non-stream timeout to 60s and step
+  // default effort to low so Sidekick + Lead fallback never exceeds client timeouts.
   "thinkingmachines/inkling-2-mini": {
+    defaultEffort: "low",
+    timeoutMs: 60_000,
     provider: { order: ["primeintellect", "deepinfra"], sort: "throughput", allow_fallbacks: true },
   },
   "thinkingmachines/inkling-2-small": {

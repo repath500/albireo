@@ -6,6 +6,7 @@ export interface GatewayEnv {
   ENCRYPTION_KEY: string;
   BETTER_AUTH_URL: string;
   OPENROUTER_API_KEY?: string;
+  ALLOW_PLATFORM_KEY_PAID?: string; // only set in local benchmark harness
 }
 
 export interface RouteDecision {
@@ -92,8 +93,20 @@ export async function decryptSecret(
 }
 
 /* ---------- Boundary & Stumble Fusion Router ---------- */
-const ERROR_RE = /(exit code [1-9]|command failed|traceback \(most recent|syntaxerror|typeerror|referenceerror|assertionerror|cannot find module|compilation failed|\bfail(ed)?\b.*test)/i;
-const ARCH_RE = /\b(architect|design|plan|security|auth|migration|schema|concurrency|race condition|deadlock|refactor.*across|debug.*why|root cause|review.*diff|optimize.*latency)\b/i;
+// Matches genuine command/test failures without false-positiving on "0 tests failed" or bun "0 fail".
+const ERROR_RE =
+  /(?:exit (?:code|status):?\s*[1-9]|"exit_code"\s*:\s*[1-9]|exited with code [1-9]|command failed|traceback \(most recent|syntaxerror|typeerror|referenceerror|assertionerror|cannot find module|compilation failed|build failed|\b[1-9]\d*\s+tests?\s+failed\b|\b[1-9]\d*\s+failed\b|\b[1-9]\d*\s+fail\b|error\[E\d+\]|(?:^|\n)panic:\s|(?:^|\n)--- FAIL:)/i;
+const ARCH_RE =
+  /\b(architect\w*|design|plan|security|auth\w*|migration|schema|concurrency|race condition|deadlock|refactor.*across|debug.*why|root cause|review.*diff|optimi[sz]e.*latency|threat model|distributed)\b/i;
+// Read/search/glob tool outputs contain arbitrary source code (e.g. `throw new TypeError`),
+// so we never run ERROR_RE on their content — only trust explicit `is_error: true`.
+const READ_ONLY_TOOL_RE =
+  /^(read|read_file|view_file|cat|grep|grep_search|ripgrep|rg|glob|find|find_by_name|list_dir|ls|search_files|web_?fetch|web_?search|notebook_?read)$/i;
+const SYS_REMINDER_RE = /<system-reminder>[\s\S]*?<\/system-reminder>/gi;
+
+function stripSystemReminders(text: string): string {
+  return text.replace(SYS_REMINDER_RE, "").trim();
+}
 
 function extractText(content: unknown): string {
   if (typeof content === "string") return content;
@@ -113,19 +126,61 @@ function extractText(content: unknown): string {
   return "";
 }
 
-function isToolResultMessage(msg: Record<string, unknown>): { isTool: boolean; isError: boolean } {
-  if (msg.role === "tool") {
-    const txt = extractText(msg.content);
-    return { isTool: true, isError: ERROR_RE.test(txt) };
+function buildToolNameMap(list: Record<string, unknown>[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const m of list) {
+    if (m.role !== "assistant") continue;
+    // OpenAI Chat: tool_calls[].{ id, function.name }
+    if (Array.isArray(m.tool_calls)) {
+      for (const tc of m.tool_calls as Record<string, unknown>[]) {
+        const id = typeof tc?.id === "string" ? tc.id : "";
+        const fn = tc?.function as Record<string, unknown> | undefined;
+        const name = typeof fn?.name === "string" ? fn.name : "";
+        if (id && name) map.set(id, name);
+      }
+    }
+    // Anthropic Messages: content[].{ type: "tool_use", id, name }
+    if (Array.isArray(m.content)) {
+      for (const b of m.content as Record<string, unknown>[]) {
+        if (b && (b.type === "tool_use" || b.type === "server_tool_use") && typeof b.id === "string" && typeof b.name === "string") {
+          map.set(b.id, b.name);
+        }
+      }
+    }
+  }
+  return map;
+}
+
+function isErrorText(txt: string): boolean {
+  const win = 4096;
+  if (txt.length <= 2 * win) return ERROR_RE.test(txt);
+  return ERROR_RE.test(txt.slice(0, win)) || ERROR_RE.test(txt.slice(-win));
+}
+
+function isToolResultMessage(
+  msg: Record<string, unknown>,
+  toolNames: Map<string, string>,
+): { isTool: boolean; isError: boolean } {
+  if (msg.role === "tool" || msg.role === "function") {
+    const toolId = typeof msg.tool_call_id === "string" ? msg.tool_call_id : "";
+    const toolName = (typeof msg.name === "string" ? msg.name : "") || toolNames.get(toolId) || "";
+    if (toolName && READ_ONLY_TOOL_RE.test(toolName)) {
+      return { isTool: true, isError: false };
+    }
+    return { isTool: true, isError: isErrorText(extractText(msg.content)) };
   }
   if (msg.role === "user" && Array.isArray(msg.content)) {
     const toolResults = msg.content.filter(
       (b) => b && typeof b === "object" && (b as Record<string, unknown>).type === "tool_result",
     ) as Record<string, unknown>[];
     if (toolResults.length > 0) {
-      const hasErr = toolResults.some(
-        (b) => b.is_error === true || ERROR_RE.test(extractText(b.content)),
-      );
+      const hasErr = toolResults.some((b) => {
+        if (b.is_error === true) return true;
+        const toolId = typeof b.tool_use_id === "string" ? b.tool_use_id : "";
+        const toolName = toolNames.get(toolId) || "";
+        if (toolName && READ_ONLY_TOOL_RE.test(toolName)) return false;
+        return isErrorText(extractText(b.content));
+      });
       return { isTool: true, isError: hasErr };
     }
   }
@@ -145,16 +200,18 @@ export function decideRoute(
     return { pairId: pair.id, role: "lead", model: pair.lead, reason: "boundary_lead", effort };
   }
 
+  const toolNames = buildToolNameMap(list);
   const last = list[list.length - 1];
-  const lastTool = isToolResultMessage(last);
+  const lastTool = isToolResultMessage(last, toolNames);
 
   // 1. Stumble detection: look across recent 4 turns for tool errors.
+  // Matches Go: Eco requires repeated errors (>= 2); Balanced/Max escalate on first hard error.
   let recentErrors = 0;
   for (const m of list.slice(-4)) {
-    const t = isToolResultMessage(m);
+    const t = isToolResultMessage(m, toolNames);
     if (t.isError) recentErrors++;
   }
-  if (lastTool.isError || recentErrors >= 2) {
+  if (recentErrors >= 2 || (lastTool.isError && dial !== "eco")) {
     return { pairId: pair.id, role: "lead", model: pair.lead, reason: "stumble_escalation", effort };
   }
 
@@ -164,8 +221,10 @@ export function decideRoute(
   }
 
   // 3. New user prompt boundary tuned by Eco / Balanced / Max dial.
-  const promptText = extractText(last.content);
-  const isFirstTurn = list.filter((m) => m.role === "user").length <= 1;
+  // Strip Claude Code <system-reminder> blocks and count only real human user turns (not tool_result wrappers).
+  const promptText = stripSystemReminders(extractText(last.content));
+  const humanUserTurns = list.filter((m) => m.role === "user" && !isToolResultMessage(m, toolNames).isTool).length;
+  const isFirstTurn = humanUserTurns <= 1;
   // Balanced: the first prompt of a task is planning, so anything beyond a short ask goes to the Lead.
   // In the 8 Dec stress runs Qwen solved only 5 of 19 first-turn tasks alone (584 to 646 characters).
   const charThreshold = dial === "eco" ? 1400 : dial === "max" || isFirstTurn ? 300 : 700;
@@ -458,18 +517,38 @@ export function injectPromptCacheControl(
 
 /* ---------- Sidekick guardrails & speed-first forwarding ---------- */
 // Applies Sidekick output cap, throughput-first provider preferences, and automatic prompt cache breakpoints.
-function buildForwardBody(
+export function buildForwardBody(
   body: Record<string, unknown>,
   decision: RouteDecision,
   isOpenAI: boolean,
 ): { fwd: Record<string, unknown>; cacheInjected: boolean } {
   const fwd: Record<string, unknown> = { ...body, model: decision.model };
+  const existingReasoning =
+    typeof body.reasoning === "object" && body.reasoning ? (body.reasoning as Record<string, unknown>) : null;
+  const pinnedReasoningBudget = Boolean(existingReasoning && "max_tokens" in existingReasoning);
+
   if (isOpenAI) {
-    fwd.reasoning = {
-      ...(typeof body.reasoning === "object" && body.reasoning ? (body.reasoning as object) : {}),
-      effort: decision.effort,
-    };
+    if (!pinnedReasoningBudget) {
+      fwd.reasoning = { ...(existingReasoning || {}), effort: decision.effort };
+    }
     if (fwd.usage === undefined) fwd.usage = { include: true };
+  } else {
+    // Anthropic /v1/messages: forward effort upstream so Claude Code actually receives
+    // Sidekick low-effort step-down and x-albireo-effort (respecting pinned token budgets).
+    const existingThinking =
+      typeof body.thinking === "object" && body.thinking ? (body.thinking as Record<string, unknown>) : null;
+    const pinnedThinkingBudget = Boolean(existingThinking && "budget_tokens" in existingThinking);
+    if (!pinnedThinkingBudget && !pinnedReasoningBudget) {
+      if (decision.model.startsWith("anthropic/")) {
+        const existingOC =
+          typeof body.output_config === "object" && body.output_config
+            ? (body.output_config as Record<string, unknown>)
+            : {};
+        fwd.output_config = { ...existingOC, effort: decision.effort };
+      } else {
+        fwd.reasoning = { ...(existingReasoning || {}), effort: decision.effort };
+      }
+    }
   }
   if (decision.role === "sidekick") {
     const pol = sidekickPolicy(decision.model);
@@ -631,12 +710,12 @@ export async function handleGateway(
 
   let keyId: string;
   let userId: string;
-  let openRouterKey: string | null = null;
+  let userOpenRouterKey: string | null = null;
 
   if (cachedAuth) {
     keyId = cachedAuth.keyId;
     userId = cachedAuth.userId;
-    openRouterKey = cachedAuth.openRouterKey ?? env.OPENROUTER_API_KEY ?? null;
+    userOpenRouterKey = cachedAuth.openRouterKey;
   } else {
     const joined = await env.DB.prepare(
       `SELECT k.id AS keyId, k.userId AS userId, p.ciphertext AS ciphertext, p.iv AS iv
@@ -663,23 +742,11 @@ export async function handleGateway(
       openRouterKey: userOrKey,
       expiresAt: nowMs + AUTH_CACHE_TTL_MS,
     });
-    openRouterKey = userOrKey ?? env.OPENROUTER_API_KEY ?? null;
+    userOpenRouterKey = userOrKey;
     ctx.waitUntil(
       env.DB.prepare(`UPDATE api_key SET lastUsedAt = ? WHERE id = ?`)
         .bind(new Date().toISOString(), keyId)
         .run(),
-    );
-  }
-
-  if (!openRouterKey) {
-    return json(
-      {
-        error: {
-          message: "No OpenRouter key saved on your Albireo account. Add one at /account to call models.",
-          type: "invalid_request_error",
-        },
-      },
-      400,
     );
   }
 
@@ -700,12 +767,44 @@ export async function handleGateway(
     );
   }
 
+  // Platform-key billing gate (P0): never allow unmetered platform OpenRouter spend on paid pairs.
+  // Free pairs (albireo/free*) may use the platform key; paid pairs require the user's BYOK key
+  // (or the Postgres credit ledger on the Go gateway).
+  const isFreePair = pair.id === "albireo/free" || pair.id.startsWith("albireo/free-");
+  const allowPlatform = isFreePair || env.ALLOW_PLATFORM_KEY_PAID === "1";
+  const openRouterKey = userOpenRouterKey ?? (allowPlatform ? env.OPENROUTER_API_KEY ?? null : null);
+  if (!openRouterKey) {
+    if (!userOpenRouterKey && !allowPlatform) {
+      return json(
+        {
+          error: {
+            message:
+              `Paid pair ${pair.id} requires your own OpenRouter API key saved at /account. Free pairs (albireo/free) work without a key.`,
+            type: "insufficient_credits",
+          },
+        },
+        402,
+      );
+    }
+    return json(
+      {
+        error: {
+          message: "No OpenRouter key saved on your Albireo account. Add one at /account to call models.",
+          type: "invalid_request_error",
+        },
+      },
+      400,
+    );
+  }
+
   const hdrEffort = req.headers.get("x-albireo-effort")?.toLowerCase();
   const explicitEffort = EFFORTS.has(hdrEffort || "");
   const bodyEffort =
     body.reasoning && typeof body.reasoning === "object"
       ? String((body.reasoning as Record<string, unknown>).effort || "").toLowerCase()
-      : "";
+      : body.output_config && typeof body.output_config === "object"
+        ? String((body.output_config as Record<string, unknown>).effort || "").toLowerCase()
+        : "";
   const requestedEffort = (explicitEffort
     ? hdrEffort
     : EFFORTS.has(bodyEffort)
@@ -718,16 +817,31 @@ export async function handleGateway(
   const msgsArr = Array.isArray(body.messages) ? body.messages : [];
   const initial = decideRoute(msgsArr, pair, requestedEffort, dial);
 
-  // 3b. Session-sticky Cache-Catchup Guard: avoid thrashing a large warm Lead cache on a short follow-up.
+  // 3b. Session-sticky Cache-Catchup Guard: honor explicit client session IDs (metadata.user_id,
+  // prompt_cache_key, user) and strip <system-reminder> boilerplate to avoid cross-session collisions.
+  const metaUserId =
+    body.metadata && typeof body.metadata === "object" && typeof (body.metadata as Record<string, unknown>).user_id === "string"
+      ? String((body.metadata as Record<string, unknown>).user_id)
+      : "";
+  const clientSessHint =
+    req.headers.get("x-albireo-session") ||
+    metaUserId ||
+    (typeof body.prompt_cache_key === "string" ? body.prompt_cache_key : "") ||
+    (typeof body.user === "string" ? body.user : "");
   const firstUser = msgsArr.find((m) => m && typeof m === "object" && (m as Record<string, unknown>).role === "user") as
     | Record<string, unknown>
     | undefined;
-  const sessSeed =
-    req.headers.get("x-albireo-session") ||
-    `${userId}:${pair.id}:${extractText(body.system).slice(0, 120)}:${extractText(firstUser?.content).slice(0, 160)}`;
+  const sessSeed = clientSessHint
+    ? `${userId}:${pair.id}:${clientSessHint}`
+    : `${userId}:${pair.id}:${extractText(body.system)}:${stripSystemReminders(extractText(firstUser?.content)).slice(0, 240)}`;
   const sessionKey = await sha256Hex(sessSeed);
   const prevSess = SESSION_CACHE.get(sessionKey);
-  const approxPromptTokens = Math.round(JSON.stringify(msgsArr).length / 4);
+  const approxPromptTokens = Math.round(
+    (JSON.stringify(msgsArr).length +
+      (body.system ? JSON.stringify(body.system).length : 0) +
+      (body.tools ? JSON.stringify(body.tools).length : 0)) /
+      4,
+  );
 
   let decision = initial;
   if (
@@ -909,15 +1023,26 @@ export async function runAccountTest(
     `SELECT ciphertext, iv FROM provider_key WHERE userId = ? AND provider = 'openrouter'`,
   ).bind(userId).first<{ ciphertext: string; iv: string }>();
 
-  const openRouterKey = pkRow
-    ? await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${userId}:openrouter`)
-    : env.OPENROUTER_API_KEY || "";
-  if (!openRouterKey) {
-    return json({ error: "no_openrouter_key", message: "Save your OpenRouter key first." }, 400);
-  }
-
   const pair = await resolvePairForUser(env, userId, pairId || "albireo/free");
   if (!pair) return json({ error: "bad_pair", message: "Unknown pair." }, 400);
+
+  const isFreePair = pair.id === "albireo/free" || pair.id.startsWith("albireo/free-");
+  const openRouterKey = pkRow
+    ? await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${userId}:openrouter`)
+    : isFreePair || env.ALLOW_PLATFORM_KEY_PAID === "1"
+      ? env.OPENROUTER_API_KEY || ""
+      : "";
+  if (!openRouterKey) {
+    return json(
+      {
+        error: isFreePair ? "no_openrouter_key" : "byok_required",
+        message: isFreePair
+          ? "Save your OpenRouter key first."
+          : `Testing paid pair ${pair.id} requires your own OpenRouter API key saved at /account.`,
+      },
+      isFreePair ? 400 : 402,
+    );
+  }
   const testMessages = [{ role: "user", content: "Reply with exactly: Albireo online." }];
   const decision = decideRoute(testMessages, pair, pair.defaultEffort);
 
