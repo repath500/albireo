@@ -1,0 +1,157 @@
+{
+  "task": "reconcile",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\nreconcile.py\n```python\ndef _validate(base_len, edits, name):\n    prev_start = None\n    prev_end = 0\n    for idx, edit in enumerate(edits):\n        if not (isinstance(edit, tuple) and len(edit) == 3):\n            raise ValueError(f\"{name}[{idx}]: edit must be (start, end, replacement_list)\")\n        start, end, _repl = edit\n        if not (isinstance(start, int) and isinstance(end, int)):\n            raise ValueError(f\"{name}[{idx}]: start/end must be integers\")\n        if not (0 <= start <= end <= base_len):\n            raise ValueError(\n                f\"{name}[{idx}]: require 0 <= start <= end <= len(base), \"\n                f\"got start={start}, end={end}, len(base)={base_len}\"\n            )\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(f\"{name}[{idx}]: starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(f\"{name}[{idx}]: edits must not overlap\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflict(a, b):\n    sa, ea, _ = a\n    sb, eb, _ = b\n    a_ins = sa == ea\n    b_ins = sb == eb\n    if a_ins and b_ins:\n        return True  # equal positions, not identical -> conflicting insertions\n    if a_ins:\n        return sb < sa < eb\n    if b_ins:\n        return sa < sb < ea\n    return max(sa, sb) < min(ea, eb)\n\n\ndef merge(base, left, right):\n    left = list(left)\n    right = list(right)\n    _validate(len(base), left, \"left\")\n    _validate(len(base), right, \"right\")\n\n    out = []\n    i = j = 0\n    nL, nR = len(left), len(right)\n    while i < nL or j < nR:\n        if j >= nR or (i < nL and left[i][0] < right[j][0]):\n            a, b = left[i], right[j] if j < nR else None\n            if b is not None and _conflict(a, b):\n                raise ValueError(f\"conflict between {a!r} and {b!r}\")\n            out.append(a)\n            i += 1\n        elif i >= nL or right[j][0] < left[i][0]:\n            a, b = right[j], left[i] if i < nL else None\n            if b is not None and _conflict(a, b):\n                raise ValueError(f\"conflict between {a!r} and {b!r}\")\n            out.append(a)\n            j += 1\n        else:\n            a, b = left[i], right[j]\n            if a[:2] == b[:2] and a[2] == b[2]:\n                out.append(a)\n                i += 1\n                j += 1\n            elif a[0] == a[1] and b[0] == b[1]:\n                raise ValueError(f\"conflicting insertions at position {a[0]}: {a!r} vs {b!r}\")\n            elif a[0] == a[1]:\n                out.append(a)\n                i += 1\n            elif b[0] == b[1]:\n                out.append(b)\n                j += 1\n            else:\n                raise ValueError(f\"conflict between {a!r} and {b!r}\")\n    return out\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697685-bAZZX8iSbx1OM365zHBx",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 290,
+        "completion_tokens": 1918,
+        "total_tokens": 2208,
+        "cost": 0.00855336,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00855336,
+          "upstream_inference_prompt_cost": 0.00011416,
+          "upstream_inference_completions_cost": 0.0084392
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1138,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 4.912,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_dedupe",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "public_touching",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "reconcile.py": "```python\ndef _validate(base_len, edits, name):\n    prev_start = None\n    prev_end = 0\n    for idx, edit in enumerate(edits):\n        if not (isinstance(edit, tuple) and len(edit) == 3):\n            raise ValueError(f\"{name}[{idx}]: edit must be (start, end, replacement_list)\")\n        start, end, _repl = edit\n        if not (isinstance(start, int) and isinstance(end, int)):\n            raise ValueError(f\"{name}[{idx}]: start/end must be integers\")\n        if not (0 <= start <= end <= base_len):\n            raise ValueError(\n                f\"{name}[{idx}]: require 0 <= start <= end <= len(base), \"\n                f\"got start={start}, end={end}, len(base)={base_len}\"\n            )\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(f\"{name}[{idx}]: starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(f\"{name}[{idx}]: edits must not overlap\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflict(a, b):\n    sa, ea, _ = a\n    sb, eb, _ = b\n    a_ins = sa == ea\n    b_ins = sb == eb\n    if a_ins and b_ins:\n        return True  # equal positions, not identical -> conflicting insertions\n    if a_ins:\n        return sb < sa < eb\n    if b_ins:\n        return sa < sb < ea\n    return max(sa, sb) < min(ea, eb)\n\n\ndef merge(base, left, right):\n    left = list(left)\n    right = list(right)\n    _validate(len(base), left, \"left\")\n    _validate(len(base), right, \"right\")\n\n    out = []\n    i = j = 0\n    nL, nR = len(left), len(right)\n    while i < nL or j < nR:\n        if j >= nR or (i < nL and left[i][0] < right[j][0]):\n            a, b = left[i], right[j] if j < nR else None\n            if b is not None and _conflict(a, b):\n                raise ValueError(f\"conflict between {a!r} and {b!r}\")\n            out.append(a)\n            i += 1\n        elif i >= nL or right[j][0] < left[i][0]:\n            a, b = right[j], left[i] if i < nL else None\n            if b is not None and _conflict(a, b):\n                raise ValueError(f\"conflict between {a!r} and {b!r}\")\n            out.append(a)\n            j += 1\n        else:\n            a, b = left[i], right[j]\n            if a[:2] == b[:2] and a[2] == b[2]:\n                out.append(a)\n                i += 1\n                j += 1\n            elif a[0] == a[1] and b[0] == b[1]:\n                raise ValueError(f\"conflicting insertions at position {a[0]}: {a!r} vs {b!r}\")\n            elif a[0] == a[1]:\n                out.append(a)\n                i += 1\n            elif b[0] == b[1]:\n                out.append(b)\n                j += 1\n            else:\n                raise ValueError(f\"conflict between {a!r} and {b!r}\")\n    return out\n"
+      },
+      "output_sha256": "85e58d47e9d8e71c44f2a8201550a61ccb440eaa071a6e04b2bcd264af4d3c7d",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_random",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_validation_and_scale",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nreconcile.py\ndef _validate(base_len, edits, name):\n    prev_start = None\n    prev_end = 0\n    for idx, edit in enumerate(edits):\n        if not (isinstance(edit, tuple) and len(edit) == 3):\n            raise ValueError(name + \"[\" + str(idx) + \"]: edit must be (start, end, replacement_list)\")\n        start, end, _repl = edit\n        if not (isinstance(start, int) and isinstance(end, int)):\n            raise ValueError(name + \"[\" + str(idx) + \"]: start/end must be integers\")\n        if not (0 <= start <= end <= base_len):\n            raise ValueError(\n                name + \"[\" + str(idx) + \"]: require 0 <= start <= end <= len(base), got start=\"\n                + str(start) + \", end=\" + str(end) + \", len(base)=\" + str(base_len)\n            )\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(name + \"[\" + str(idx) + \"]: starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(name + \"[\" + str(idx) + \"]: edits must not overlap\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflict(a, b):\n    sa, ea, _ = a\n    sb, eb, _ = b\n    a_ins = sa == ea\n    b_ins = sb == eb\n    if a_ins and b_ins:\n        return True\n    if a_ins:\n        return sb < sa < eb\n    if b_ins:\n        return sa < sb < ea\n    return max(sa, sb) < min(ea, eb)\n\n\ndef merge(base, left, right):\n    left = list(left)\n    right = list(right)\n    _validate(len(base), left, \"left\")\n    _validate(len(base), right, \"right\")\n\n    out = []\n    i = j = 0\n    nL = len(left)\n    nR = len(right)\n    while i < nL or j < nR:\n        take_left = j >= nR or (i < nL and left[i][0] < right[j][0])\n        take_right = i >= nL or (j < nR and right[j][0] < left[i][0])\n        if take_left:\n            a = left[i]\n            if j < nR:\n                b = right[j]\n                if _conflict(a, b):\n                    raise ValueError(\"conflict between \" + repr(a) + \" and \" + repr(b))\n            out.append(a)\n            i += 1\n        elif take_right:\n            a = right[j]\n            if i < nL:\n                b = left[i]\n                if _conflict(a, b):\n                    raise ValueError(\"conflict between \" + repr(a) + \" and \" + repr(b))\n            out.append(a)\n            j += 1\n        else:\n            a = left[i]\n            b = right[j]\n            if a[0] == b[0] and a[1] == b[1] and a[2] == b[2]:\n                out.append(a)\n                i += 1\n                j += 1\n            elif a[0] == a[1] and b[0] == b[1]:\n                raise ValueError(\n                    \"conflicting insertions at position \" + str(a[0]) + \": \"\n                    + repr(a) + \" vs \" + repr(b)\n                )\n            elif a[0] == a[1]:\n                out.append(a)\n                i += 1\n            elif b[0] == b[1]:\n                out.append(b)\n                j += 1\n            else:\n                raise ValueError(\"conflict between \" + repr(a) + \" and \" + repr(b))\n    return out\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697690-yYALsWNqvSveesXNcscK",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1127,
+        "completion_tokens": 904,
+        "total_tokens": 2031,
+        "cost": 0.00526356,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00526356,
+          "upstream_inference_prompt_cost": 0.00128596,
+          "upstream_inference_completions_cost": 0.0039776
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 88,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.142,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_dedupe",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "public_touching",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "reconcile.py": "def _validate(base_len, edits, name):\n    prev_start = None\n    prev_end = 0\n    for idx, edit in enumerate(edits):\n        if not (isinstance(edit, tuple) and len(edit) == 3):\n            raise ValueError(name + \"[\" + str(idx) + \"]: edit must be (start, end, replacement_list)\")\n        start, end, _repl = edit\n        if not (isinstance(start, int) and isinstance(end, int)):\n            raise ValueError(name + \"[\" + str(idx) + \"]: start/end must be integers\")\n        if not (0 <= start <= end <= base_len):\n            raise ValueError(\n                name + \"[\" + str(idx) + \"]: require 0 <= start <= end <= len(base), got start=\"\n                + str(start) + \", end=\" + str(end) + \", len(base)=\" + str(base_len)\n            )\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(name + \"[\" + str(idx) + \"]: starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(name + \"[\" + str(idx) + \"]: edits must not overlap\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflict(a, b):\n    sa, ea, _ = a\n    sb, eb, _ = b\n    a_ins = sa == ea\n    b_ins = sb == eb\n    if a_ins and b_ins:\n        return True\n    if a_ins:\n        return sb < sa < eb\n    if b_ins:\n        return sa < sb < ea\n    return max(sa, sb) < min(ea, eb)\n\n\ndef merge(base, left, right):\n    left = list(left)\n    right = list(right)\n    _validate(len(base), left, \"left\")\n    _validate(len(base), right, \"right\")\n\n    out = []\n    i = j = 0\n    nL = len(left)\n    nR = len(right)\n    while i < nL or j < nR:\n        take_left = j >= nR or (i < nL and left[i][0] < right[j][0])\n        take_right = i >= nL or (j < nR and right[j][0] < left[i][0])\n        if take_left:\n            a = left[i]\n            if j < nR:\n                b = right[j]\n                if _conflict(a, b):\n                    raise ValueError(\"conflict between \" + repr(a) + \" and \" + repr(b))\n            out.append(a)\n            i += 1\n        elif take_right:\n            a = right[j]\n            if i < nL:\n                b = left[i]\n                if _conflict(a, b):\n                    raise ValueError(\"conflict between \" + repr(a) + \" and \" + repr(b))\n            out.append(a)\n            j += 1\n        else:\n            a = left[i]\n            b = right[j]\n            if a[0] == b[0] and a[1] == b[1] and a[2] == b[2]:\n                out.append(a)\n                i += 1\n                j += 1\n            elif a[0] == a[1] and b[0] == b[1]:\n                raise ValueError(\n                    \"conflicting insertions at position \" + str(a[0]) + \": \"\n                    + repr(a) + \" vs \" + repr(b)\n                )\n            elif a[0] == a[1]:\n                out.append(a)\n                i += 1\n            elif b[0] == b[1]:\n                out.append(b)\n                j += 1\n            else:\n                raise ValueError(\"conflict between \" + repr(a) + \" and \" + repr(b))\n    return out\n"
+      },
+      "output_sha256": "899e58663cd8763f24f0050be7b67c369e975822af950c43371d348ded913f66",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_random",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "hidden_validation_and_scale",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 7.735,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

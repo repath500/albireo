@@ -1,0 +1,137 @@
+{
+  "task": "reconcile",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\nreconcile.py\n```\n\n```python\n\"\"\"Three-way merge of edit lists in base coordinates.\"\"\"\n\n\ndef _validate(base, edits):\n    prev_end = 0\n    prev_start = -1\n    n = len(base)\n    for ed in edits:\n        start, end, repl = ed\n        if not (0 <= start <= end <= n):\n            raise ValueError(\"edit out of range\")\n        if start <= prev_start and prev_start != -1 or start < prev_start:\n            raise ValueError(\"starts not strictly increasing\")\n        if start < prev_end:\n            raise ValueError(\"overlapping edits\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflict(a, b):\n    sa, ea, _ = a\n    sb, eb, _ = b\n    a_ins = sa == ea\n    b_ins = sb == eb\n    if a_ins and b_ins:\n        return sa == sb\n    if a_ins:\n        return sb < sa < eb\n    if b_ins:\n        return sa < sb < ea\n    return max(sa, sb) < min(ea, eb)\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sorted edit lists against *base*.\n\n    Raises ValueError on invalid input or conflicting edits.\n    Returns a new list of (start, end, replacement_list) tuples.\n    \"\"\"\n    _validate(base, left)\n    _validate(base, right)\n\n    out = []\n    i = j = 0\n    nl, nr = len(left), len(right)\n    while i < nl and j < nr:\n        a = left[i]\n        b = right[j]\n        if a == b:\n            out.append((a[0], a[1], list(a[2])))\n            i += 1\n            j += 1\n            continue\n        if _conflict(a, b):\n            raise ValueError(\"conflicting edits\")\n        if a[0] < b[0] or (a[0] == b[0] and a[1] == a[0]):\n            out.append((a[0], a[1], list(a[2])))\n            i += 1\n        else:\n            out.append((b[0], b[1], list(b[2])))\n            j += 1\n    while i < nl:\n        a = left[i]\n        out.append((a[0], a[1], list(a[2])))\n        i += 1\n    while j < nr:\n        b = right[j]\n        out.append((b[0], b[1], list(b[2])))\n        j += 1\n    return out\n```\n\nNotes on semantics:\n\n- **Validation**: each side must satisfy `0 <= start <= end <= len(base)`, strictly increasing starts, and no overlap (next start `>=` previous end). Violations raise `ValueError`.\n- **Identical edits** (same start, end, and replacement list) on both sides are emitted once.\n- **Span/span**: conflict when interiors strictly overlap (`max(start) < min(end)`).\n- **Insertion/span**: conflict only when the insertion point is strictly inside the span; at either endpoint it is ordered by position — an insertion at a span's start precedes the span, one at its end follows it.\n- **Insertion/insertion**: conflict only at identical positions (different edits).\n- Output replacement lists are copies, so the inputs are never mutated; ordering is by start, insertions before spans at equal starts. The loop advances at least one pointer per iteration with an O(1) conflict check, giving linear time in edits plus output size.",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697196-gvZg1Wwkso4OoqA1LVVV",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 290,
+        "completion_tokens": 2505,
+        "total_tokens": 2795,
+        "cost": 0.011428,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.011428,
+          "upstream_inference_prompt_cost": 0.000406,
+          "upstream_inference_completions_cost": 0.011022
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1741,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 6.728,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "8662aaa2c2183decb815167ae955e97a7fb45be2efe0f8cbc7fc4abf0214b402",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nreconcile.py\n```\n\n```python\n\"\"\"Three-way merge of edit lists in base coordinates.\"\"\"\n\n\ndef _validate(base, edits):\n    prev_start = -1\n    prev_end = 0\n    n = len(base)\n    for ed in edits:\n        start, end, repl = ed\n        if not (0 <= start <= end <= n):\n            raise ValueError(\"edit out of range\")\n        if start <= prev_start:\n            raise ValueError(\"starts not strictly increasing\")\n        if start < prev_end:\n            raise ValueError(\"overlapping edits\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflict(a, b):\n    sa, ea, _ = a\n    sb, eb, _ = b\n    a_ins = sa == ea\n    b_ins = sb == eb\n    if a_ins and b_ins:\n        return sa == sb\n    if a_ins:\n        return sb < sa < eb\n    if b_ins:\n        return sa < sb < ea\n    return max(sa, sb) < min(ea, eb)\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sorted edit lists against *base*.\n\n    Raises ValueError on invalid input or conflicting edits.\n    Returns a new list of (start, end, replacement_list) tuples.\n    \"\"\"\n    _validate(base, left)\n    _validate(base, right)\n\n    out = []\n    i = j = 0\n    nl, nr = len(left), len(right)\n    while i < nl and j < nr:\n        a = left[i]\n        b = right[j]\n        if a == b:\n            out.append((a[0], a[1], list(a[2])))\n            i += 1\n            j += 1\n            continue\n        if _conflict(a, b):\n            raise ValueError(\"conflicting edits\")\n        if a[0] < b[0] or (a[0] == b[0] and a[1] == a[0]):\n            out.append((a[0], a[1], list(a[2])))\n            i += 1\n        else:\n            out.append((b[0], b[1], list(b[2])))\n            j += 1\n    while i < nl:\n        a = left[i]\n        out.append((a[0], a[1], list(a[2])))\n        i += 1\n    while j < nr:\n        b = right[j]\n        out.append((b[0], b[1], list(b[2])))\n        j += 1\n    return out\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697203-Ba2uyDk851NskQwLtIe1",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1094,
+        "completion_tokens": 547,
+        "total_tokens": 1641,
+        "cost": 0.00364656,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00364656,
+          "upstream_inference_prompt_cost": 0.00123976,
+          "upstream_inference_completions_cost": 0.0024068
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.247,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "68c7a5dee45982ee925f6fa7b6c67c5dbeb94fca21dfc4f3e9cba45db77a1440",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 7.977,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

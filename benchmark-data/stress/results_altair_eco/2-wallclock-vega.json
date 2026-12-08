@@ -1,0 +1,67 @@
+{
+  "task": "wallclock",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python wallclock.py\nfrom datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n\ndef _validate_int_set(values, name, low, high):\n    try:\n        iterator = iter(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of integers\") from None\n\n    result = set()\n    for value in iterator:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if value < low or value > high:\n            raise ValueError(f\"{name} contains an out-of-range value\")\n        result.add(value)\n\n    if not result:\n        raise ValueError(f\"{name} must not be empty\")\n\n    return result\n\n\ndef next_run(zone, after, weekdays, minutes):\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be a valid IANA time zone name\")\n\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, TypeError):\n        raise ValueError(\"invalid IANA time zone\") from None\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be an aware datetime\")\n    if after.tzinfo is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    try:\n        if after.utcoffset() is None:\n            raise ValueError(\"after must be an aware datetime\")\n    except Exception:\n        raise ValueError(\"after must be an aware datetime\") from None\n\n    allowed_weekdays = _validate_int_set(weekdays, \"weekdays\", 0, 6)\n    allowed_minutes = _validate_int_set(minutes, \"minutes\", 0, 1439)\n\n    after_utc = after.astimezone(timezone.utc)\n    local_after = after_utc.astimezone(tz)\n    base_date = local_after.date()\n\n    best = None\n\n    def consider_date(local_date):\n        nonlocal best\n\n        if local_date.weekday() not in allowed_weekdays:\n            return\n\n        for minute in allowed_minutes:\n            hour, minute_of_hour = divmod(minute, 60)\n            naive_local = datetime(\n                local_date.year,\n                local_date.month,\n                local_date.day,\n                hour,\n                minute_of_hour,\n            )\n\n            for fold in (0, 1):\n                aware_local = naive_local.replace(tzinfo=tz, fold=fold)\n                candidate_utc = aware_local.astimezone(timezone.utc)\n\n                round_trip = candidate_utc.astimezone(tz).replace(tzinfo=None)\n                if round_trip != naive_local:\n                    continue\n\n                if candidate_utc > after_utc:\n                    if best is None or candidate_utc < best:\n                        best = candidate_utc\n\n    for delta_days in range(-2, 16):\n        consider_date(base_date + timedelta(days=delta_days))\n\n    if best is None:\n        # A weekly schedule must normally have an occurrence within the\n        # initial window. This wider fallback keeps the function robust for\n        # extreme zone transitions.\n        for delta_days in range(16, 367):\n            consider_date(base_date + timedelta(days=delta_days))\n            if best is not None:\n                break\n\n    if best is None:\n        raise ValueError(\"no occurrence found\")\n\n    return best\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697121-sEWwzhGDTK1dV8KMupnD",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 11229,
+        "total_tokens": 11597,
+        "cost": 0.00564026,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00564026,
+          "upstream_inference_prompt_cost": 2.576e-05,
+          "upstream_inference_completions_cost": 0.0056145
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 10492,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 47.606,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "from datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n\ndef _validate_int_set(values, name, low, high):\n    try:\n        iterator = iter(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of integers\") from None\n\n    result = set()\n    for value in iterator:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if value < low or value > high:\n            raise ValueError(f\"{name} contains an out-of-range value\")\n        result.add(value)\n\n    if not result:\n        raise ValueError(f\"{name} must not be empty\")\n\n    return result\n\n\ndef next_run(zone, after, weekdays, minutes):\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be a valid IANA time zone name\")\n\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, TypeError):\n        raise ValueError(\"invalid IANA time zone\") from None\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be an aware datetime\")\n    if after.tzinfo is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    try:\n        if after.utcoffset() is None:\n            raise ValueError(\"after must be an aware datetime\")\n    except Exception:\n        raise ValueError(\"after must be an aware datetime\") from None\n\n    allowed_weekdays = _validate_int_set(weekdays, \"weekdays\", 0, 6)\n    allowed_minutes = _validate_int_set(minutes, \"minutes\", 0, 1439)\n\n    after_utc = after.astimezone(timezone.utc)\n    local_after = after_utc.astimezone(tz)\n    base_date = local_after.date()\n\n    best = None\n\n    def consider_date(local_date):\n        nonlocal best\n\n        if local_date.weekday() not in allowed_weekdays:\n            return\n\n        for minute in allowed_minutes:\n            hour, minute_of_hour = divmod(minute, 60)\n            naive_local = datetime(\n                local_date.year,\n                local_date.month,\n                local_date.day,\n                hour,\n                minute_of_hour,\n            )\n\n            for fold in (0, 1):\n                aware_local = naive_local.replace(tzinfo=tz, fold=fold)\n                candidate_utc = aware_local.astimezone(timezone.utc)\n\n                round_trip = candidate_utc.astimezone(tz).replace(tzinfo=None)\n                if round_trip != naive_local:\n                    continue\n\n                if candidate_utc > after_utc:\n                    if best is None or candidate_utc < best:\n                        best = candidate_utc\n\n    for delta_days in range(-2, 16):\n        consider_date(base_date + timedelta(days=delta_days))\n\n    if best is None:\n        # A weekly schedule must normally have an occurrence within the\n        # initial window. This wider fallback keeps the function robust for\n        # extreme zone transitions.\n        for delta_days in range(16, 367):\n            consider_date(base_date + timedelta(days=delta_days))\n            if best is not None:\n                break\n\n    if best is None:\n        raise ValueError(\"no occurrence found\")\n\n    return best\n"
+      },
+      "output_sha256": "8fdc8017bf5684dc907efff2569988291516a2e1c6c312ed959694f38b275eed",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 47.956,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

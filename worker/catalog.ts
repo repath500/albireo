@@ -179,16 +179,22 @@ export const PAIRS: Record<string, FusionPair> = {
 export interface SidekickPolicy {
   /** Upper bound on output tokens for a Sidekick turn; lowers the client's value, never raises it. */
   maxOutputTokens: number;
+  /** When the client's own cap is below this, the Sidekick would truncate, so the turn goes to the Lead. */
+  minOutputTokens?: number;
   /** Deadline for a Sidekick turn: whole body when not streaming, response headers when streaming. */
   timeoutMs: number;
   /** OpenRouter provider routing preferences for this Sidekick model. */
   provider?: Record<string, unknown>;
 }
 
-export const DEFAULT_SIDEKICK_POLICY: SidekickPolicy = { maxOutputTokens: 20480, timeoutMs: 120_000 };
+// The default only bounds runaway output. Particle-1 legitimately writes 17k to 20k tokens on hard tasks
+// (8 Dec Altair run: a 20,480 cap truncated 4 of its answers, which then had to fall back to the Lead).
+export const DEFAULT_SIDEKICK_POLICY: SidekickPolicy = { maxOutputTokens: 32768, timeoutMs: 120_000 };
 
 export const SIDEKICK_POLICIES: Record<string, Partial<SidekickPolicy>> = {
   "qwen/qwen4-35b-a3b": {
+    // A passing Qwen answer used up to 18,516 tokens; runaway calls hit 24,576 with reasoning only.
+    maxOutputTokens: 20480,
     provider: {
       // Alibaba (first party) passed 2 of 3 graded tasks. Morph (2 calls: 218 s and 227 s, one hit the
       // output cap) and AkashML (2 calls: returned no reasoning despite medium effort) failed all 4.
@@ -198,6 +204,11 @@ export const SIDEKICK_POLICIES: Record<string, Partial<SidekickPolicy>> = {
     },
   },
 };
+
+// Particle-1 reasons at length: 7k to 22k output tokens on hard tasks. Under a small client cap it always
+// truncates (live test: max_tokens 2000 hit the limit twice), so it is skipped there.
+SIDEKICK_POLICIES["particle-ai/particle-1"] = { minOutputTokens: 8192 };
+SIDEKICK_POLICIES["particle-ai/particle-1:free"] = { minOutputTokens: 8192 };
 
 export function sidekickPolicy(model: string): SidekickPolicy {
   return { ...DEFAULT_SIDEKICK_POLICY, ...(SIDEKICK_POLICIES[model] || {}) };

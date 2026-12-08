@@ -157,6 +157,54 @@ def gen_rows():
     return "\n".join(rows)
 
 
+
+# ---------- Hard-task stress runs (bench/vega_stress harness) ----------
+STRESS_RUNS = [
+    ("results_vega_stress", "Vega, as shipped", "Sonnet 5.5 alone", "Vega · Balanced"),
+    ("results_vega_stress_tuned", "Vega, Sidekick limits and fallback", "Sonnet 5.5 alone", "Vega · Balanced"),
+    ("results_vega_stress_tuned2", "Vega, plus first-turn routing", "Sonnet 5.5 alone", "Vega · Balanced"),
+    ("results_altair_eco", "Altair, Sidekick capped at 20,480 tokens", "GLM 5.4 alone", "Altair · Eco"),
+    ("results_altair_eco_v2", "Altair, per-model Sidekick cap", "GLM 5.4 alone", "Altair · Eco"),
+]
+
+
+def stress_rows():
+    rows = []
+    for folder, label, base_label, pair_label in STRESS_RUNS:
+        f = ROOT / folder / "summary.json"
+        if not f.exists():
+            continue
+        rep = json.loads(f.read_text())
+        so, fu = rep["summary"]["solo"], rep["summary"]["vega"]
+        fb = fu.get("sidekick_fallbacks")
+        if fb is None:  # older summaries: count in-request handoffs from each case's recorded routes
+            fb = sum(rt == "sidekick_fallback" for c in rep["cases"] if c["arm"] == "vega" for rt in c["route"])
+        handoffs = f'{fu["escalations"]} escalations' + (f', {fb} fallbacks' if fb else "")
+        def cpp(a):
+            return money(a["cost_per_pass_usd"], 4) if a.get("cost_per_pass_usd") else "n/a"
+        better = fu["passed"] > so["passed"] or (fu["passed"] == so["passed"] and (fu.get("cost_per_pass_usd") or 9) < (so.get("cost_per_pass_usd") or 0))
+        rows.append(f'''<tr>
+<th scope="row">{e(label)}<em>{e(rep["started_utc"][:16].replace("T", " "))} UTC · <a class="link" href="benchmark-data/stress/{folder}/summary.json">summary</a></em></th>
+<td><b>{so["passed"]}/{so["cases"]}</b><em>{e(base_label)}</em></td>
+<td class="n">{cpp(so)}<em>{so["median_task_seconds"]:.0f} s median</em></td>
+<td class="{'is-win' if better else ''}"><b>{fu["passed"]}/{fu["cases"]}</b><em>{e(pair_label)} · {handoffs}</em></td>
+<td class="n">{cpp(fu)}<em>{fu["median_task_seconds"]:.0f} s median</em></td>
+</tr>''')
+    return "\n".join(rows)
+
+
+def copy_stress_data():
+    import shutil as _sh
+    dest = SITE / "benchmark-data" / "stress"
+    if dest.exists():
+        _sh.rmtree(dest)
+    dest.mkdir(parents=True)
+    for folder, *_ in STRESS_RUNS:
+        if (ROOT / folder).exists():
+            _sh.copytree(ROOT / folder, dest / folder)
+    _sh.copytree(ROOT / "vega_stress", dest / "harness", ignore=_sh.ignore_patterns("__pycache__"))
+
+ALT = json.loads((ROOT / "results_altair_eco_v2" / "summary.json").read_text())["summary"]
 scale_a = max(SA["total_tokens"], FA["total_tokens"])
 run_date = A["date"].replace("T", " ").replace("Z", " UTC")
 
@@ -186,7 +234,7 @@ page = f'''<!doctype html>
       <div><dt>Cost per passed task</dt><dd>{money(FA["per_pass"], 5)}<em>vs {money(SA["per_pass"], 5)}</em></dd></div>
       <div><dt>Input read from cache</dt><dd>{FA["cache_pct"]:.1f}%<em>vs {SA["cache_pct"]:.1f}%</em></dd></div>
     </dl>
-    <div class="bm-hero__links"><a class="btn btn--primary" href="#verify">Rerun it yourself<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="link" href="benchmark-data/results_sol_luna.json">Raw results (JSON)</a></div>
+    <div class="bm-hero__links"><a class="btn btn--primary" href="#verify">Rerun it yourself<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="link" href="#stress">Hard-task stress tests</a><a class="link" href="benchmark-data/results_sol_luna.json">Raw results (JSON)</a></div>
   </div>
 </section>
 
@@ -385,6 +433,30 @@ curl https://openrouter.ai/api/v1/generation?id=<span class="k">gen-…</span> \
   </div>
 </section>
 
+<section class="bm-sec" id="stress">
+  <div class="wrap">
+    <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>hard-task stress tests</p>
+    <h2>Eight harder tasks, held-out tests, five runs</h2>
+    <p class="bm-intro">Multi-file Python tasks: stream decoding, dependency backtracking, daylight-saving gaps, three-way merges, async singleflight, SQLite transactions, external sorting and event replay. Each answer runs in an offline Docker sandbox against public checks, which can trigger one retry, and held-out checks, which only score. Two repeats per task, a 24,576-token cap and medium reasoning in both arms. The pair runs through the Albireo gateway code itself.</p>
+    <div class="bm-table-wrap">
+      <table class="bm-table bm-table--stress">
+        <thead><tr><th scope="col">Run</th><th scope="col">Model alone</th><th scope="col">Cost per pass</th><th scope="col">Fusion pair</th><th scope="col">Cost per pass</th></tr></thead>
+        <tbody>
+{stress_rows()}
+        </tbody>
+      </table>
+    </div>
+    <div class="bm-split bm-split--notes">
+      <div class="bm-prose">
+        <p><strong>Vega</strong> exposed gateway faults we have since fixed: a moderation block on the Sidekick failed a task outright, slow hosts ran for four minutes, and hard first prompts went to a Sidekick that solved 5 of 19 alone. After the fixes Vega passes 16/16, but on these single-shot tasks it now routes every first turn to Sonnet, so it shows no saving here. Vega's savings are meant to come from multi-turn agent loops, which this test does not run.</p>
+      </div>
+      <div class="bm-prose">
+        <p><strong>Altair</strong> runs on the Eco dial, so the Particle-1 Sidekick answers first and GLM 5.4 takes over on a failure. Many of GLM's own misses were formatting: it wrote file names as code comments instead of fence labels, which the harness rejects in both arms. Read the GLM baseline with that in mind. The cost of Altair's result is time: Particle-1 writes {ALT["vega"]["completion_tokens"] // max(1, ALT["vega"]["sidekick_calls"]):,} tokens per answer on average, mostly reasoning, so the median Altair task took {ALT["vega"]["median_task_seconds"]:.0f} s against {ALT["solo"]["median_task_seconds"]:.0f} s for GLM alone. Full per-call records, generated code and test results are in the <a class="link" href="benchmark-data/stress/harness/README.md">stress harness</a> folder and each run's data.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="bm-sec" id="limits">
   <div class="wrap"><div class="bm-split">
     <div>
@@ -414,6 +486,7 @@ data = SITE / "benchmark-data"
 data.mkdir(exist_ok=True)
 for f in ("run_sol_luna_bench.py", "results_sol_luna.json", "results_inkling.json", "run_inkling_bench.py", "make_benchmark_page.py"):
     shutil.copy2(ROOT / f, data / f)
+copy_stress_data()
 print("wrote site/src/benchmark.html")
 for k, s in (("Solo A", SA), ("Fusion A", FA), ("Solo B", SB), ("Fusion B", FB)):
     print(k, {x: (round(s[x], 6) if isinstance(s[x], float) else s[x]) for x in ("calls", "prompt", "cached", "completion", "reasoning", "billed", "list_with_cache", "cache_saved", "passed", "capped")})

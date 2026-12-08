@@ -1,0 +1,67 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python\ndef resolve(index, roots):\n    import sys\n\n    # The resolver is recursive over the number of packages that become required.\n    try:\n        needed = len(index) + len(roots) + 100\n        if needed > sys.getrecursionlimit():\n            sys.setrecursionlimit(needed)\n    except Exception:\n        pass\n\n    def version_ok(version, bounds):\n        low, high = bounds\n        return (low is None or version >= low) and (high is None or version < high)\n\n    def intersect(old_bounds, new_bounds):\n        old_low, old_high = old_bounds\n        new_low, new_high = new_bounds\n\n        if old_low is None:\n            low = new_low\n        elif new_low is None:\n            low = old_low\n        else:\n            low = max(old_low, new_low)\n\n        if old_high is None:\n            high = new_high\n        elif new_high is None:\n            high = old_high\n        else:\n            high = min(old_high, new_high)\n\n        return low, high\n\n    initial_constraints = {}\n    initial_required = set()\n\n    for name, interval in roots.items():\n        low, high = interval\n        if name in initial_constraints:\n            initial_constraints[name] = intersect(\n                initial_constraints[name], (low, high)\n            )\n        else:\n            initial_constraints[name] = (low, high)\n        initial_required.add(name)\n\n    def solve(assignments, constraints, required):\n        # All constraints discovered so far must still allow every assigned version.\n        for package, version in assignments.items():\n            if not version_ok(version, constraints.get(package, (None, None))):\n                return None\n\n        unassigned = [p for p in required if p not in assignments]\n\n        # Prune immediately if any required package has an empty domain.\n        for package in unassigned:\n            versions = index.get(package)\n            if not versions:\n                return None\n\n            bounds = constraints.get(package, (None, None))\n            if not any(version_ok(version, bounds) for version in versions):\n                return None\n\n        if not unassigned:\n            return dict(assignments)\n\n        package = min(unassigned)\n        bounds = constraints.get(package, (None, None))\n\n        candidate_versions = [\n            version\n            for version in index[package]\n            if version_ok(version, bounds)\n        ]\n        candidate_versions.sort(reverse=True)\n\n        for version in candidate_versions:\n            new_assignments = dict(assignments)\n            new_assignments[package] = version\n\n            new_constraints = dict(constraints)\n            new_required = set(required)\n\n            conflict = False\n\n            for dependency, interval in index[package].get(version, {}).items():\n                if dependency in new_constraints:\n                    new_constraints[dependency] = intersect(\n                        new_constraints[dependency], interval\n                    )\n                else:\n                    new_constraints[dependency] = interval\n\n                new_required.add(dependency)\n\n                if dependency in new_assignments:\n                    assigned_version = new_assignments[dependency]\n                    if not version_ok(\n                        assigned_version, new_constraints[dependency]\n                    ):\n                        conflict = True\n                        break\n\n            if conflict:\n                continue\n\n            result = solve(\n                new_assignments, new_constraints, new_required\n            )\n            if result is not None:\n                return result\n\n        return None\n\n    result = solve({}, dict(initial_constraints), set(initial_required))\n    if result is None:\n        raise ValueError(\"package constraints are unsatisfiable\")\n\n    return result\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697075-BBSZYaOeY71EbjqY3E8Q",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 357,
+        "completion_tokens": 10516,
+        "total_tokens": 10873,
+        "cost": 0.00528299,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00528299,
+          "upstream_inference_prompt_cost": 2.499e-05,
+          "upstream_inference_completions_cost": 0.005258
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9718,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 38.25,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "def resolve(index, roots):\n    import sys\n\n    # The resolver is recursive over the number of packages that become required.\n    try:\n        needed = len(index) + len(roots) + 100\n        if needed > sys.getrecursionlimit():\n            sys.setrecursionlimit(needed)\n    except Exception:\n        pass\n\n    def version_ok(version, bounds):\n        low, high = bounds\n        return (low is None or version >= low) and (high is None or version < high)\n\n    def intersect(old_bounds, new_bounds):\n        old_low, old_high = old_bounds\n        new_low, new_high = new_bounds\n\n        if old_low is None:\n            low = new_low\n        elif new_low is None:\n            low = old_low\n        else:\n            low = max(old_low, new_low)\n\n        if old_high is None:\n            high = new_high\n        elif new_high is None:\n            high = old_high\n        else:\n            high = min(old_high, new_high)\n\n        return low, high\n\n    initial_constraints = {}\n    initial_required = set()\n\n    for name, interval in roots.items():\n        low, high = interval\n        if name in initial_constraints:\n            initial_constraints[name] = intersect(\n                initial_constraints[name], (low, high)\n            )\n        else:\n            initial_constraints[name] = (low, high)\n        initial_required.add(name)\n\n    def solve(assignments, constraints, required):\n        # All constraints discovered so far must still allow every assigned version.\n        for package, version in assignments.items():\n            if not version_ok(version, constraints.get(package, (None, None))):\n                return None\n\n        unassigned = [p for p in required if p not in assignments]\n\n        # Prune immediately if any required package has an empty domain.\n        for package in unassigned:\n            versions = index.get(package)\n            if not versions:\n                return None\n\n            bounds = constraints.get(package, (None, None))\n            if not any(version_ok(version, bounds) for version in versions):\n                return None\n\n        if not unassigned:\n            return dict(assignments)\n\n        package = min(unassigned)\n        bounds = constraints.get(package, (None, None))\n\n        candidate_versions = [\n            version\n            for version in index[package]\n            if version_ok(version, bounds)\n        ]\n        candidate_versions.sort(reverse=True)\n\n        for version in candidate_versions:\n            new_assignments = dict(assignments)\n            new_assignments[package] = version\n\n            new_constraints = dict(constraints)\n            new_required = set(required)\n\n            conflict = False\n\n            for dependency, interval in index[package].get(version, {}).items():\n                if dependency in new_constraints:\n                    new_constraints[dependency] = intersect(\n                        new_constraints[dependency], interval\n                    )\n                else:\n                    new_constraints[dependency] = interval\n\n                new_required.add(dependency)\n\n                if dependency in new_assignments:\n                    assigned_version = new_assignments[dependency]\n                    if not version_ok(\n                        assigned_version, new_constraints[dependency]\n                    ):\n                        conflict = True\n                        break\n\n            if conflict:\n                continue\n\n            result = solve(\n                new_assignments, new_constraints, new_required\n            )\n            if result is not None:\n                return result\n\n        return None\n\n    result = solve({}, dict(initial_constraints), set(initial_required))\n    if result is None:\n        raise ValueError(\"package constraints are unsatisfiable\")\n\n    return result\n"
+      },
+      "output_sha256": "f87fb7923bba1d962fd6333c656b816f5f7c7e588344b628a26719210cc45588",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 38.574,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

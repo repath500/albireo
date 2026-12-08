@@ -1,0 +1,1481 @@
+{
+  "started_utc": "2026-12-08T02:38:16.436208+00:00",
+  "finished_utc": "2026-12-08T02:44:26.203958+00:00",
+  "gateway_site_commit": "613126d7d6dcf4cda9fb092877acf6a3b5c36a3d",
+  "gateway": "Cloudflare Worker handler, run locally with stub D1 bindings",
+  "baseline": "z-ai/glm-5.4",
+  "pair": "albireo/altair",
+  "sidekick": "particle-ai/particle-1",
+  "effort": "medium",
+  "dial": "eco",
+  "cap": 24576,
+  "sandbox_seconds": 20,
+  "image": "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+  "rounds": 2,
+  "jobs": 4,
+  "seed": 801626,
+  "summary": {
+    "solo": {
+      "cases": 16,
+      "scored": 16,
+      "passed": 5,
+      "pass_at_1": 2,
+      "recovered_on_retry": 3,
+      "escalations": 0,
+      "escalation_recoveries": 0,
+      "calls": 27,
+      "lead_calls": 27,
+      "sidekick_calls": 0,
+      "sidekick_fallbacks": 0,
+      "reached_output_limit": 0,
+      "prompt_tokens": 19859,
+      "completion_tokens": 36958,
+      "reasoning_tokens": 14712,
+      "cache_read_tokens": 5120,
+      "upstream_cost_usd": 0.18306948,
+      "cost_per_pass_usd": 0.0366139,
+      "median_task_seconds": 7.21
+    },
+    "vega": {
+      "cases": 16,
+      "scored": 16,
+      "passed": 13,
+      "pass_at_1": 12,
+      "recovered_on_retry": 1,
+      "escalations": 2,
+      "escalation_recoveries": 0,
+      "calls": 19,
+      "lead_calls": 4,
+      "sidekick_calls": 15,
+      "sidekick_fallbacks": 1,
+      "reached_output_limit": 0,
+      "prompt_tokens": 10359,
+      "completion_tokens": 259955,
+      "reasoning_tokens": 239996,
+      "cache_read_tokens": 1024,
+      "upstream_cost_usd": 0.19101974,
+      "cost_per_pass_usd": 0.01469383,
+      "median_task_seconds": 70.403
+    }
+  },
+  "cases": [
+    {
+      "task_id": "eventlog",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "eventlog",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "eventlog",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "eventlog",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_sidekick",
+        "stumble_escalation"
+      ],
+      "escalated": true,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_two_writers",
+              "exception": "sqlite3.OperationalError: database is locked"
+            }
+          ],
+          "passed_count": 2,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": false,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_two_writers",
+              "exception": "sqlite3.OperationalError: database is locked"
+            }
+          ],
+          "passed_count": 2,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_durable",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "public_rollback",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_durable",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "public_rollback",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_integer_and_zero",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_outer_transaction",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_two_writers",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_integer_and_zero",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_outer_transaction",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_two_writers",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_dedupe",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "public_touching",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_dedupe",
+              "exception": "AssertionError"
+            },
+            {
+              "case": "public_touching",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_random",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_validation_and_scale",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_random",
+              "exception": "AssertionError"
+            },
+            {
+              "case": "hidden_validation_and_scale",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "boundary_sidekick",
+        "stumble_escalation"
+      ],
+      "escalated": true,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_dedupe",
+              "exception": "AssertionError"
+            },
+            {
+              "case": "public_touching",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_random",
+              "exception": "AssertionError"
+            },
+            {
+              "case": "hidden_validation_and_scale",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_dedupe",
+              "exception": "AssertionError"
+            },
+            {
+              "case": "public_touching",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_random",
+              "exception": "AssertionError"
+            },
+            {
+              "case": "hidden_validation_and_scale",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_generated",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 1,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_generated",
+              "exception": "AssertionError"
+            }
+          ],
+          "passed_count": 1,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_fanout",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "public_invalidation",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_cancellation",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_fail_retry",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_invalidation_chain",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 2,
+      "route": [
+        "sidekick_fallback",
+        "stumble_escalation"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_stability",
+              "exception": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmpfkchhrgx/run_o_8q0boo.jsonl'"
+            }
+          ],
+          "passed_count": 1,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_cleanup_on_errors",
+              "exception": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmpykk2g4fq/run_m4c1hmyc.jsonl'"
+            },
+            {
+              "case": "hidden_many_runs_and_open_limit",
+              "exception": "FileNotFoundError: [Errno 2] No such file or directory: '/tmp/tmpjb7bt4b2/run_itcgvdlu.jsonl'"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_fold_order",
+              "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+            },
+            {
+              "case": "public_gap",
+              "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_fold_order",
+              "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+            },
+            {
+              "case": "public_gap",
+              "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_oracle",
+              "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+            },
+            {
+              "case": "hidden_strict_and_invalid",
+              "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "hidden_oracle",
+              "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+            },
+            {
+              "case": "hidden_strict_and_invalid",
+              "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "submission_format",
+              "exception": "Expected one named Python fence per requested file."
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": false,
+      "attempts": 2,
+      "route": [
+        "solo",
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_fragmented",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "public_malformed",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 2,
+          "failures": [
+            {
+              "case": "public_fragmented",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "public_malformed",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_finish",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_limits",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_vector",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        },
+        {
+          "count": 3,
+          "failures": [
+            {
+              "case": "hidden_finish",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_limits",
+              "exception": "SyntaxError: invalid syntax"
+            },
+            {
+              "case": "hidden_vector",
+              "exception": "SyntaxError: invalid syntax"
+            }
+          ],
+          "passed_count": 0,
+          "verifier_exit_code": 1
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_sidekick"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "task": "eventlog",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 1118,
+  "calls": [
+    {
+      "text": "```python store.py\n\"\"\"In-memory state used while replaying an event log.\"\"\"\n\nfrom __future__ import annotations\n\nimport copy\nfrom dataclasses import dataclass\nfrom typing import Any, Mapping\n\n\n_MISSING = object()\n\n\n@dataclass(frozen=True)\nclass _EventRecord:\n    entity: str\n    seq: int\n    op: str\n    payload: Any\n\n\ndef _json_equal(left: Any, right: Any) -> bool:\n    \"\"\"Compare JSON values with JSON semantics.\n\n    Object key order is ignored, array order is significant, booleans are\n    distinct from numbers, and equal int/float values compare equal.\n    \"\"\"\n\n    if left is _MISSING or right is _MISSING:\n        return left is right\n\n    if isinstance(left, bool) or isinstance(right, bool):\n        return isinstance(left, bool) and isinstance(right, bool) and left == right\n\n    if isinstance(left, (int, float)) and isinstance(right, (int, float)):\n        return left == right\n\n    if left is None or right is None:\n        return left is None and right is None\n\n    if isinstance(left, str) or isinstance(right, str):\n        return isinstance(left, str) and isinstance(right, str) and left == right\n\n    if isinstance(left, list) or isinstance(right, list):\n        if not isinstance(left, list) or not isinstance(right, list):\n            return False\n        return len(left) == len(right) and all(\n            _json_equal(a, b) for a, b in zip(left, right)\n        )\n\n    if isinstance(left, dict) or isinstance(right, dict):\n        if not isinstance(left, dict) or not isinstance(right, dict):\n            return False\n        if len(left) != len(right):\n            return False\n        for key, value in left.items():\n            if key not in right:\n                return False\n            if not _json_equal(value, right[key]):\n                return False\n        return True\n\n    return type(left) is type(right) and left == right\n\n\ndef _merge_patch(target: Any, patch: Any) -> Any:\n    \"\"\"Apply JSON Merge Patch semantics, returning an independent value.\"\"\"\n\n    if isinstance(patch, dict):\n        if not isinstance(target, dict):\n            target = {}\n\n        for key, value in patch.items():\n            if value is None:\n                target.pop(key, None)\n            else:\n                target[key] = _merge_patch(target.get(key), value)\n\n        return target\n\n    return copy.deepcopy(patch)\n\n\nclass ReplayState:\n    \"\"\"Mutable in-memory state for one replay pass.\"\"\"\n\n    def __init__(self) -> None:\n        self._events: dict[str, _EventRecord] = {}\n        self._next_seq: dict[str, int] = {}\n        self._values: dict[str, Any] = {}\n\n    def apply(self, event: Mapping[str, Any]) -> None:\n        try:\n            event_id = event[\"event_id\"]\n            entity = event[\"entity\"]\n            seq = event[\"seq\"]\n            op = event[\"op\"]\n        except (KeyError, TypeError):\n            raise ValueError(\"invalid event\") from None\n\n        if not isinstance(event_id, str) or not isinstance(entity, str):\n            raise ValueError(\"invalid event identifiers\")\n        if not isinstance(seq, int) or isinstance(seq, bool) or seq < 1:\n            raise ValueError(\"invalid sequence number\")\n        if not isinstance(op, str):\n            raise ValueError(\"invalid operation\")\n\n        if op not in (\"put\", \"merge\", \"delete\"):\n            raise ValueError(f\"unknown operation: {op!r}\")\n\n        has_value = \"value\" in event\n        if op in (\"put\", \"merge\") and not has_value:\n            raise ValueError(f\"operation {op!r} requires a value\")\n\n        raw_payload = event[\"value\"] if has_value else _MISSING\n\n        existing = self._events.get(event_id)\n        if existing is not None:\n            same_event = (\n                existing.entity == entity\n                and existing.seq == seq\n                and existing.op == op\n                and _json_equal(existing.payload, raw_payload)\n            )\n            if not same_event:\n                raise ValueError(\"event_id reused with different event data\")\n            return\n\n        expected_seq = self._next_seq.get(entity, 1)\n        if seq != expected_seq:\n            raise ValueError(\"entity sequence gap or rewind\")\n\n        payload = copy.deepcopy(raw_payload) if has_value else _MISSING\n\n        if op == \"put\":\n            self._values[entity] = copy.deepcopy(payload)\n        elif op == \"merge\":\n            base = self._values.get(entity, {})\n            self._values[entity] = _merge_patch(base, payload)\n        else:  # delete\n            self._values.pop(entity, None)\n\n        self._next_seq[entity] = seq + 1\n        self._events[event_id] = _EventRecord(entity, seq, op, payload)\n\n    def snapshot(self) -> dict[str, dict]:\n        return {\n            entity: copy.deepcopy(value)\n            for entity, value in self._values.items()\n        }\n\n    def result(self) -> dict[str, dict]:\n        return self.snapshot()\n\n\n# Common alternate name for callers that need an explicit state object.\nInMemoryReplayState = ReplayState\n```\n\n```python eventlog.py\n\"\"\"Replay an event stream into the current entity values.\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any, Iterable\n\nfrom store import ReplayState\n\n\ndef replay(events: Iterable[dict[str, Any]]) -> dict[str, dict]:\n    state = ReplayState()\n    for event in events:\n        state.apply(event)\n    return state.snapshot()\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697086-qqlRtbtrvhV8yfHjVseh",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 471,
+        "completion_tokens": 12965,
+        "total_tokens": 13436,
+        "cost": 0.00651547,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00651547,
+          "upstream_inference_prompt_cost": 3.297e-05,
+          "upstream_inference_completions_cost": 0.0064825
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 11743,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 42.332,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "store.py": "\"\"\"In-memory state used while replaying an event log.\"\"\"\n\nfrom __future__ import annotations\n\nimport copy\nfrom dataclasses import dataclass\nfrom typing import Any, Mapping\n\n\n_MISSING = object()\n\n\n@dataclass(frozen=True)\nclass _EventRecord:\n    entity: str\n    seq: int\n    op: str\n    payload: Any\n\n\ndef _json_equal(left: Any, right: Any) -> bool:\n    \"\"\"Compare JSON values with JSON semantics.\n\n    Object key order is ignored, array order is significant, booleans are\n    distinct from numbers, and equal int/float values compare equal.\n    \"\"\"\n\n    if left is _MISSING or right is _MISSING:\n        return left is right\n\n    if isinstance(left, bool) or isinstance(right, bool):\n        return isinstance(left, bool) and isinstance(right, bool) and left == right\n\n    if isinstance(left, (int, float)) and isinstance(right, (int, float)):\n        return left == right\n\n    if left is None or right is None:\n        return left is None and right is None\n\n    if isinstance(left, str) or isinstance(right, str):\n        return isinstance(left, str) and isinstance(right, str) and left == right\n\n    if isinstance(left, list) or isinstance(right, list):\n        if not isinstance(left, list) or not isinstance(right, list):\n            return False\n        return len(left) == len(right) and all(\n            _json_equal(a, b) for a, b in zip(left, right)\n        )\n\n    if isinstance(left, dict) or isinstance(right, dict):\n        if not isinstance(left, dict) or not isinstance(right, dict):\n            return False\n        if len(left) != len(right):\n            return False\n        for key, value in left.items():\n            if key not in right:\n                return False\n            if not _json_equal(value, right[key]):\n                return False\n        return True\n\n    return type(left) is type(right) and left == right\n\n\ndef _merge_patch(target: Any, patch: Any) -> Any:\n    \"\"\"Apply JSON Merge Patch semantics, returning an independent value.\"\"\"\n\n    if isinstance(patch, dict):\n        if not isinstance(target, dict):\n            target = {}\n\n        for key, value in patch.items():\n            if value is None:\n                target.pop(key, None)\n            else:\n                target[key] = _merge_patch(target.get(key), value)\n\n        return target\n\n    return copy.deepcopy(patch)\n\n\nclass ReplayState:\n    \"\"\"Mutable in-memory state for one replay pass.\"\"\"\n\n    def __init__(self) -> None:\n        self._events: dict[str, _EventRecord] = {}\n        self._next_seq: dict[str, int] = {}\n        self._values: dict[str, Any] = {}\n\n    def apply(self, event: Mapping[str, Any]) -> None:\n        try:\n            event_id = event[\"event_id\"]\n            entity = event[\"entity\"]\n            seq = event[\"seq\"]\n            op = event[\"op\"]\n        except (KeyError, TypeError):\n            raise ValueError(\"invalid event\") from None\n\n        if not isinstance(event_id, str) or not isinstance(entity, str):\n            raise ValueError(\"invalid event identifiers\")\n        if not isinstance(seq, int) or isinstance(seq, bool) or seq < 1:\n            raise ValueError(\"invalid sequence number\")\n        if not isinstance(op, str):\n            raise ValueError(\"invalid operation\")\n\n        if op not in (\"put\", \"merge\", \"delete\"):\n            raise ValueError(f\"unknown operation: {op!r}\")\n\n        has_value = \"value\" in event\n        if op in (\"put\", \"merge\") and not has_value:\n            raise ValueError(f\"operation {op!r} requires a value\")\n\n        raw_payload = event[\"value\"] if has_value else _MISSING\n\n        existing = self._events.get(event_id)\n        if existing is not None:\n            same_event = (\n                existing.entity == entity\n                and existing.seq == seq\n                and existing.op == op\n                and _json_equal(existing.payload, raw_payload)\n            )\n            if not same_event:\n                raise ValueError(\"event_id reused with different event data\")\n            return\n\n        expected_seq = self._next_seq.get(entity, 1)\n        if seq != expected_seq:\n            raise ValueError(\"entity sequence gap or rewind\")\n\n        payload = copy.deepcopy(raw_payload) if has_value else _MISSING\n\n        if op == \"put\":\n            self._values[entity] = copy.deepcopy(payload)\n        elif op == \"merge\":\n            base = self._values.get(entity, {})\n            self._values[entity] = _merge_patch(base, payload)\n        else:  # delete\n            self._values.pop(entity, None)\n\n        self._next_seq[entity] = seq + 1\n        self._events[event_id] = _EventRecord(entity, seq, op, payload)\n\n    def snapshot(self) -> dict[str, dict]:\n        return {\n            entity: copy.deepcopy(value)\n            for entity, value in self._values.items()\n        }\n\n    def result(self) -> dict[str, dict]:\n        return self.snapshot()\n\n\n# Common alternate name for callers that need an explicit state object.\nInMemoryReplayState = ReplayState\n",
+        "eventlog.py": "\"\"\"Replay an event stream into the current entity values.\"\"\"\n\nfrom __future__ import annotations\n\nfrom typing import Any, Iterable\n\nfrom store import ReplayState\n\n\ndef replay(events: Iterable[dict[str, Any]]) -> dict[str, dict]:\n    state = ReplayState()\n    for event in events:\n        state.apply(event)\n    return state.snapshot()\n"
+      },
+      "output_sha256": "6c7118c6d1dae85e7cb80d13578c29c9e63319f9aa6e16acb6972f58b851dfba",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 42.661,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

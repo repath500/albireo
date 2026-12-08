@@ -1,0 +1,66 @@
+{
+  "task": "reconcile",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python reconcile.py\ndef _validate(n, edits):\n    out = []\n    prev_start = -1\n    prev_end = 0\n    for ed in edits:\n        s, e, rep = ed\n        if not (0 <= s <= e <= n):\n            raise ValueError(\"edit out of range\")\n        if s <= prev_start:\n            raise ValueError(\"starts not strictly increasing\")\n        if s < prev_end:\n            raise ValueError(\"overlapping edits\")\n        prev_start, prev_end = s, e\n        out.append((s, e, rep))\n    return out\n\n\ndef merge(base, left, right):\n    n = len(base)\n    L = _validate(n, left)\n    R = _validate(n, right)\n    res = []\n    pos = 0\n    cur_end = 0\n    i = j = 0\n    while i < len(L) or j < len(R):\n        if j >= len(R):\n            ed = L[i]; i += 1\n        elif i >= len(L):\n            ed = R[j]; j += 1\n        else:\n            a, b = L[i], R[j]\n            ka = (a[0], a[1] > a[0])\n            kb = (b[0], b[1] > b[0])\n            if ka == kb:\n                if a[1] == b[1] and list(a[2]) == list(b[2]):\n                    ed = a\n                    i += 1\n                    j += 1\n                else:\n                    raise ValueError(\"conflict\")\n            elif ka < kb:\n                ed = a; i += 1\n            else:\n                ed = b; j += 1\n        s, e, rep = ed\n        if s < cur_end:\n            raise ValueError(\"conflict\")\n        res.extend(base[pos:s])\n        res.extend(rep)\n        pos = e\n        if e > cur_end:\n            cur_end = e\n    res.extend(base[pos:])\n    return res\n```\n\nI haven't run this or called the verifier.\n\n`merge` validates each side first. It then walks both edit lists in order of start position, putting an insertion before a span that starts at the same place.\n\n- **Identical edits:** the same edit on both sides is applied once.\n- **Same start, different edits:** this raises `ValueError`. It covers two different insertions at one position and two different spans with the same start.\n- **Overlap with an earlier edit:** this also raises `ValueError`. An edit conflicts if its start is before the furthest end of any edit already applied. An insertion at a span's start or end is therefore allowed, and one strictly inside the span conflicts.\n\nIt runs in time linear in the edit count plus the output size. It doesn't modify its inputs.",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796691199-5vhJnPTg7NkQiTc32c7e",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 806,
+        "completion_tokens": 1917,
+        "total_tokens": 2723,
+        "cost": 0.020782,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.020782,
+          "upstream_inference_prompt_cost": 0.001612,
+          "upstream_inference_completions_cost": 0.01917
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1088,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 15.622,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "reconcile.py": "def _validate(n, edits):\n    out = []\n    prev_start = -1\n    prev_end = 0\n    for ed in edits:\n        s, e, rep = ed\n        if not (0 <= s <= e <= n):\n            raise ValueError(\"edit out of range\")\n        if s <= prev_start:\n            raise ValueError(\"starts not strictly increasing\")\n        if s < prev_end:\n            raise ValueError(\"overlapping edits\")\n        prev_start, prev_end = s, e\n        out.append((s, e, rep))\n    return out\n\n\ndef merge(base, left, right):\n    n = len(base)\n    L = _validate(n, left)\n    R = _validate(n, right)\n    res = []\n    pos = 0\n    cur_end = 0\n    i = j = 0\n    while i < len(L) or j < len(R):\n        if j >= len(R):\n            ed = L[i]; i += 1\n        elif i >= len(L):\n            ed = R[j]; j += 1\n        else:\n            a, b = L[i], R[j]\n            ka = (a[0], a[1] > a[0])\n            kb = (b[0], b[1] > b[0])\n            if ka == kb:\n                if a[1] == b[1] and list(a[2]) == list(b[2]):\n                    ed = a\n                    i += 1\n                    j += 1\n                else:\n                    raise ValueError(\"conflict\")\n            elif ka < kb:\n                ed = a; i += 1\n            else:\n                ed = b; j += 1\n        s, e, rep = ed\n        if s < cur_end:\n            raise ValueError(\"conflict\")\n        res.extend(base[pos:s])\n        res.extend(rep)\n        pos = e\n        if e > cur_end:\n            cur_end = e\n    res.extend(base[pos:])\n    return res\n"
+      },
+      "output_sha256": "2b1b80f95465dd1a3d4d7d5b0b2702a90b0c3372197c88ab6f4872c50201fca9",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 15.978,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

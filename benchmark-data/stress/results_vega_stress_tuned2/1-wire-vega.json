@@ -1,0 +1,67 @@
+{
+  "task": "wire",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 584,
+  "calls": [
+    {
+      "text": "```python wire.py\nimport struct\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n\ndef pack(payload, flags=0):\n    if isinstance(flags, bool) or not isinstance(flags, int) or not 0 <= flags <= 3:\n        raise ValueError(\"flags must be an integer in 0..3\")\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise TypeError(\"payload must be bytes\")\n    payload = bytes(payload)\n    n = len(payload)\n    if n > MAX_PAYLOAD:\n        raise ValueError(\"payload too large\")\n    length = bytearray()\n    while True:\n        b = n & 0x7F\n        n >>= 7\n        if n:\n            length.append(b | 0x80)\n        else:\n            length.append(b)\n            break\n    fb = bytes([flags])\n    crc = zlib.crc32(payload, zlib.crc32(fb)) & 0xFFFFFFFF\n    return bytes([MAGIC]) + fb + bytes(length) + payload + struct.pack(\">I\", crc)\n```\n\n```python decoder.py\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n_S_MAGIC, _S_FLAGS, _S_LEN, _S_BODY, _S_CRC = range(5)\n\n\nclass Decoder:\n    def __init__(self):\n        self._failed = False\n        self._closed = False\n        self._reset()\n\n    def _reset(self):\n        self._state = _S_MAGIC\n        self._flags = 0\n        self._len = 0\n        self._shift = 0\n        self._nlen = 0\n        self._body = bytearray()\n        self._crc = 0\n        self._crcbytes = bytearray()\n\n    def _fail(self, msg):\n        self._failed = True\n        self._body = bytearray()\n        raise ValueError(msg)\n\n    def feed(self, data):\n        if self._failed:\n            raise ValueError(\"decoder failed\")\n        if self._closed:\n            raise ValueError(\"decoder closed\")\n        try:\n            data = bytes(data)\n        except Exception:\n            raise TypeError(\"feed requires bytes-like data\")\n        out = []\n        i = 0\n        n = len(data)\n        while i < n:\n            st = self._state\n            if st == _S_BODY:\n                take = min(self._len - len(self._body), n - i)\n                chunk = data[i:i + take]\n                i += take\n                self._body += chunk\n                self._crc = zlib.crc32(chunk, self._crc)\n                if len(self._body) == self._len:\n                    self._state = _S_CRC\n                continue\n            b = data[i]\n            i += 1\n            if st == _S_MAGIC:\n                if b != MAGIC:\n                    self._fail(\"bad magic\")\n                self._state = _S_FLAGS\n            elif st == _S_FLAGS:\n                if b > 3:\n                    self._fail(\"bad flags\")\n                self._flags = b\n                self._crc = zlib.crc32(bytes([b]))\n                self._state = _S_LEN\n            elif st == _S_LEN:\n                self._nlen += 1\n                if b == 0 and self._nlen > 1:\n                    self._fail(\"non-canonical length\")\n                self._len |= (b & 0x7F) << self._shift\n                self._shift += 7\n                if self._len > MAX_PAYLOAD:\n                    self._fail(\"length too large\")\n                if b & 0x80:\n                    if self._nlen >= 3:\n                        self._fail(\"length too long\")\n                else:\n                    self._state = _S_BODY if self._len else _S_CRC\n            else:  # CRC\n                self._crcbytes.append(b)\n                if len(self._crcbytes) == 4:\n                    if int.from_bytes(self._crcbytes, \"big\") != (self._crc & 0xFFFFFFFF):\n                        self._fail(\"crc mismatch\")\n                    out.append((self._flags, bytes(self._body)))\n                    self._reset()\n        return out\n\n    def finish(self):\n        if self._failed:\n            raise ValueError(\"decoder failed\")\n        if self._closed:\n            return None\n        if self._state != _S_MAGIC:\n            self._fail(\"incomplete frame\")\n        self._closed = True\n        return None\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796695121-p9llsG2CGbG1Gxw1Hm5i",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 807,
+        "completion_tokens": 2105,
+        "total_tokens": 2912,
+        "cost": 0.022664,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.022664,
+          "upstream_inference_prompt_cost": 0.001614,
+          "upstream_inference_completions_cost": 0.02105
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 678,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 12.768,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wire.py": "import struct\nimport zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n\ndef pack(payload, flags=0):\n    if isinstance(flags, bool) or not isinstance(flags, int) or not 0 <= flags <= 3:\n        raise ValueError(\"flags must be an integer in 0..3\")\n    if not isinstance(payload, (bytes, bytearray, memoryview)):\n        raise TypeError(\"payload must be bytes\")\n    payload = bytes(payload)\n    n = len(payload)\n    if n > MAX_PAYLOAD:\n        raise ValueError(\"payload too large\")\n    length = bytearray()\n    while True:\n        b = n & 0x7F\n        n >>= 7\n        if n:\n            length.append(b | 0x80)\n        else:\n            length.append(b)\n            break\n    fb = bytes([flags])\n    crc = zlib.crc32(payload, zlib.crc32(fb)) & 0xFFFFFFFF\n    return bytes([MAGIC]) + fb + bytes(length) + payload + struct.pack(\">I\", crc)\n",
+        "decoder.py": "import zlib\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n\n_S_MAGIC, _S_FLAGS, _S_LEN, _S_BODY, _S_CRC = range(5)\n\n\nclass Decoder:\n    def __init__(self):\n        self._failed = False\n        self._closed = False\n        self._reset()\n\n    def _reset(self):\n        self._state = _S_MAGIC\n        self._flags = 0\n        self._len = 0\n        self._shift = 0\n        self._nlen = 0\n        self._body = bytearray()\n        self._crc = 0\n        self._crcbytes = bytearray()\n\n    def _fail(self, msg):\n        self._failed = True\n        self._body = bytearray()\n        raise ValueError(msg)\n\n    def feed(self, data):\n        if self._failed:\n            raise ValueError(\"decoder failed\")\n        if self._closed:\n            raise ValueError(\"decoder closed\")\n        try:\n            data = bytes(data)\n        except Exception:\n            raise TypeError(\"feed requires bytes-like data\")\n        out = []\n        i = 0\n        n = len(data)\n        while i < n:\n            st = self._state\n            if st == _S_BODY:\n                take = min(self._len - len(self._body), n - i)\n                chunk = data[i:i + take]\n                i += take\n                self._body += chunk\n                self._crc = zlib.crc32(chunk, self._crc)\n                if len(self._body) == self._len:\n                    self._state = _S_CRC\n                continue\n            b = data[i]\n            i += 1\n            if st == _S_MAGIC:\n                if b != MAGIC:\n                    self._fail(\"bad magic\")\n                self._state = _S_FLAGS\n            elif st == _S_FLAGS:\n                if b > 3:\n                    self._fail(\"bad flags\")\n                self._flags = b\n                self._crc = zlib.crc32(bytes([b]))\n                self._state = _S_LEN\n            elif st == _S_LEN:\n                self._nlen += 1\n                if b == 0 and self._nlen > 1:\n                    self._fail(\"non-canonical length\")\n                self._len |= (b & 0x7F) << self._shift\n                self._shift += 7\n                if self._len > MAX_PAYLOAD:\n                    self._fail(\"length too large\")\n                if b & 0x80:\n                    if self._nlen >= 3:\n                        self._fail(\"length too long\")\n                else:\n                    self._state = _S_BODY if self._len else _S_CRC\n            else:  # CRC\n                self._crcbytes.append(b)\n                if len(self._crcbytes) == 4:\n                    if int.from_bytes(self._crcbytes, \"big\") != (self._crc & 0xFFFFFFFF):\n                        self._fail(\"crc mismatch\")\n                    out.append((self._flags, bytes(self._body)))\n                    self._reset()\n        return out\n\n    def finish(self):\n        if self._failed:\n            raise ValueError(\"decoder failed\")\n        if self._closed:\n            return None\n        if self._state != _S_MAGIC:\n            self._fail(\"incomplete frame\")\n        self._closed = True\n        return None\n"
+      },
+      "output_sha256": "5d48003039415240b7a825f96623f0938bee334080132aba87a3c09528e22c05",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 13.069,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

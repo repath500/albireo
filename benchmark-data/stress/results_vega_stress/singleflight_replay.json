@@ -1,0 +1,56 @@
+{
+  "scope": "Post-hoc verifier replay; excluded from paired benchmark",
+  "source": "2-singleflight-vega.json",
+  "feedback": "Verifier exit code 1. After concurrent callers all received the loader's LookupError, a later get with a successful loader still raised LookupError instead of retrying.",
+  "repair": {
+    "text": "```python singleflight.py\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self):\n        self.task = None\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            entry = _Entry()\n            entry.task = asyncio.ensure_future(self._run(loader))\n            self._inflight[key] = entry\n            entry.task.add_done_callback(\n                lambda t, k=key, e=entry: self._done(k, e, t)\n            )\n        # shield: a cancelled waiter never cancels the shared load\n        return await asyncio.shield(entry.task)\n\n    @staticmethod\n    async def _run(loader):\n        return await loader()\n\n    def _done(self, key, entry, task):\n        is_current = self._inflight.get(key) is entry\n        if is_current:\n            del self._inflight[key]\n        if task.cancelled():\n            return\n        exc = task.exception()  # marks exception as retrieved\n        if exc is None and is_current:\n            self._cache[key] = task.result()\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```",
+    "provider": "Claude Platform on AWS",
+    "generation_id": "gen-1796691097-xmzOn8JjvQFKXDDWXQJl",
+    "response_model": "anthropic/claude-sonnet-5.5",
+    "model": "anthropic/claude-sonnet-5.5",
+    "role": "lead",
+    "route": "stumble_escalation",
+    "finish_reason": "stop",
+    "native_finish_reason": "end_turn",
+    "usage": {
+      "prompt_tokens": 3022,
+      "completion_tokens": 774,
+      "total_tokens": 3796,
+      "cost": 0.013784,
+      "is_byok": false,
+      "prompt_tokens_details": {
+        "cached_tokens": 0,
+        "cache_write_tokens": 0,
+        "audio_tokens": 0,
+        "video_tokens": 0
+      },
+      "cost_details": {
+        "upstream_inference_cost": 0.013784,
+        "upstream_inference_prompt_cost": 0.006044,
+        "upstream_inference_completions_cost": 0.00774
+      },
+      "completion_tokens_details": {
+        "reasoning_tokens": 318,
+        "image_tokens": 0,
+        "audio_tokens": 0
+      }
+    },
+    "latency_seconds": 6.153,
+    "transport_retries": 0,
+    "files": {
+      "singleflight.py": "import asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self):\n        self.task = None\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            entry = _Entry()\n            entry.task = asyncio.ensure_future(self._run(loader))\n            self._inflight[key] = entry\n            entry.task.add_done_callback(\n                lambda t, k=key, e=entry: self._done(k, e, t)\n            )\n        # shield: a cancelled waiter never cancels the shared load\n        return await asyncio.shield(entry.task)\n\n    @staticmethod\n    async def _run(loader):\n        return await loader()\n\n    def _done(self, key, entry, task):\n        is_current = self._inflight.get(key) is entry\n        if is_current:\n            del self._inflight[key]\n        if task.cancelled():\n            return\n        exc = task.exception()  # marks exception as retrieved\n        if exc is None and is_current:\n            self._cache[key] = task.result()\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+    },
+    "public": {
+      "count": 2,
+      "failures": [],
+      "passed_count": 2,
+      "verifier_exit_code": 0
+    },
+    "hidden": {
+      "count": 3,
+      "failures": [],
+      "passed_count": 3,
+      "verifier_exit_code": 0
+    }
+  }
+}

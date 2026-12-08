@@ -1,0 +1,131 @@
+{
+  "task": "singleflight",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task):\n        self.task = task\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            task = asyncio.ensure_future(loader())\n            entry = _Entry(task)\n            self._inflight[key] = entry\n            task.add_done_callback(self._on_done(key, entry))\n        return await asyncio.shield(entry.task)\n\n    def _on_done(self, key, entry):\n        def cb(task):\n            try:\n                exc = task.exception()\n            except asyncio.CancelledError:\n                exc = asyncio.CancelledError()\n            if self._inflight.get(key) is not entry:\n                return\n            del self._inflight[key]\n            if exc is None:\n                self._cache[key] = task.result()\n        return cb\n\n    def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```\n\nNotes: `asyncio.shield` ensures a waiter's cancellation never cancels the shared load task; the done callback observes every task result/exception so no exception goes unobserved; invalidation drops the entry so a stale completion's callback (comparing entry identity) neither caches nor disturbs a newer generation.",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796697067-6ULvVUoj31D9vR8TvBMs",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 324,
+        "completion_tokens": 444,
+        "total_tokens": 768,
+        "cost": 0.0021648,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0021648,
+          "upstream_inference_prompt_cost": 0.0003888,
+          "upstream_inference_completions_cost": 0.001776
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 120,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.214,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_invalidation",
+            "exception": "TypeError: object NoneType can't be used in 'await' expression"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "singleflight.py": "import asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task):\n        self.task = task\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            task = asyncio.ensure_future(loader())\n            entry = _Entry(task)\n            self._inflight[key] = entry\n            task.add_done_callback(self._on_done(key, entry))\n        return await asyncio.shield(entry.task)\n\n    def _on_done(self, key, entry):\n        def cb(task):\n            try:\n                exc = task.exception()\n            except asyncio.CancelledError:\n                exc = asyncio.CancelledError()\n            if self._inflight.get(key) is not entry:\n                return\n            del self._inflight[key]\n            if exc is None:\n                self._cache[key] = task.result()\n        return cb\n\n    def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "4d651af6ca4162a22c09139b1a271dea7475d74a5c713fb8c953240aef8c6a7f",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_invalidation_chain",
+            "exception": "TypeError: object NoneType can't be used in 'await' expression"
+          }
+        ],
+        "passed_count": 2,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task):\n        self.task = task\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            task = asyncio.ensure_future(loader())\n            entry = _Entry(task)\n            self._inflight[key] = entry\n            task.add_done_callback(self._on_done(key, entry))\n        return await asyncio.shield(entry.task)\n\n    def _on_done(self, key, entry):\n        def cb(task):\n            try:\n                exc = task.exception()\n            except asyncio.CancelledError:\n                exc = asyncio.CancelledError()\n            if self._inflight.get(key) is not entry:\n                return\n            del self._inflight[key]\n            if exc is None:\n                self._cache[key] = task.result()\n        return cb\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```\n\nFixed: `invalidate` is now a coroutine (`async def`), matching the specified `async invalidate(key)` interface. All other semantics (shared loads via shielded tasks, cached `None`, exceptions to all waiters, no unobserved task exceptions, generation-safe invalidation) are unchanged.",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697069-tTR5zH0rfQMvdHoNBbH7",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 659,
+        "completion_tokens": 339,
+        "total_tokens": 998,
+        "cost": 0.0024142,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0024142,
+          "upstream_inference_prompt_cost": 0.0009226,
+          "upstream_inference_completions_cost": 0.0014916
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 18,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.489,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "import asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task):\n        self.task = task\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            task = asyncio.ensure_future(loader())\n            entry = _Entry(task)\n            self._inflight[key] = entry\n            task.add_done_callback(self._on_done(key, entry))\n        return await asyncio.shield(entry.task)\n\n    def _on_done(self, key, entry):\n        def cb(task):\n            try:\n                exc = task.exception()\n            except asyncio.CancelledError:\n                exc = asyncio.CancelledError()\n            if self._inflight.get(key) is not entry:\n                return\n            del self._inflight[key]\n            if exc is None:\n                self._cache[key] = task.result()\n        return cb\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "94887c7b03ed9563205f74d39fa8e796ff34e8861d7b37ad785ad2f346e9f518",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 4.41,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

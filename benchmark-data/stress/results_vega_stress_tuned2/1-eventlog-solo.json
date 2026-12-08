@@ -1,0 +1,67 @@
+{
+  "task": "eventlog",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 1118,
+  "calls": [
+    {
+      "text": "```python store.py\nimport copy\n\n\ndef json_equal(a, b):\n    if isinstance(a, bool) or isinstance(b, bool):\n        return isinstance(a, bool) and isinstance(b, bool) and a == b\n    if isinstance(a, dict):\n        if not isinstance(b, dict) or len(a) != len(b):\n            return False\n        for k, v in a.items():\n            if k not in b or not json_equal(v, b[k]):\n                return False\n        return True\n    if isinstance(a, list):\n        if not isinstance(b, list) or len(a) != len(b):\n            return False\n        return all(json_equal(x, y) for x, y in zip(a, b))\n    if isinstance(a, (int, float)):\n        return isinstance(b, (int, float)) and a == b\n    if a is None:\n        return b is None\n    return type(a) is type(b) and a == b\n\n\ndef merge_patch(target, patch):\n    if not isinstance(target, dict):\n        target = {}\n    for k, v in patch.items():\n        if v is None:\n            target.pop(k, None)\n        elif isinstance(v, dict):\n            target[k] = merge_patch(target.get(k), v)\n        else:\n            target[k] = copy.deepcopy(v)\n    return target\n\n\nclass ReplayStore:\n    OPS = (\"put\", \"merge\", \"delete\")\n\n    def __init__(self):\n        self._seen = {}     # event_id -> (entity, seq, op, payload)\n        self._next = {}     # entity -> next expected seq\n        self._state = {}    # entity -> dict\n\n    def apply(self, event):\n        try:\n            eid = event[\"event_id\"]\n            entity = event[\"entity\"]\n            seq = event[\"seq\"]\n            op = event[\"op\"]\n        except (KeyError, TypeError):\n            raise ValueError(\"malformed event\")\n        if not isinstance(eid, str) or not isinstance(entity, str):\n            raise ValueError(\"bad id or entity\")\n        if isinstance(seq, bool) or not isinstance(seq, int) or seq < 1:\n            raise ValueError(\"bad seq\")\n        if not isinstance(op, str) or op not in self.OPS:\n            raise ValueError(\"unknown op\")\n        payload = None\n        if op != \"delete\":\n            if \"value\" not in event or not isinstance(event[\"value\"], dict):\n                raise ValueError(\"value must be an object\")\n            payload = copy.deepcopy(event[\"value\"])\n\n        prev = self._seen.get(eid)\n        if prev is not None:\n            if (prev[0] == entity and prev[1] == seq and prev[2] == op\n                    and json_equal(prev[3], payload)):\n                return\n            raise ValueError(\"conflicting event_id reuse\")\n\n        if seq != self._next.get(entity, 1):\n            raise ValueError(\"sequence gap or rewind\")\n\n        self._seen[eid] = (entity, seq, op, payload)\n        self._next[entity] = seq + 1\n        if op == \"put\":\n            self._state[entity] = copy.deepcopy(payload)\n        elif op == \"merge\":\n            self._state[entity] = merge_patch(self._state.get(entity, {}), payload)\n        else:\n            self._state.pop(entity, None)\n\n    def snapshot(self):\n        return copy.deepcopy(self._state)\n```\n\n```python eventlog.py\nfrom store import ReplayStore\n\n\ndef replay(events):\n    store = ReplayStore()\n    for event in events:\n        store.apply(event)\n    return store.snapshot()\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796695162-Y3QhyqZGplMOEVOrleL8",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 960,
+        "completion_tokens": 1861,
+        "total_tokens": 2821,
+        "cost": 0.02053,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.02053,
+          "upstream_inference_prompt_cost": 0.00192,
+          "upstream_inference_completions_cost": 0.01861
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 718,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 12.125,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "store.py": "import copy\n\n\ndef json_equal(a, b):\n    if isinstance(a, bool) or isinstance(b, bool):\n        return isinstance(a, bool) and isinstance(b, bool) and a == b\n    if isinstance(a, dict):\n        if not isinstance(b, dict) or len(a) != len(b):\n            return False\n        for k, v in a.items():\n            if k not in b or not json_equal(v, b[k]):\n                return False\n        return True\n    if isinstance(a, list):\n        if not isinstance(b, list) or len(a) != len(b):\n            return False\n        return all(json_equal(x, y) for x, y in zip(a, b))\n    if isinstance(a, (int, float)):\n        return isinstance(b, (int, float)) and a == b\n    if a is None:\n        return b is None\n    return type(a) is type(b) and a == b\n\n\ndef merge_patch(target, patch):\n    if not isinstance(target, dict):\n        target = {}\n    for k, v in patch.items():\n        if v is None:\n            target.pop(k, None)\n        elif isinstance(v, dict):\n            target[k] = merge_patch(target.get(k), v)\n        else:\n            target[k] = copy.deepcopy(v)\n    return target\n\n\nclass ReplayStore:\n    OPS = (\"put\", \"merge\", \"delete\")\n\n    def __init__(self):\n        self._seen = {}     # event_id -> (entity, seq, op, payload)\n        self._next = {}     # entity -> next expected seq\n        self._state = {}    # entity -> dict\n\n    def apply(self, event):\n        try:\n            eid = event[\"event_id\"]\n            entity = event[\"entity\"]\n            seq = event[\"seq\"]\n            op = event[\"op\"]\n        except (KeyError, TypeError):\n            raise ValueError(\"malformed event\")\n        if not isinstance(eid, str) or not isinstance(entity, str):\n            raise ValueError(\"bad id or entity\")\n        if isinstance(seq, bool) or not isinstance(seq, int) or seq < 1:\n            raise ValueError(\"bad seq\")\n        if not isinstance(op, str) or op not in self.OPS:\n            raise ValueError(\"unknown op\")\n        payload = None\n        if op != \"delete\":\n            if \"value\" not in event or not isinstance(event[\"value\"], dict):\n                raise ValueError(\"value must be an object\")\n            payload = copy.deepcopy(event[\"value\"])\n\n        prev = self._seen.get(eid)\n        if prev is not None:\n            if (prev[0] == entity and prev[1] == seq and prev[2] == op\n                    and json_equal(prev[3], payload)):\n                return\n            raise ValueError(\"conflicting event_id reuse\")\n\n        if seq != self._next.get(entity, 1):\n            raise ValueError(\"sequence gap or rewind\")\n\n        self._seen[eid] = (entity, seq, op, payload)\n        self._next[entity] = seq + 1\n        if op == \"put\":\n            self._state[entity] = copy.deepcopy(payload)\n        elif op == \"merge\":\n            self._state[entity] = merge_patch(self._state.get(entity, {}), payload)\n        else:\n            self._state.pop(entity, None)\n\n    def snapshot(self):\n        return copy.deepcopy(self._state)\n",
+        "eventlog.py": "from store import ReplayStore\n\n\ndef replay(events):\n    store = ReplayStore()\n    for event in events:\n        store.apply(event)\n    return store.snapshot()\n"
+      },
+      "output_sha256": "f169934b988038499e41faa6823b1593d8417bd7a4d2257a21197d5a46740bf9",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 12.469,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

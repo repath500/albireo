@@ -1,0 +1,72 @@
+{
+  "task": "resolver",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python\nresolver.py\ndef resolve(index, roots):\n    \"\"\"Resolve package versions.\n\n    index: {pkg: {version:int: {dep: (min_inclusive, max_exclusive)}}}\n    roots: {dep: (min_inclusive, max_exclusive)}\n    Returns {pkg: version} for exactly the reachable packages.\n    Raises ValueError if unsatisfiable.\n    Inputs are not mutated.\n    \"\"\"\n    constraints = {}  # name -> list of (lo, hi)\n\n    def add(name, rng):\n        constraints.setdefault(name, []).append(rng)\n\n    for dep, rng in roots.items():\n        add(dep, tuple(rng))\n\n    assign = {}\n\n    def feasible(name):\n        vers = index.get(name)\n        if not vers:\n            return []\n        rngs = constraints[name]\n        return sorted(\n            (v for v in vers if all(lo <= v < hi for lo, hi in rngs)),\n            reverse=True,\n        )\n\n    def solve():\n        target = None\n        for name in sorted(constraints):\n            rngs = constraints[name]\n            if name in assign:\n                v = assign[name]\n                if not all(lo <= v < hi for lo, hi in rngs):\n                    return None  # assigned version violates constraints\n            elif target is None:\n                target = name\n        if target is None:\n            return dict(assign)\n        for v in feasible(target):\n            assign[target] = v\n            deps = list(index[target][v].items())\n            for dep, rng in deps:\n                add(dep, tuple(rng))\n            result = solve()\n            if result is not None:\n                return result\n            for dep, _ in deps:\n                constraints[dep].pop()\n            del assign[target]\n        return None\n\n    result = solve()\n    if result is None:\n        raise ValueError(\"no valid resolution\")\n    return result\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796697678-8UBsv71c2uG3oKisujNU",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 282,
+        "completion_tokens": 1213,
+        "total_tokens": 1495,
+        "cost": 0.00544016,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00544016,
+          "upstream_inference_prompt_cost": 0.00010296,
+          "upstream_inference_completions_cost": 0.0053372
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 828,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.988,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "def resolve(index, roots):\n    \"\"\"Resolve package versions.\n\n    index: {pkg: {version:int: {dep: (min_inclusive, max_exclusive)}}}\n    roots: {dep: (min_inclusive, max_exclusive)}\n    Returns {pkg: version} for exactly the reachable packages.\n    Raises ValueError if unsatisfiable.\n    Inputs are not mutated.\n    \"\"\"\n    constraints = {}  # name -> list of (lo, hi)\n\n    def add(name, rng):\n        constraints.setdefault(name, []).append(rng)\n\n    for dep, rng in roots.items():\n        add(dep, tuple(rng))\n\n    assign = {}\n\n    def feasible(name):\n        vers = index.get(name)\n        if not vers:\n            return []\n        rngs = constraints[name]\n        return sorted(\n            (v for v in vers if all(lo <= v < hi for lo, hi in rngs)),\n            reverse=True,\n        )\n\n    def solve():\n        target = None\n        for name in sorted(constraints):\n            rngs = constraints[name]\n            if name in assign:\n                v = assign[name]\n                if not all(lo <= v < hi for lo, hi in rngs):\n                    return None  # assigned version violates constraints\n            elif target is None:\n                target = name\n        if target is None:\n            return dict(assign)\n        for v in feasible(target):\n            assign[target] = v\n            deps = list(index[target][v].items())\n            for dep, rng in deps:\n                add(dep, tuple(rng))\n            result = solve()\n            if result is not None:\n                return result\n            for dep, _ in deps:\n                constraints[dep].pop()\n            del assign[target]\n        return None\n\n    result = solve()\n    if result is None:\n        raise ValueError(\"no valid resolution\")\n    return result\n"
+      },
+      "output_sha256": "08ce321a8285bc15bad908052205a78f73e3008a3af26831f944b6a23f2b7e1a",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_generated",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 3.35,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

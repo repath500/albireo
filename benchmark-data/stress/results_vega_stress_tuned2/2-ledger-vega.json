@@ -1,0 +1,66 @@
+{
+  "task": "ledger",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 1268,
+  "calls": [
+    {
+      "text": "```python ledger.py\nimport json\nimport sqlite3\n\n_MIN = -(2 ** 63)\n_MAX = 2 ** 63 - 1\n\n\ndef setup(conn):\n    conn.execute(\"CREATE TABLE IF NOT EXISTS stock(\"\n                 \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\")\n    conn.execute(\"CREATE TABLE IF NOT EXISTS ledger_events(\"\n                 \"event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)\")\n\n\ndef _text_ok(s):\n    if not isinstance(s, str) or not s:\n        return False\n    try:\n        s.encode(\"utf-8\")\n    except UnicodeEncodeError:\n        return False\n    return True\n\n\ndef _normalize(event_id, changes):\n    if not _text_ok(event_id):\n        raise ValueError(\"invalid event id\")\n    if isinstance(changes, (str, bytes, dict)):\n        raise ValueError(\"invalid changes\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"invalid changes\")\n    net = {}\n    for ch in items:\n        if not isinstance(ch, (tuple, list)) or len(ch) != 2:\n            raise ValueError(\"malformed change\")\n        sku, delta = ch\n        if not _text_ok(sku):\n            raise ValueError(\"invalid sku\")\n        if not isinstance(delta, int) or isinstance(delta, bool):\n            raise ValueError(\"invalid delta\")\n        if delta < _MIN or delta > _MAX:\n            raise ValueError(\"delta out of range\")\n        net[sku] = net.get(sku, 0) + delta\n    return sorted(net.items())\n\n\ndef apply(conn, event_id, changes):\n    norm = _normalize(event_id, changes)\n    fp = json.dumps(norm, separators=(\",\", \":\"), ensure_ascii=True)\n\n    nested = conn.in_transaction\n    if nested:\n        conn.execute(\"SAVEPOINT ledger_apply\")\n    else:\n        conn.execute(\"BEGIN IMMEDIATE\")\n    try:\n        row = conn.execute(\"SELECT fingerprint FROM ledger_events WHERE event_id=?\",\n                           (event_id,)).fetchone()\n        if row is not None:\n            if row[0] == fp:\n                result = False\n            else:\n                raise ValueError(\"event id reused with different changes\")\n        else:\n            for sku, d in norm:\n                r = conn.execute(\"SELECT qty FROM stock WHERE sku=?\", (sku,)).fetchone()\n                new = (r[0] if r else 0) + d\n                if new < 0 or new > _MAX:\n                    raise ValueError(\"insufficient stock or quantity overflow\")\n                conn.execute(\"INSERT INTO stock(sku, qty) VALUES(?,?) \"\n                             \"ON CONFLICT(sku) DO UPDATE SET qty=excluded.qty\",\n                             (sku, new))\n            conn.execute(\"INSERT INTO ledger_events(event_id, fingerprint) VALUES(?,?)\",\n                         (event_id, fp))\n            result = True\n    except BaseException:\n        if nested:\n            conn.execute(\"ROLLBACK TO ledger_apply\")\n            conn.execute(\"RELEASE ledger_apply\")\n        else:\n            conn.execute(\"ROLLBACK\")\n        raise\n    if nested:\n        conn.execute(\"RELEASE ledger_apply\")\n    else:\n        conn.execute(\"COMMIT\")\n    return result\n```\n\nI haven't run this code or the verifier, and I didn't write any tests, including the reopen-the-DB check.\n\n**Tables:** `setup` creates `stock` and a second table, `ledger_events`. `ledger_events` holds each event ID and a fingerprint of its normalized changes. Both use `CREATE TABLE IF NOT EXISTS`, so `setup` can run repeatedly and never commits or rolls back.\n\n**Validation:** `apply` checks everything before it touches the database. It rejects empty or non-string event IDs, malformed changes, and empty SKUs. It also rejects `bool` or non-`int` deltas and deltas outside signed 64-bit. SKUs and event IDs that can't be encoded as UTF-8 raise `ValueError` as well.\n\n**Normalization:** Duplicate SKUs are summed, and net-zero SKUs are kept. The result is sorted by SKU, so the order of changes doesn't matter. The fingerprint is the JSON form of that sorted list.\n\n**Transactions:**\n- If the caller has no open transaction, `apply` starts `BEGIN IMMEDIATE`, so a second writer on the same file waits on its busy timeout. It commits on success and rolls back on any error.\n- If the caller already has a transaction open, `apply` uses a savepoint. It only rolls back its own work on failure and never commits or rolls back the caller's transaction.\n\n**Replays and writes:**\n- An event ID that already exists with the same fingerprint returns `False` and leaves stock unchanged.\n- An existing ID with a different fingerprint raises `ValueError`.\n- For a new event, each SKU's balance plus its net change must stay within 0 to 2**63-1, or `apply` raises `ValueError`. Because duplicates are combined first, a list-order overdraw that nets out valid is accepted. Every affected SKU gets a row, including at zero.\n- The stock writes and the event record go in together, so a failed event leaves no trace.\n\n**Caveat:** If the caller's connection is in `sqlite3` autocommit-off mode, it is always inside a transaction, so `apply` always takes the savepoint path and the caller has to commit.",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796695183-T7lyF70D1hypSTAEUA4S",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 1020,
+        "completion_tokens": 2899,
+        "total_tokens": 3919,
+        "cost": 0.03103,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03103,
+          "upstream_inference_prompt_cost": 0.00204,
+          "upstream_inference_completions_cost": 0.02899
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 981,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 18.517,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "ledger.py": "import json\nimport sqlite3\n\n_MIN = -(2 ** 63)\n_MAX = 2 ** 63 - 1\n\n\ndef setup(conn):\n    conn.execute(\"CREATE TABLE IF NOT EXISTS stock(\"\n                 \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\")\n    conn.execute(\"CREATE TABLE IF NOT EXISTS ledger_events(\"\n                 \"event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)\")\n\n\ndef _text_ok(s):\n    if not isinstance(s, str) or not s:\n        return False\n    try:\n        s.encode(\"utf-8\")\n    except UnicodeEncodeError:\n        return False\n    return True\n\n\ndef _normalize(event_id, changes):\n    if not _text_ok(event_id):\n        raise ValueError(\"invalid event id\")\n    if isinstance(changes, (str, bytes, dict)):\n        raise ValueError(\"invalid changes\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"invalid changes\")\n    net = {}\n    for ch in items:\n        if not isinstance(ch, (tuple, list)) or len(ch) != 2:\n            raise ValueError(\"malformed change\")\n        sku, delta = ch\n        if not _text_ok(sku):\n            raise ValueError(\"invalid sku\")\n        if not isinstance(delta, int) or isinstance(delta, bool):\n            raise ValueError(\"invalid delta\")\n        if delta < _MIN or delta > _MAX:\n            raise ValueError(\"delta out of range\")\n        net[sku] = net.get(sku, 0) + delta\n    return sorted(net.items())\n\n\ndef apply(conn, event_id, changes):\n    norm = _normalize(event_id, changes)\n    fp = json.dumps(norm, separators=(\",\", \":\"), ensure_ascii=True)\n\n    nested = conn.in_transaction\n    if nested:\n        conn.execute(\"SAVEPOINT ledger_apply\")\n    else:\n        conn.execute(\"BEGIN IMMEDIATE\")\n    try:\n        row = conn.execute(\"SELECT fingerprint FROM ledger_events WHERE event_id=?\",\n                           (event_id,)).fetchone()\n        if row is not None:\n            if row[0] == fp:\n                result = False\n            else:\n                raise ValueError(\"event id reused with different changes\")\n        else:\n            for sku, d in norm:\n                r = conn.execute(\"SELECT qty FROM stock WHERE sku=?\", (sku,)).fetchone()\n                new = (r[0] if r else 0) + d\n                if new < 0 or new > _MAX:\n                    raise ValueError(\"insufficient stock or quantity overflow\")\n                conn.execute(\"INSERT INTO stock(sku, qty) VALUES(?,?) \"\n                             \"ON CONFLICT(sku) DO UPDATE SET qty=excluded.qty\",\n                             (sku, new))\n            conn.execute(\"INSERT INTO ledger_events(event_id, fingerprint) VALUES(?,?)\",\n                         (event_id, fp))\n            result = True\n    except BaseException:\n        if nested:\n            conn.execute(\"ROLLBACK TO ledger_apply\")\n            conn.execute(\"RELEASE ledger_apply\")\n        else:\n            conn.execute(\"ROLLBACK\")\n        raise\n    if nested:\n        conn.execute(\"RELEASE ledger_apply\")\n    else:\n        conn.execute(\"COMMIT\")\n    return result\n"
+      },
+      "output_sha256": "cedb3dd88cfa8812a9f2309cf77ca40489a8c220edf202300e49ad5a41a05d85",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 18.851,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

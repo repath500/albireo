@@ -1,0 +1,133 @@
+{
+  "task": "wallclock",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\n\"\"\"Next firing instant for a sparse weekly wall-clock schedule.\n\n``next_run`` returns the smallest *instant* strictly after ``after`` whose local\nwall-clock time in ``zone`` falls on an allowed weekday and on an allowed\nminute-of-day.  Ambiguous local times (clock fall-back) yield two distinct\ninstants and both fire; nonexistent local times (clock spring-forward, or an\ninterpretation that does not exist on a fall-back day) never fire.\n\"\"\"\n\nfrom datetime import datetime, timedelta, timezone, tzinfo\nfrom zoneinfo import ZoneInfo\n\n_UTC = timezone.utc\n\n\ndef _resolve_zone(zone):\n    if isinstance(zone, str):\n        try:\n            return ZoneInfo(zone)\n        except Exception:\n            raise ValueError(f\"invalid timezone id: {zone!r}\") from None\n    if isinstance(zone, tzinfo):\n        # ZoneInfo and any fixed-offset tzinfo behave identically here.\n        return zone\n    raise ValueError(\"zone must be an IANA timezone id or a tzinfo\")\n\n\ndef _to_int_set(values, name, low, high, monday_zero):\n    try:\n        result = set(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of integers\") from None\n    if not result:\n        raise ValueError(f\"{name} must not be empty\")\n    for value in result:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if value < low or value > high:\n            raise ValueError(f\"{name} values must be in {low}..{high}\")\n    return result\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the next aware UTC datetime strictly after ``after``.\n\n    ``after``      aware datetime.\n    ``zone``       IANA zone id (or tzinfo), e.g. \"America/New_York\".\n    ``weekdays``   non-empty set/collection of ints, Monday=0 .. Sunday=6.\n    ``minutes``    non-empty set/collection of ints, local minutes after\n                   midnight (0..1439).\n    \"\"\"\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.tzinfo.utcoffset(after) is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    tz = _resolve_zone(zone)\n    allowed_days = _to_int_set(weekdays, \"weekdays\", 0, 6, True)\n    allowed_minutes = _to_int_set(minutes, \"minutes\", 0, 1439, False)\n\n    ordered_minutes = sorted(allowed_minutes)\n    local_after = after.astimezone(tz)\n    start_date = local_after.date()\n\n    # Any seven consecutive local dates contain a scheduled weekday, and every\n    # instant on a later date is chronologically after every instant on an\n    # earlier one.  Eight offsets therefore always reach the answer, and the\n    # first date that yields a candidate > after gives the global minimum.\n    for offset in range(8):\n        day = start_date + timedelta(days=offset)\n        if day.weekday() not in allowed_days:\n            continue\n\n        best = None\n        for minute in ordered_minutes:\n            naive = datetime(day.year, day.month, day.day,\n                             minute // 60, minute % 60)\n            seen = set()\n            for fold in (0, 1):\n                candidate = naive.replace(tzinfo=tz, fold=fold).astimezone(_UTC)\n                # The naive slot fires only when this instant's wall time is\n                # exactly the naive slot.  This rejects spring-forward gaps and\n                # the nonexistent interpretation of a time on a fall-back day,\n                # while keeping both occurrences of an ambiguous time and the\n                # single occurrence of a time that exists only on one side.\n                if candidate.astimezone(tz).replace(tzinfo=None) != naive:\n                    continue\n                if candidate in seen:\n                    continue\n                seen.add(candidate)\n                if candidate > after and (best is None or candidate < best):\n                    best = candidate\n\n        if best is not None:\n            return best\n\n    # Unreachable for a valid, non-empty schedule.\n    raise ValueError(\"no scheduling slot found\")\n```",
+      "provider": "Alibaba",
+      "generation_id": "gen-1796694723-4MBFlLkv62tznl7XicCr",
+      "response_model": "qwen/qwen4-35b-a3b",
+      "model": "qwen/qwen4-35b-a3b",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 310,
+        "completion_tokens": 14671,
+        "total_tokens": 14981,
+        "cost": 0.00530016,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00530016,
+          "upstream_inference_prompt_cost": 1.86e-05,
+          "upstream_inference_completions_cost": 0.00528156
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13701,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 86.994,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_gap",
+            "exception": "ValueError: no scheduling slot found"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "wallclock.py": "\"\"\"Next firing instant for a sparse weekly wall-clock schedule.\n\n``next_run`` returns the smallest *instant* strictly after ``after`` whose local\nwall-clock time in ``zone`` falls on an allowed weekday and on an allowed\nminute-of-day.  Ambiguous local times (clock fall-back) yield two distinct\ninstants and both fire; nonexistent local times (clock spring-forward, or an\ninterpretation that does not exist on a fall-back day) never fire.\n\"\"\"\n\nfrom datetime import datetime, timedelta, timezone, tzinfo\nfrom zoneinfo import ZoneInfo\n\n_UTC = timezone.utc\n\n\ndef _resolve_zone(zone):\n    if isinstance(zone, str):\n        try:\n            return ZoneInfo(zone)\n        except Exception:\n            raise ValueError(f\"invalid timezone id: {zone!r}\") from None\n    if isinstance(zone, tzinfo):\n        # ZoneInfo and any fixed-offset tzinfo behave identically here.\n        return zone\n    raise ValueError(\"zone must be an IANA timezone id or a tzinfo\")\n\n\ndef _to_int_set(values, name, low, high, monday_zero):\n    try:\n        result = set(values)\n    except TypeError:\n        raise ValueError(f\"{name} must be an iterable of integers\") from None\n    if not result:\n        raise ValueError(f\"{name} must not be empty\")\n    for value in result:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if value < low or value > high:\n            raise ValueError(f\"{name} values must be in {low}..{high}\")\n    return result\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the next aware UTC datetime strictly after ``after``.\n\n    ``after``      aware datetime.\n    ``zone``       IANA zone id (or tzinfo), e.g. \"America/New_York\".\n    ``weekdays``   non-empty set/collection of ints, Monday=0 .. Sunday=6.\n    ``minutes``    non-empty set/collection of ints, local minutes after\n                   midnight (0..1439).\n    \"\"\"\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.tzinfo.utcoffset(after) is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    tz = _resolve_zone(zone)\n    allowed_days = _to_int_set(weekdays, \"weekdays\", 0, 6, True)\n    allowed_minutes = _to_int_set(minutes, \"minutes\", 0, 1439, False)\n\n    ordered_minutes = sorted(allowed_minutes)\n    local_after = after.astimezone(tz)\n    start_date = local_after.date()\n\n    # Any seven consecutive local dates contain a scheduled weekday, and every\n    # instant on a later date is chronologically after every instant on an\n    # earlier one.  Eight offsets therefore always reach the answer, and the\n    # first date that yields a candidate > after gives the global minimum.\n    for offset in range(8):\n        day = start_date + timedelta(days=offset)\n        if day.weekday() not in allowed_days:\n            continue\n\n        best = None\n        for minute in ordered_minutes:\n            naive = datetime(day.year, day.month, day.day,\n                             minute // 60, minute % 60)\n            seen = set()\n            for fold in (0, 1):\n                candidate = naive.replace(tzinfo=tz, fold=fold).astimezone(_UTC)\n                # The naive slot fires only when this instant's wall time is\n                # exactly the naive slot.  This rejects spring-forward gaps and\n                # the nonexistent interpretation of a time on a fall-back day,\n                # while keeping both occurrences of an ambiguous time and the\n                # single occurrence of a time that exists only on one side.\n                if candidate.astimezone(tz).replace(tzinfo=None) != naive:\n                    continue\n                if candidate in seen:\n                    continue\n                seen.add(candidate)\n                if candidate > after and (best is None or candidate < best):\n                    best = candidate\n\n        if best is not None:\n            return best\n\n    # Unreachable for a valid, non-empty schedule.\n    raise ValueError(\"no scheduling slot found\")\n"
+      },
+      "output_sha256": "2ad1bb0b4d2aae103f1b4bea144c802c5df302b50462945a6da57c4925422419",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": false
+    },
+    {
+      "text": "",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796694810-o36Ox8c75Q3Bm7T0EMEz",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 2362,
+        "completion_tokens": 361,
+        "total_tokens": 2723,
+        "cost": 0.008334,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.008334,
+          "upstream_inference_prompt_cost": 0.004724,
+          "upstream_inference_completions_cost": 0.00361
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 359,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 5.336,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 92.672,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": true
+}

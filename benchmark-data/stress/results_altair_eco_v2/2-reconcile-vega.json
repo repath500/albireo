@@ -1,0 +1,67 @@
+{
+  "task": "reconcile",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\ndef _validate(edits, n):\n    \"\"\"Validate one side and return a list of (start, end, replacement).\"\"\"\n    out = []\n    prev_start = None\n    prev_end = None\n\n    for item in edits:\n        start, end, replacement = item\n\n        if not (0 <= start <= end <= n):\n            raise ValueError(\"edit bounds out of range\")\n\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts are not strictly increasing\")\n            if prev_end > start:\n                raise ValueError(\"edits overlap\")\n\n        out.append((start, end, replacement))\n        prev_start = start\n        prev_end = end\n\n    return out\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sets of edits against the same original base.\"\"\"\n    n = len(base)\n\n    left_edits = _validate(left, n)\n    right_edits = _validate(right, n)\n\n    combined = []\n\n    # Most recent span contributed by each side.  Insertions are not stored\n    # here because they have no interior.\n    last_span = [None, None]\n\n    i = 0\n    j = 0\n\n    while i < len(left_edits) or j < len(right_edits):\n        if i < len(left_edits) and j < len(right_edits):\n            start = min(left_edits[i][0], right_edits[j][0])\n        elif i < len(left_edits):\n            start = left_edits[i][0]\n        else:\n            start = right_edits[j][0]\n\n        l_edit = left_edits[i] if i < len(left_edits) and left_edits[i][0] == start else None\n        r_edit = right_edits[j] if j < len(right_edits) and right_edits[j][0] == start else None\n\n        candidates = []\n\n        if l_edit is not None and r_edit is not None:\n            if l_edit == r_edit:\n                # Identical edit on both sides: apply it once.\n                candidates.append((l_edit, (0, 1)))\n            else:\n                l_insert = l_edit[0] == l_edit[1]\n                r_insert = r_edit[0] == r_edit[1]\n\n                if l_insert and r_insert:\n                    raise ValueError(\"conflicting insertions at the same position\")\n                if not l_insert and not r_insert:\n                    raise ValueError(\"conflicting overlapping spans\")\n\n                # At the same start, an insertion precedes a span.\n                if l_insert:\n                    candidates.append((l_edit, (0,)))\n                    candidates.append((r_edit, (1,)))\n                else:\n                    candidates.append((r_edit, (1,)))\n                    candidates.append((l_edit, (0,)))\n        elif l_edit is not None:\n            candidates.append((l_edit, (0,)))\n        else:\n            candidates.append((r_edit, (1,)))\n\n        # Check the new edit(s) against spans that started earlier and are\n        # still active.  This catches both span/span overlap and an insertion\n        # lying strictly inside an existing span.\n        for edit, _sources in candidates:\n            edit_start, _edit_end, _replacement = edit\n            for active in last_span:\n                if active is not None:\n                    active_start, active_end = active\n                    if active_start < edit_start < active_end:\n                        raise ValueError(\"conflicting edits\")\n\n        for edit, sources in candidates:\n            combined.append(edit)\n            edit_start, edit_end, _replacement = edit\n            if edit_start < edit_end:\n                for source in sources:\n                    last_span[source] = (edit_start, edit_end)\n\n        if l_edit is not None:\n            i += 1\n        if r_edit is not None:\n            j += 1\n\n    base_list = list(base)\n    result = []\n    last = 0\n\n    for start, end, replacement in combined:\n        if start < last:\n            raise ValueError(\"conflicting edits\")\n        result.extend(base_list[last:start])\n        result.extend(replacement)\n        last = end\n\n    result.extend(base_list[last:])\n    return result\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697782-uNizEfEuWv8b8XpiTgXV",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 365,
+        "completion_tokens": 19937,
+        "total_tokens": 20302,
+        "cost": 0.00999405,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00999405,
+          "upstream_inference_prompt_cost": 2.555e-05,
+          "upstream_inference_completions_cost": 0.0099685
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 19012,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 70.456,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "reconcile.py": "def _validate(edits, n):\n    \"\"\"Validate one side and return a list of (start, end, replacement).\"\"\"\n    out = []\n    prev_start = None\n    prev_end = None\n\n    for item in edits:\n        start, end, replacement = item\n\n        if not (0 <= start <= end <= n):\n            raise ValueError(\"edit bounds out of range\")\n\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts are not strictly increasing\")\n            if prev_end > start:\n                raise ValueError(\"edits overlap\")\n\n        out.append((start, end, replacement))\n        prev_start = start\n        prev_end = end\n\n    return out\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sets of edits against the same original base.\"\"\"\n    n = len(base)\n\n    left_edits = _validate(left, n)\n    right_edits = _validate(right, n)\n\n    combined = []\n\n    # Most recent span contributed by each side.  Insertions are not stored\n    # here because they have no interior.\n    last_span = [None, None]\n\n    i = 0\n    j = 0\n\n    while i < len(left_edits) or j < len(right_edits):\n        if i < len(left_edits) and j < len(right_edits):\n            start = min(left_edits[i][0], right_edits[j][0])\n        elif i < len(left_edits):\n            start = left_edits[i][0]\n        else:\n            start = right_edits[j][0]\n\n        l_edit = left_edits[i] if i < len(left_edits) and left_edits[i][0] == start else None\n        r_edit = right_edits[j] if j < len(right_edits) and right_edits[j][0] == start else None\n\n        candidates = []\n\n        if l_edit is not None and r_edit is not None:\n            if l_edit == r_edit:\n                # Identical edit on both sides: apply it once.\n                candidates.append((l_edit, (0, 1)))\n            else:\n                l_insert = l_edit[0] == l_edit[1]\n                r_insert = r_edit[0] == r_edit[1]\n\n                if l_insert and r_insert:\n                    raise ValueError(\"conflicting insertions at the same position\")\n                if not l_insert and not r_insert:\n                    raise ValueError(\"conflicting overlapping spans\")\n\n                # At the same start, an insertion precedes a span.\n                if l_insert:\n                    candidates.append((l_edit, (0,)))\n                    candidates.append((r_edit, (1,)))\n                else:\n                    candidates.append((r_edit, (1,)))\n                    candidates.append((l_edit, (0,)))\n        elif l_edit is not None:\n            candidates.append((l_edit, (0,)))\n        else:\n            candidates.append((r_edit, (1,)))\n\n        # Check the new edit(s) against spans that started earlier and are\n        # still active.  This catches both span/span overlap and an insertion\n        # lying strictly inside an existing span.\n        for edit, _sources in candidates:\n            edit_start, _edit_end, _replacement = edit\n            for active in last_span:\n                if active is not None:\n                    active_start, active_end = active\n                    if active_start < edit_start < active_end:\n                        raise ValueError(\"conflicting edits\")\n\n        for edit, sources in candidates:\n            combined.append(edit)\n            edit_start, edit_end, _replacement = edit\n            if edit_start < edit_end:\n                for source in sources:\n                    last_span[source] = (edit_start, edit_end)\n\n        if l_edit is not None:\n            i += 1\n        if r_edit is not None:\n            j += 1\n\n    base_list = list(base)\n    result = []\n    last = 0\n\n    for start, end, replacement in combined:\n        if start < last:\n            raise ValueError(\"conflicting edits\")\n        result.extend(base_list[last:start])\n        result.extend(replacement)\n        last = end\n\n    result.extend(base_list[last:])\n    return result\n"
+      },
+      "output_sha256": "3b7c5d96bf382748461f32a1b1550f9c745fc0f3d0878b644c03d840d7aafaf1",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 70.816,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

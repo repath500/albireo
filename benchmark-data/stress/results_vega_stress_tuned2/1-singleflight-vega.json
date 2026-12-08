@@ -1,0 +1,66 @@
+{
+  "task": "singleflight",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\",)\n\n    def __init__(self, future):\n        self.future = future\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n        self._tasks = set()\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            loop = asyncio.get_running_loop()\n            entry = _Entry(loop.create_future())\n            self._inflight[key] = entry\n            task = loop.create_task(self._run(key, entry, loader))\n            self._tasks.add(task)\n            task.add_done_callback(self._tasks.discard)\n        return await asyncio.shield(entry.future)\n\n    async def _run(self, key, entry, loader):\n        fut = entry.future\n        ok = False\n        value = None\n        try:\n            value = await loader()\n            ok = True\n        except asyncio.CancelledError:\n            if not fut.done():\n                fut.cancel()\n        except BaseException as e:\n            if not fut.done():\n                fut.set_exception(e)\n                fut.exception()  # mark retrieved; avoids unobserved warnings\n        finally:\n            current = self._inflight.get(key) is entry\n            if current:\n                del self._inflight[key]\n            if ok:\n                if current:\n                    self._cache[key] = value\n                if not fut.done():\n                    fut.set_result(value)\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```\n\nI haven't run this or called the verifier.",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796695151-jlBeqmz4PZQcMfCN93nr",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 789,
+        "completion_tokens": 1378,
+        "total_tokens": 2167,
+        "cost": 0.015358,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.015358,
+          "upstream_inference_prompt_cost": 0.001578,
+          "upstream_inference_completions_cost": 0.01378
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 817,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 10.644,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "import asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\",)\n\n    def __init__(self, future):\n        self.future = future\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n        self._tasks = set()\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            loop = asyncio.get_running_loop()\n            entry = _Entry(loop.create_future())\n            self._inflight[key] = entry\n            task = loop.create_task(self._run(key, entry, loader))\n            self._tasks.add(task)\n            task.add_done_callback(self._tasks.discard)\n        return await asyncio.shield(entry.future)\n\n    async def _run(self, key, entry, loader):\n        fut = entry.future\n        ok = False\n        value = None\n        try:\n            value = await loader()\n            ok = True\n        except asyncio.CancelledError:\n            if not fut.done():\n                fut.cancel()\n        except BaseException as e:\n            if not fut.done():\n                fut.set_exception(e)\n                fut.exception()  # mark retrieved; avoids unobserved warnings\n        finally:\n            current = self._inflight.get(key) is entry\n            if current:\n                del self._inflight[key]\n            if ok:\n                if current:\n                    self._cache[key] = value\n                if not fut.done():\n                    fut.set_result(value)\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "85309a30af5ab4e0d42ae86ad9e2360887c5eb44cd3e0099fbb55278713c44bd",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 10.998,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

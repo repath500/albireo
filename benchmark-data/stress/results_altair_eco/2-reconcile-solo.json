@@ -1,0 +1,137 @@
+{
+  "task": "reconcile",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\nreconcile.py\n```\n\n```python\n\"\"\"reconcile.py — three-way merge of edit lists.\"\"\"\n\n\ndef _validate(base, edits):\n    n = len(base)\n    prev_end = 0\n    prev_start = -1\n    for edit in edits:\n        start, end, _rep = edit\n        if not (0 <= start <= end <= n):\n            raise ValueError(\"invalid edit bounds\")\n        if start <= prev_start:\n            raise ValueError(\"starts must be strictly increasing\")\n        if start < prev_end:\n            raise ValueError(\"overlapping edits\")\n        prev_start = start\n        prev_end = end\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sorted edit lists against a common base.\n\n    Returns the merged list of (start, end, replacement) edits in base\n    coordinates. Raises ValueError on invalid input or conflict.\n    \"\"\"\n    _validate(base, left)\n    _validate(base, right)\n\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        a = left[i]\n        b = right[j]\n        sa, ea, ra = a\n        sb, eb, rb = b\n\n        # Identical edits on both sides apply once.\n        if sa == sb and ea == eb and list(ra) == list(rb):\n            out.append(a)\n            i += 1\n            j += 1\n            continue\n\n        span_a = sa < ea\n        span_b = sb < eb\n\n        # Conflict detection.\n        if span_a and span_b:\n            if max(sa, sb) < min(ea, eb):\n                raise ValueError(\"conflicting spans\")\n        elif span_a:\n            if sa < sb < ea:\n                raise ValueError(\"insertion inside span\")\n        elif span_b:\n            if sb < sa < eb:\n                raise ValueError(\"insertion inside span\")\n        else:\n            if sa == sb:\n                raise ValueError(\"conflicting insertions\")\n\n        # Ordering: smaller start first; at equal start, insertion precedes span.\n        if sa < sb:\n            take_left = True\n        elif sb < sa:\n            take_left = False\n        else:\n            take_left = not span_a  # insertion goes first\n        if take_left:\n            out.append(a)\n            i += 1\n        else:\n            out.append(b)\n            j += 1\n\n    out.extend(left[i:])\n    out.extend(right[j:])\n    return out\n```",
+      "provider": "Friendli",
+      "generation_id": "gen-1796697342-xIJMe9zZ03QnML4HJFo1",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 290,
+        "completion_tokens": 1367,
+        "total_tokens": 1657,
+        "cost": 0.0064208,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0064208,
+          "upstream_inference_prompt_cost": 0.000406,
+          "upstream_inference_completions_cost": 0.0060148
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 893,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 6.929,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "cc45f9fdc0fd5f665beec9eb0fdcb2532b3311ca3b9643b293a6eb81be25495d",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nreconcile.py\n```\n\n```python\n\"\"\"reconcile.py — three-way merge of edit lists.\"\"\"\n\n\ndef _validate(base, edits):\n    n = len(base)\n    prev_end = 0\n    prev_start = -1\n    for edit in edits:\n        start, end, _rep = edit\n        if not (0 <= start <= end <= n):\n            raise ValueError(\"invalid edit bounds\")\n        if start <= prev_start:\n            raise ValueError(\"starts must be strictly increasing\")\n        if start < prev_end:\n            raise ValueError(\"overlapping edits\")\n        prev_start = start\n        prev_end = end\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sorted edit lists against a common base.\n\n    Returns the merged list of (start, end, replacement) edits in base\n    coordinates. Raises ValueError on invalid input or conflict.\n    \"\"\"\n    _validate(base, left)\n    _validate(base, right)\n\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        a = left[i]\n        b = right[j]\n        sa, ea, ra = a\n        sb, eb, rb = b\n\n        # Identical edits on both sides apply once.\n        if sa == sb and ea == eb and list(ra) == list(rb):\n            out.append(a)\n            i += 1\n            j += 1\n            continue\n\n        span_a = sa < ea\n        span_b = sb < eb\n\n        # Conflict detection.\n        if span_a and span_b:\n            if max(sa, sb) < min(ea, eb):\n                raise ValueError(\"conflicting spans\")\n        elif span_a:\n            if sa < sb < ea:\n                raise ValueError(\"insertion inside span\")\n        elif span_b:\n            if sb < sa < eb:\n                raise ValueError(\"insertion inside span\")\n        else:\n            if sa == sb:\n                raise ValueError(\"conflicting insertions\")\n\n        # Ordering: smaller start first; at equal start, insertion precedes span.\n        if sa < sb:\n            take_left = True\n        elif sb < sa:\n            take_left = False\n        else:\n            take_left = not span_a  # insertion goes first\n        if take_left:\n            out.append(a)\n            i += 1\n        else:\n            out.append(b)\n            j += 1\n\n    out.extend(left[i:])\n    out.extend(right[j:])\n    return out\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697349-7Z348ceoErHKAKPhWQRR",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 850,
+        "completion_tokens": 541,
+        "total_tokens": 1391,
+        "cost": 0.00327856,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00327856,
+          "upstream_inference_prompt_cost": 0.00089816,
+          "upstream_inference_completions_cost": 0.0023804
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 21,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.337,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "cc45f9fdc0fd5f665beec9eb0fdcb2532b3311ca3b9643b293a6eb81be25495d",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 8.267,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

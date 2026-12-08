@@ -853,3 +853,12 @@ main > section.blog, main > section.auth, main > section.acct { padding-top: cal
 .pclegend .pc { width: 16px; height: 16px; font-size: 9px; }
 .runb .bm-table--tokens { min-width: 0; }
 @media (max-width: 639px) { .bm-table--tokens { min-width: 0; font-size: 13px; } .bm-table--tokens th, .bm-table--tokens td { padding: 12px 10px; } .bm-table--tokens td em { display: block; margin-left: 0; } }
+
+/* /benchmark: stress runs table */
+.bm-table--stress { min-width: 760px; }
+.bm-table--stress tbody th { font-weight: 500; min-width: 240px; }
+.bm-table--stress td b { font-family: var(--font-display); font-weight: 300; font-size: 26px; }
+.bm-table--stress td.is-win b { color: #1446b8; }
+.bm-split--notes { margin-top: var(--s-7); grid-template-columns: 1fr 1fr; }
+.bm-split--notes .bm-prose p { font-size: 16px; }
+@media (max-width: 1023px) { .bm-split--notes { grid-template-columns: 1fr; } }

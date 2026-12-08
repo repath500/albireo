@@ -1,0 +1,67 @@
+{
+  "task": "sorter",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 1163,
+  "calls": [
+    {
+      "text": "```python chunking.py\nimport json\nimport os\nimport tempfile\n\n\ndef _check(chunk_size):\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:\n        raise ValueError(\"chunk_size must be a positive integer\")\n\n\ndef _write_run(directory, items, created):\n    fd, path = tempfile.mkstemp(dir=directory, prefix=\"run-\", suffix=\".jsonl\")\n    created.add(path)\n    with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n        for item in items:\n            f.write(json.dumps([item[0], item[1], item[2]]))\n            f.write(\"\\n\")\n    return path\n\n\ndef _remove(path, created):\n    created.discard(path)\n    try:\n        os.remove(path)\n    except FileNotFoundError:\n        pass\n\n\ndef _make_runs(lines, key, chunk_size, directory, created):\n    \"\"\"Yield run paths; the paths are recorded in `created` (caller cleans up).\"\"\"\n    chunk = []\n    idx = 0\n    for rec in lines:\n        chunk.append((key(rec), idx, rec))\n        idx += 1\n        if len(chunk) >= chunk_size:\n            chunk.sort(key=lambda t: (t[0], t[1]))\n            path = _write_run(directory, chunk, created)\n            chunk = []\n            yield path\n    if chunk:\n        chunk.sort(key=lambda t: (t[0], t[1]))\n        path = _write_run(directory, chunk, created)\n        chunk = []\n        yield path\n\n\ndef _sorted_chunks_gen(lines, key, chunk_size, directory):\n    created = set()\n    try:\n        yield from _make_runs(iter(lines), key, chunk_size, directory, created)\n    finally:\n        for p in list(created):\n            _remove(p, created)\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    _check(chunk_size)\n    return _sorted_chunks_gen(lines, key, chunk_size, directory)\n```\n\n```python sorter.py\nimport heapq\nimport json\nfrom contextlib import ExitStack\n\nfrom chunking import _check, _make_runs, _write_run, _remove\n\n_FAN_IN = 16\n\n\ndef _read(f):\n    for line in f:\n        k, i, r = json.loads(line)\n        yield (k, i, r)\n\n\ndef _merged(paths, stack):\n    its = []\n    for p in paths:\n        f = stack.enter_context(open(p, \"r\", encoding=\"utf-8\", newline=\"\\n\"))\n        its.append(_read(f))\n    return heapq.merge(*its)\n\n\ndef _external_sort_gen(lines, key, chunk_size, directory):\n    created = set()\n    try:\n        paths = list(_make_runs(iter(lines), key, chunk_size, directory, created))\n        while len(paths) > _FAN_IN:\n            new_paths = []\n            for s in range(0, len(paths), _FAN_IN):\n                group = paths[s:s + _FAN_IN]\n                if len(group) == 1:\n                    new_paths.append(group[0])\n                    continue\n                with ExitStack() as stack:\n                    out = _write_run(directory, _merged(group, stack), created)\n                for p in group:\n                    _remove(p, created)\n                new_paths.append(out)\n            paths = new_paths\n        with ExitStack() as stack:\n            for _k, _i, rec in _merged(paths, stack):\n                yield rec\n    finally:\n        for p in list(created):\n            _remove(p, created)\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    _check(chunk_size)\n    return _external_sort_gen(lines, key, chunk_size, directory)\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796691012-NtoCrXwpSEqhjLao0g8S",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 971,
+        "completion_tokens": 2301,
+        "total_tokens": 3272,
+        "cost": 0.024952,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.024952,
+          "upstream_inference_prompt_cost": 0.001942,
+          "upstream_inference_completions_cost": 0.02301
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1066,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 16.12,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "chunking.py": "import json\nimport os\nimport tempfile\n\n\ndef _check(chunk_size):\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:\n        raise ValueError(\"chunk_size must be a positive integer\")\n\n\ndef _write_run(directory, items, created):\n    fd, path = tempfile.mkstemp(dir=directory, prefix=\"run-\", suffix=\".jsonl\")\n    created.add(path)\n    with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n        for item in items:\n            f.write(json.dumps([item[0], item[1], item[2]]))\n            f.write(\"\\n\")\n    return path\n\n\ndef _remove(path, created):\n    created.discard(path)\n    try:\n        os.remove(path)\n    except FileNotFoundError:\n        pass\n\n\ndef _make_runs(lines, key, chunk_size, directory, created):\n    \"\"\"Yield run paths; the paths are recorded in `created` (caller cleans up).\"\"\"\n    chunk = []\n    idx = 0\n    for rec in lines:\n        chunk.append((key(rec), idx, rec))\n        idx += 1\n        if len(chunk) >= chunk_size:\n            chunk.sort(key=lambda t: (t[0], t[1]))\n            path = _write_run(directory, chunk, created)\n            chunk = []\n            yield path\n    if chunk:\n        chunk.sort(key=lambda t: (t[0], t[1]))\n        path = _write_run(directory, chunk, created)\n        chunk = []\n        yield path\n\n\ndef _sorted_chunks_gen(lines, key, chunk_size, directory):\n    created = set()\n    try:\n        yield from _make_runs(iter(lines), key, chunk_size, directory, created)\n    finally:\n        for p in list(created):\n            _remove(p, created)\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    _check(chunk_size)\n    return _sorted_chunks_gen(lines, key, chunk_size, directory)\n",
+        "sorter.py": "import heapq\nimport json\nfrom contextlib import ExitStack\n\nfrom chunking import _check, _make_runs, _write_run, _remove\n\n_FAN_IN = 16\n\n\ndef _read(f):\n    for line in f:\n        k, i, r = json.loads(line)\n        yield (k, i, r)\n\n\ndef _merged(paths, stack):\n    its = []\n    for p in paths:\n        f = stack.enter_context(open(p, \"r\", encoding=\"utf-8\", newline=\"\\n\"))\n        its.append(_read(f))\n    return heapq.merge(*its)\n\n\ndef _external_sort_gen(lines, key, chunk_size, directory):\n    created = set()\n    try:\n        paths = list(_make_runs(iter(lines), key, chunk_size, directory, created))\n        while len(paths) > _FAN_IN:\n            new_paths = []\n            for s in range(0, len(paths), _FAN_IN):\n                group = paths[s:s + _FAN_IN]\n                if len(group) == 1:\n                    new_paths.append(group[0])\n                    continue\n                with ExitStack() as stack:\n                    out = _write_run(directory, _merged(group, stack), created)\n                for p in group:\n                    _remove(p, created)\n                new_paths.append(out)\n            paths = new_paths\n        with ExitStack() as stack:\n            for _k, _i, rec in _merged(paths, stack):\n                yield rec\n    finally:\n        for p in list(created):\n            _remove(p, created)\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    _check(chunk_size)\n    return _external_sort_gen(lines, key, chunk_size, directory)\n"
+      },
+      "output_sha256": "1c3d7eb57bd5909d1c6c969907edfd7411c24bcfeeec0a870cb67a0e3a0216d1",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 16.458,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

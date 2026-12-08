@@ -1,0 +1,66 @@
+{
+  "task": "singleflight",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python\n\"\"\"Single-flight coalescing for concurrent async loads.\n\nA :class:`SingleFlight` instance keeps a value cache and shares one\nin-flight loader task per key. Callers that ask for the same key while a\nload is running wait on that same task instead of starting their own.\n\"\"\"\n\nimport asyncio\n\n__all__ = [\"SingleFlight\"]\n\n\nclass SingleFlight:\n    \"\"\"Coalesce concurrent :meth:`get` calls and cache successful results.\n\n    Semantics:\n      * Concurrent gets of the same key share one loader invocation.\n      * Successful values, including ``None``, are cached.\n      * Exceptions are delivered to every waiter and are not cached.\n      * Cancelling a caller never cancels the shared load, even when the\n        cancelling caller is the only waiter.\n      * :meth:`invalidate` drops cached and in-flight entries for future\n        callers without cancelling the in-flight task or its existing\n        waiters; a stale completion never touches newer state.\n      * Keys are independent. The instance is bound to the event loop on\n        which it is first used.\n    \"\"\"\n\n    def __init__(self):\n        self._loop = None\n        self._cache = {}\n        self._calls = {}\n\n    def _bind_loop(self):\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif loop is not self._loop:\n            raise RuntimeError(\n                \"SingleFlight instance is bound to a single event loop\"\n            )\n\n    async def get(self, key, loader):\n        \"\"\"Return the value for *key*, loading it once if not cached.\n\n        *loader* is a zero-argument async callable invoked only when a\n        fresh load is needed. Concurrent callers for *key* share that load.\n        \"\"\"\n        self._bind_loop()\n        if key in self._cache:\n            return self._cache[key]\n        task = self._calls.get(key)\n        if task is None:\n            task = asyncio.create_task(loader())\n            self._calls[key] = task\n            task.add_done_callback(lambda done: self._load_done(key, done))\n        # Shield: cancelling this caller must never cancel the shared task.\n        return await asyncio.shield(task)\n\n    async def invalidate(self, key):\n        \"\"\"Remove cached and in-flight entries for *key*.\n\n        The in-flight task, if any, is not cancelled: existing waiters keep\n        waiting and still receive its result or exception. Its completion is\n        treated as stale, so it can neither overwrite nor clear newer state.\n        \"\"\"\n        self._bind_loop()\n        self._cache.pop(key, None)\n        self._calls.pop(key, None)\n\n    def _load_done(self, key, task):\n        if task.cancelled():\n            return\n        # Retrieve the exception (when present) eagerly so it is never\n        # reported as unobserved. Waiters still receive it through their\n        # own shielded awaits.\n        exc = task.exception()\n        if self._calls.get(key) is task:\n            del self._calls[key]\n            if exc is None:\n                self._cache[key] = task.result()\n        # Otherwise this completion is stale (the entry was invalidated or\n        # replaced by a newer load): do not touch the cache or the newer\n        # in-flight task.\n```",
+      "provider": "Makora",
+      "generation_id": "gen-1796691039-Mcd9CMZIRQ7BV1AxF6Gr",
+      "response_model": "qwen/qwen4-35b-a3b",
+      "model": "qwen/qwen4-35b-a3b",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 306,
+        "completion_tokens": 10155,
+        "total_tokens": 10461,
+        "cost": 0.00367416,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00367416,
+          "upstream_inference_prompt_cost": 1.836e-05,
+          "upstream_inference_completions_cost": 0.0036558
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9410,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 40.401,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "\"\"\"Single-flight coalescing for concurrent async loads.\n\nA :class:`SingleFlight` instance keeps a value cache and shares one\nin-flight loader task per key. Callers that ask for the same key while a\nload is running wait on that same task instead of starting their own.\n\"\"\"\n\nimport asyncio\n\n__all__ = [\"SingleFlight\"]\n\n\nclass SingleFlight:\n    \"\"\"Coalesce concurrent :meth:`get` calls and cache successful results.\n\n    Semantics:\n      * Concurrent gets of the same key share one loader invocation.\n      * Successful values, including ``None``, are cached.\n      * Exceptions are delivered to every waiter and are not cached.\n      * Cancelling a caller never cancels the shared load, even when the\n        cancelling caller is the only waiter.\n      * :meth:`invalidate` drops cached and in-flight entries for future\n        callers without cancelling the in-flight task or its existing\n        waiters; a stale completion never touches newer state.\n      * Keys are independent. The instance is bound to the event loop on\n        which it is first used.\n    \"\"\"\n\n    def __init__(self):\n        self._loop = None\n        self._cache = {}\n        self._calls = {}\n\n    def _bind_loop(self):\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif loop is not self._loop:\n            raise RuntimeError(\n                \"SingleFlight instance is bound to a single event loop\"\n            )\n\n    async def get(self, key, loader):\n        \"\"\"Return the value for *key*, loading it once if not cached.\n\n        *loader* is a zero-argument async callable invoked only when a\n        fresh load is needed. Concurrent callers for *key* share that load.\n        \"\"\"\n        self._bind_loop()\n        if key in self._cache:\n            return self._cache[key]\n        task = self._calls.get(key)\n        if task is None:\n            task = asyncio.create_task(loader())\n            self._calls[key] = task\n            task.add_done_callback(lambda done: self._load_done(key, done))\n        # Shield: cancelling this caller must never cancel the shared task.\n        return await asyncio.shield(task)\n\n    async def invalidate(self, key):\n        \"\"\"Remove cached and in-flight entries for *key*.\n\n        The in-flight task, if any, is not cancelled: existing waiters keep\n        waiting and still receive its result or exception. Its completion is\n        treated as stale, so it can neither overwrite nor clear newer state.\n        \"\"\"\n        self._bind_loop()\n        self._cache.pop(key, None)\n        self._calls.pop(key, None)\n\n    def _load_done(self, key, task):\n        if task.cancelled():\n            return\n        # Retrieve the exception (when present) eagerly so it is never\n        # reported as unobserved. Waiters still receive it through their\n        # own shielded awaits.\n        exc = task.exception()\n        if self._calls.get(key) is task:\n            del self._calls[key]\n            if exc is None:\n                self._cache[key] = task.result()\n        # Otherwise this completion is stale (the entry was invalidated or\n        # replaced by a newer load): do not touch the cache or the newer\n        # in-flight task.\n"
+      },
+      "output_sha256": "804ab67a79db4502120e4d4126035a6bea6fd89d15bb0382b96ea179b7614cb4",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 40.713,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

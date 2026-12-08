@@ -1,0 +1,165 @@
+{
+  "task": "ledger",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 1268,
+  "calls": [
+    {
+      "text": "```python\nledger.py\n```python\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\nimport sqlite3\n\n_INT64_MIN = -(2 ** 63)\n_INT64_MAX = 2 ** 63 - 1\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently without disturbing caller state.\"\"\"\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef _validate_event_id(event_id):\n    if not isinstance(event_id, str) or event_id == \"\":\n        raise ValueError(\"event_id must be a nonempty string\")\n\n\ndef _validate_changes(changes):\n    \"\"\"Validate raw changes and return normalized sorted [(sku, net), ...].\"\"\"\n    if isinstance(changes, (str, bytes)) or changes is None:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    nets = {}\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    for item in items:\n        try:\n            if len(item) != 2:\n                raise ValueError\n            sku, delta = item[0], item[1]\n        except (TypeError, ValueError, IndexError):\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        if not isinstance(sku, str) or sku == \"\":\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (_INT64_MIN <= delta <= _INT64_MAX):\n            raise ValueError(\"delta must fit in signed 64 bits\")\n        nets[sku] = nets.get(sku, 0) + delta\n    return sorted(nets.items())\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an event atomically. Return True if new, False on exact replay.\"\"\"\n    _validate_event_id(event_id)\n    normalized = _validate_changes(changes)\n    payload = json.dumps(normalized, separators=(\",\", \":\"))\n\n    savepoint = \"ledger_apply\"\n    conn.execute(\"SAVEPOINT \" + savepoint)\n    try:\n        row = conn.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n        if row is not None:\n            if row[0] != payload:\n                raise ValueError(\"event_id reused with different changes\")\n            conn.execute(\"ROLLBACK TO \" + savepoint)\n            conn.execute(\"RELEASE \" + savepoint)\n            return False\n\n        # Validate balances using combined net deltas.\n        for sku, net in normalized:\n            cur = conn.execute(\n                \"SELECT qty FROM stock WHERE sku = ?\", (sku,)\n            ).fetchone()\n            current = cur[0] if cur is not None else 0\n            new_qty = current + net\n            if new_qty < 0:\n                raise ValueError(\"insufficient stock for sku %r\" % sku)\n            if new_qty > _INT64_MAX:\n                raise ValueError(\"quantity overflow for sku %r\" % sku)\n\n        for sku, net in normalized:\n            cur = conn.execute(\n                \"SELECT qty FROM stock WHERE sku = ?\", (sku,)\n            ).fetchone()\n            if cur is None:\n                conn.execute(\n                    \"INSERT INTO stock (sku, qty) VALUES (?, ?)\",\n                    (sku, net),\n                )\n            else:\n                conn.execute(\n                    \"UPDATE stock SET qty = ? WHERE sku = ?\",\n                    (cur[0] + net, sku),\n                )\n\n        conn.execute(\n            \"INSERT INTO ledger_events (event_id, changes) VALUES (?, ?)\",\n            (event_id, payload),\n        )\n    except BaseException:\n        conn.execute(\"ROLLBACK TO \" + savepoint)\n        conn.execute(\"RELEASE \" + savepoint)\n        raise\n\n    conn.execute(\"RELEASE \" + savepoint)\n    return True\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697789-YQA6YXghN5TvMexRO8ue",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 415,
+        "completion_tokens": 1585,
+        "total_tokens": 2000,
+        "cost": 0.007555,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.007555,
+          "upstream_inference_prompt_cost": 0.000581,
+          "upstream_inference_completions_cost": 0.006974
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 731,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 4.294,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_durable",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "public_rollback",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "ledger.py": "```python\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\nimport sqlite3\n\n_INT64_MIN = -(2 ** 63)\n_INT64_MAX = 2 ** 63 - 1\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently without disturbing caller state.\"\"\"\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef _validate_event_id(event_id):\n    if not isinstance(event_id, str) or event_id == \"\":\n        raise ValueError(\"event_id must be a nonempty string\")\n\n\ndef _validate_changes(changes):\n    \"\"\"Validate raw changes and return normalized sorted [(sku, net), ...].\"\"\"\n    if isinstance(changes, (str, bytes)) or changes is None:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    nets = {}\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    for item in items:\n        try:\n            if len(item) != 2:\n                raise ValueError\n            sku, delta = item[0], item[1]\n        except (TypeError, ValueError, IndexError):\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        if not isinstance(sku, str) or sku == \"\":\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (_INT64_MIN <= delta <= _INT64_MAX):\n            raise ValueError(\"delta must fit in signed 64 bits\")\n        nets[sku] = nets.get(sku, 0) + delta\n    return sorted(nets.items())\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an event atomically. Return True if new, False on exact replay.\"\"\"\n    _validate_event_id(event_id)\n    normalized = _validate_changes(changes)\n    payload = json.dumps(normalized, separators=(\",\", \":\"))\n\n    savepoint = \"ledger_apply\"\n    conn.execute(\"SAVEPOINT \" + savepoint)\n    try:\n        row = conn.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n        if row is not None:\n            if row[0] != payload:\n                raise ValueError(\"event_id reused with different changes\")\n            conn.execute(\"ROLLBACK TO \" + savepoint)\n            conn.execute(\"RELEASE \" + savepoint)\n            return False\n\n        # Validate balances using combined net deltas.\n        for sku, net in normalized:\n            cur = conn.execute(\n                \"SELECT qty FROM stock WHERE sku = ?\", (sku,)\n            ).fetchone()\n            current = cur[0] if cur is not None else 0\n            new_qty = current + net\n            if new_qty < 0:\n                raise ValueError(\"insufficient stock for sku %r\" % sku)\n            if new_qty > _INT64_MAX:\n                raise ValueError(\"quantity overflow for sku %r\" % sku)\n\n        for sku, net in normalized:\n            cur = conn.execute(\n                \"SELECT qty FROM stock WHERE sku = ?\", (sku,)\n            ).fetchone()\n            if cur is None:\n                conn.execute(\n                    \"INSERT INTO stock (sku, qty) VALUES (?, ?)\",\n                    (sku, net),\n                )\n            else:\n                conn.execute(\n                    \"UPDATE stock SET qty = ? WHERE sku = ?\",\n                    (cur[0] + net, sku),\n                )\n\n        conn.execute(\n            \"INSERT INTO ledger_events (event_id, changes) VALUES (?, ?)\",\n            (event_id, payload),\n        )\n    except BaseException:\n        conn.execute(\"ROLLBACK TO \" + savepoint)\n        conn.execute(\"RELEASE \" + savepoint)\n        raise\n\n    conn.execute(\"RELEASE \" + savepoint)\n    return True\n"
+      },
+      "output_sha256": "6ac4ec1a4765089c1268713b038486062a5846a5e8e83b99c2c5653597f01b2b",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_integer_and_zero",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_outer_transaction",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_two_writers",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nledger.py\n```python\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\n\n_INT64_MAX = 2 ** 63 - 1\n_INT64_MIN = -(2 ** 63)\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently without disturbing caller state.\"\"\"\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef _validate_event_id(event_id):\n    if not isinstance(event_id, str) or event_id == \"\":\n        raise ValueError(\"event_id must be a nonempty string\")\n\n\ndef _normalize(changes):\n    \"\"\"Validate raw changes and return sorted [(sku, net), ...] pairs.\"\"\"\n    if changes is None or isinstance(changes, (str, bytes)):\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    nets = {}\n    for item in items:\n        try:\n            if len(item) != 2:\n                raise ValueError\n            sku, delta = item[0], item[1]\n        except (TypeError, ValueError, IndexError):\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        if not isinstance(sku, str) or sku == \"\":\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (_INT64_MIN <= delta <= _INT64_MAX):\n            raise ValueError(\"delta must fit in signed 64 bits\")\n        nets[sku] = nets.get(sku, 0) + delta\n    return sorted(nets.items())\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an event atomically. Return True if new, False on exact replay.\"\"\"\n    _validate_event_id(event_id)\n    normalized = _normalize(changes)\n    payload = json.dumps(normalized, separators=(\",\", \":\"))\n\n    savepoint = \"ledger_apply\"\n    conn.execute(\"SAVEPOINT \" + savepoint)\n    try:\n        row = conn.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n        if row is not None:\n            if row[0] != payload:\n                raise ValueError(\"event_id reused with different changes\")\n            conn.execute(\"ROLLBACK TO \" + savepoint)\n            conn.execute(\"RELEASE \" + savepoint)\n            return False\n\n        # Validate balances using combined net deltas (per-SKU).\n        balances = {}\n        for sku, net in normalized:\n            cur = conn.execute(\n                \"SELECT qty FROM stock WHERE sku = ?\", (sku,)\n            ).fetchone()\n            current = cur[0] if cur is not None else 0\n            new_qty = current + net\n            if new_qty < 0:\n                raise ValueError(\"insufficient stock for sku %r\" % sku)\n            if new_qty > _INT64_MAX:\n                raise ValueError(\"quantity overflow for sku %r\" % sku)\n            balances[sku] = (current, new_qty)\n\n        for sku, (current, new_qty) in balances.items():\n            if current == 0 and conn.execute(\n                \"SELECT 1 FROM stock WHERE sku = ?\", (sku,)\n            ).fetchone() is None:\n                conn.execute(\n                    \"INSERT INTO stock (sku, qty) VALUES (?, ?)\", (sku, new_qty)\n                )\n            else:\n                conn.execute(\n                    \"UPDATE stock SET qty = ? WHERE sku = ?\", (new_qty, sku)\n                )\n\n        conn.execute(\n            \"INSERT INTO ledger_events (event_id, changes) VALUES (?, ?)\",\n            (event_id, payload),\n        )\n    except BaseException:\n        conn.execute(\"ROLLBACK TO \" + savepoint)\n        conn.execute(\"RELEASE \" + savepoint)\n        raise\n\n    conn.execute(\"RELEASE \" + savepoint)\n    return True\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796697793-tnW7uFt58OykBpm1Odzo",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1325,
+        "completion_tokens": 937,
+        "total_tokens": 2262,
+        "cost": 0.005338,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005338,
+          "upstream_inference_prompt_cost": 0.00159,
+          "upstream_inference_completions_cost": 0.003748
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 67,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 3.068,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_durable",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "public_rollback",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "ledger.py": "```python\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\n\n_INT64_MAX = 2 ** 63 - 1\n_INT64_MIN = -(2 ** 63)\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently without disturbing caller state.\"\"\"\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef _validate_event_id(event_id):\n    if not isinstance(event_id, str) or event_id == \"\":\n        raise ValueError(\"event_id must be a nonempty string\")\n\n\ndef _normalize(changes):\n    \"\"\"Validate raw changes and return sorted [(sku, net), ...] pairs.\"\"\"\n    if changes is None or isinstance(changes, (str, bytes)):\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"changes must be an iterable of (sku, delta) pairs\")\n    nets = {}\n    for item in items:\n        try:\n            if len(item) != 2:\n                raise ValueError\n            sku, delta = item[0], item[1]\n        except (TypeError, ValueError, IndexError):\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        if not isinstance(sku, str) or sku == \"\":\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (_INT64_MIN <= delta <= _INT64_MAX):\n            raise ValueError(\"delta must fit in signed 64 bits\")\n        nets[sku] = nets.get(sku, 0) + delta\n    return sorted(nets.items())\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an event atomically. Return True if new, False on exact replay.\"\"\"\n    _validate_event_id(event_id)\n    normalized = _normalize(changes)\n    payload = json.dumps(normalized, separators=(\",\", \":\"))\n\n    savepoint = \"ledger_apply\"\n    conn.execute(\"SAVEPOINT \" + savepoint)\n    try:\n        row = conn.execute(\n            \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n            (event_id,),\n        ).fetchone()\n        if row is not None:\n            if row[0] != payload:\n                raise ValueError(\"event_id reused with different changes\")\n            conn.execute(\"ROLLBACK TO \" + savepoint)\n            conn.execute(\"RELEASE \" + savepoint)\n            return False\n\n        # Validate balances using combined net deltas (per-SKU).\n        balances = {}\n        for sku, net in normalized:\n            cur = conn.execute(\n                \"SELECT qty FROM stock WHERE sku = ?\", (sku,)\n            ).fetchone()\n            current = cur[0] if cur is not None else 0\n            new_qty = current + net\n            if new_qty < 0:\n                raise ValueError(\"insufficient stock for sku %r\" % sku)\n            if new_qty > _INT64_MAX:\n                raise ValueError(\"quantity overflow for sku %r\" % sku)\n            balances[sku] = (current, new_qty)\n\n        for sku, (current, new_qty) in balances.items():\n            if current == 0 and conn.execute(\n                \"SELECT 1 FROM stock WHERE sku = ?\", (sku,)\n            ).fetchone() is None:\n                conn.execute(\n                    \"INSERT INTO stock (sku, qty) VALUES (?, ?)\", (sku, new_qty)\n                )\n            else:\n                conn.execute(\n                    \"UPDATE stock SET qty = ? WHERE sku = ?\", (new_qty, sku)\n                )\n\n        conn.execute(\n            \"INSERT INTO ledger_events (event_id, changes) VALUES (?, ?)\",\n            (event_id, payload),\n        )\n    except BaseException:\n        conn.execute(\"ROLLBACK TO \" + savepoint)\n        conn.execute(\"RELEASE \" + savepoint)\n        raise\n\n    conn.execute(\"RELEASE \" + savepoint)\n    return True\n"
+      },
+      "output_sha256": "74fec33f2257d11463e9026c8299fd2f482d495d9bd9fc8b49bd0fb2e10f829e",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_integer_and_zero",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_outer_transaction",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_two_writers",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 8.039,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

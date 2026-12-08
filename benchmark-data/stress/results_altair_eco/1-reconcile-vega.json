@@ -1,0 +1,147 @@
+{
+  "task": "reconcile",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\ndef _validate_edits(edits, base_length):\n    prev_start = None\n    prev_end = None\n\n    for edit in edits:\n        try:\n            if len(edit) != 3:\n                raise ValueError(\"each edit must contain start, end and replacement\")\n            start, end, replacement = edit\n        except (TypeError, ValueError):\n            raise ValueError(\"each edit must contain start, end and replacement\")\n\n        if not (0 <= start <= end <= base_length):\n            raise ValueError(\"edit coordinates are out of bounds\")\n\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(\"edits on one side must not overlap\")\n\n        prev_start = start\n        prev_end = end\n\n\ndef merge(base, left, right):\n    base_length = len(base)\n\n    _validate_edits(left, base_length)\n    _validate_edits(right, base_length)\n\n    i = 0\n    j = 0\n    left_len = len(left)\n    right_len = len(right)\n\n    result = []\n\n    # Most recent nonempty span on each side whose end is still to the right\n    # of the current position.\n    active_left = None\n    active_right = None\n\n    while i < left_len or j < right_len:\n        if i < left_len and j < right_len:\n            position = min(left[i][0], right[j][0])\n        elif i < left_len:\n            position = left[i][0]\n        else:\n            position = right[j][0]\n\n        # Spans ending at this position do not conflict with insertions or\n        # spans starting here.\n        if active_left is not None and active_left[1] <= position:\n            active_left = None\n        if active_right is not None and active_right[1] <= position:\n            active_right = None\n\n        left_insertion = None\n        right_insertion = None\n\n        if i < left_len:\n            edit = left[i]\n            if edit[0] == position and edit[1] == position:\n                left_insertion = edit\n                i += 1\n\n        if j < right_len:\n            edit = right[j]\n            if edit[0] == position and edit[1] == position:\n                right_insertion = edit\n                j += 1\n\n        # An insertion conflicts only strictly inside a span from the other side.\n        if left_insertion is not None and active_right is not None:\n            if active_right[0] < position < active_right[1]:\n                raise ValueError(\"insertion conflicts with a span\")\n\n        if right_insertion is not None and active_left is not None:\n            if active_left[0] < position < active_left[1]:\n                raise ValueError(\"insertion conflicts with a span\")\n\n        if left_insertion is not None and right_insertion is not None:\n            if left_insertion[2] != right_insertion[2]:\n                raise ValueError(\"different insertions at the same position\")\n            result.append(left_insertion)\n        elif left_insertion is not None:\n            result.append(left_insertion)\n        elif right_insertion is not None:\n            result.append(right_insertion)\n\n        left_span = None\n        right_span = None\n\n        if i < left_len and left[i][0] == position:\n            left_span = left[i]\n            i += 1\n\n        if j < right_len and right[j][0] == position:\n            right_span = right[j]\n            j += 1\n\n        if left_span is not None and active_right is not None:\n            if active_right[0] < position < active_right[1]:\n                raise ValueError(\"spans overlap\")\n\n        if right_span is not None and active_left is not None:\n            if active_left[0] < position < active_left[1]:\n                raise ValueError(\"spans overlap\")\n\n        if left_span is not None and right_span is not None:\n            if left_span[1] != right_span[1] or left_span[2] != right_span[2]:\n                raise ValueError(\"different spans overlap\")\n            result.append(left_span)\n            active_left = (position, left_span[1], left_span[2])\n            active_right = (position, right_span[1], right_span[2])\n        elif left_span is not None:\n            result.append(left_span)\n            active_left = (position, left_span[1], left_span[2])\n        elif right_span is not None:\n            result.append(right_span)\n            active_right = (position, right_span[1], right_span[2])\n\n    return result\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697204-oHK8L3PwxE0pVr4GvELr",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 365,
+        "completion_tokens": 16632,
+        "total_tokens": 16997,
+        "cost": 0.00834155,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00834155,
+          "upstream_inference_prompt_cost": 2.555e-05,
+          "upstream_inference_completions_cost": 0.008316
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 15625,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 59.125,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_dedupe",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "public_touching",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "reconcile.py": "def _validate_edits(edits, base_length):\n    prev_start = None\n    prev_end = None\n\n    for edit in edits:\n        try:\n            if len(edit) != 3:\n                raise ValueError(\"each edit must contain start, end and replacement\")\n            start, end, replacement = edit\n        except (TypeError, ValueError):\n            raise ValueError(\"each edit must contain start, end and replacement\")\n\n        if not (0 <= start <= end <= base_length):\n            raise ValueError(\"edit coordinates are out of bounds\")\n\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(\"edits on one side must not overlap\")\n\n        prev_start = start\n        prev_end = end\n\n\ndef merge(base, left, right):\n    base_length = len(base)\n\n    _validate_edits(left, base_length)\n    _validate_edits(right, base_length)\n\n    i = 0\n    j = 0\n    left_len = len(left)\n    right_len = len(right)\n\n    result = []\n\n    # Most recent nonempty span on each side whose end is still to the right\n    # of the current position.\n    active_left = None\n    active_right = None\n\n    while i < left_len or j < right_len:\n        if i < left_len and j < right_len:\n            position = min(left[i][0], right[j][0])\n        elif i < left_len:\n            position = left[i][0]\n        else:\n            position = right[j][0]\n\n        # Spans ending at this position do not conflict with insertions or\n        # spans starting here.\n        if active_left is not None and active_left[1] <= position:\n            active_left = None\n        if active_right is not None and active_right[1] <= position:\n            active_right = None\n\n        left_insertion = None\n        right_insertion = None\n\n        if i < left_len:\n            edit = left[i]\n            if edit[0] == position and edit[1] == position:\n                left_insertion = edit\n                i += 1\n\n        if j < right_len:\n            edit = right[j]\n            if edit[0] == position and edit[1] == position:\n                right_insertion = edit\n                j += 1\n\n        # An insertion conflicts only strictly inside a span from the other side.\n        if left_insertion is not None and active_right is not None:\n            if active_right[0] < position < active_right[1]:\n                raise ValueError(\"insertion conflicts with a span\")\n\n        if right_insertion is not None and active_left is not None:\n            if active_left[0] < position < active_left[1]:\n                raise ValueError(\"insertion conflicts with a span\")\n\n        if left_insertion is not None and right_insertion is not None:\n            if left_insertion[2] != right_insertion[2]:\n                raise ValueError(\"different insertions at the same position\")\n            result.append(left_insertion)\n        elif left_insertion is not None:\n            result.append(left_insertion)\n        elif right_insertion is not None:\n            result.append(right_insertion)\n\n        left_span = None\n        right_span = None\n\n        if i < left_len and left[i][0] == position:\n            left_span = left[i]\n            i += 1\n\n        if j < right_len and right[j][0] == position:\n            right_span = right[j]\n            j += 1\n\n        if left_span is not None and active_right is not None:\n            if active_right[0] < position < active_right[1]:\n                raise ValueError(\"spans overlap\")\n\n        if right_span is not None and active_left is not None:\n            if active_left[0] < position < active_left[1]:\n                raise ValueError(\"spans overlap\")\n\n        if left_span is not None and right_span is not None:\n            if left_span[1] != right_span[1] or left_span[2] != right_span[2]:\n                raise ValueError(\"different spans overlap\")\n            result.append(left_span)\n            active_left = (position, left_span[1], left_span[2])\n            active_right = (position, right_span[1], right_span[2])\n        elif left_span is not None:\n            result.append(left_span)\n            active_left = (position, left_span[1], left_span[2])\n        elif right_span is not None:\n            result.append(right_span)\n            active_right = (position, right_span[1], right_span[2])\n\n    return result\n"
+      },
+      "output_sha256": "18c51e63160e2e6d08880ac68e3fbd3a0c28dbdedd955d1cf4c31b22e0d976fd",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_random",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "hidden_validation_and_scale",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697263-bnccF7KpwQf7RX3OxXsO",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "length",
+      "native_finish_reason": "length",
+      "usage": {
+        "prompt_tokens": 1318,
+        "completion_tokens": 24576,
+        "total_tokens": 25894,
+        "cost": 0.10968776,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.10968776,
+          "upstream_inference_prompt_cost": 0.00155336,
+          "upstream_inference_completions_cost": 0.1081344
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24576,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 74.562,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 134.022,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": true,
+  "fallbacks": 0
+}

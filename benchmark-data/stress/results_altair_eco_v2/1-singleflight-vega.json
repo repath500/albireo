@@ -1,0 +1,67 @@
+{
+  "task": "singleflight",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\n\"\"\"Single-flight request coalescing for asyncio.\"\"\"\n\nimport asyncio\nfrom typing import Any, Awaitable, Callable, Dict, Hashable, Optional\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self) -> None:\n        self.task: Optional[asyncio.Task] = None\n\n\nclass SingleFlight:\n    \"\"\"Coalesce concurrent loads of the same key.\n\n    An instance is intended to be used from one event loop.\n    \"\"\"\n\n    def __init__(self) -> None:\n        self._cache: Dict[Hashable, Any] = {}\n        self._inflight: Dict[Hashable, _Entry] = {}\n        self._loop: Optional[asyncio.AbstractEventLoop] = None\n\n    def _ensure_loop(self) -> None:\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\"SingleFlight cannot be used across event loops\")\n\n    async def get(self, key: Hashable, loader: Callable[[], Awaitable[Any]]) -> Any:\n        self._ensure_loop()\n\n        if key in self._cache:\n            return self._cache[key]\n\n        entry = self._inflight.get(key)\n        if entry is None:\n            entry = _Entry()\n            self._inflight[key] = entry\n\n            try:\n                task = asyncio.create_task(self._load(key, entry, loader))\n            except BaseException:\n                if self._inflight.get(key) is entry:\n                    self._inflight.pop(key, None)\n                raise\n\n            entry.task = task\n            task.add_done_callback(self._consume_exception)\n\n        return await asyncio.shield(entry.task)\n\n    async def invalidate(self, key: Hashable) -> None:\n        self._ensure_loop()\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n\n    async def _load(\n        self,\n        key: Hashable,\n        entry: _Entry,\n        loader: Callable[[], Awaitable[Any]],\n    ) -> Any:\n        try:\n            value = await loader()\n        except BaseException:\n            if self._inflight.get(key) is entry:\n                self._inflight.pop(key, None)\n            raise\n        else:\n            if self._inflight.get(key) is entry:\n                self._cache[key] = value\n                self._inflight.pop(key, None)\n            return value\n\n    @staticmethod\n    def _consume_exception(task: asyncio.Task) -> None:\n        if task.cancelled():\n            return\n        try:\n            task.exception()\n        except BaseException:\n            pass\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697589-XJvKTdHFXcayDTAGWHvp",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 14024,
+        "total_tokens": 14392,
+        "cost": 0.00703776,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00703776,
+          "upstream_inference_prompt_cost": 2.576e-05,
+          "upstream_inference_completions_cost": 0.007012
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13426,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 63.827,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "\"\"\"Single-flight request coalescing for asyncio.\"\"\"\n\nimport asyncio\nfrom typing import Any, Awaitable, Callable, Dict, Hashable, Optional\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self) -> None:\n        self.task: Optional[asyncio.Task] = None\n\n\nclass SingleFlight:\n    \"\"\"Coalesce concurrent loads of the same key.\n\n    An instance is intended to be used from one event loop.\n    \"\"\"\n\n    def __init__(self) -> None:\n        self._cache: Dict[Hashable, Any] = {}\n        self._inflight: Dict[Hashable, _Entry] = {}\n        self._loop: Optional[asyncio.AbstractEventLoop] = None\n\n    def _ensure_loop(self) -> None:\n        loop = asyncio.get_running_loop()\n        if self._loop is None:\n            self._loop = loop\n        elif self._loop is not loop:\n            raise RuntimeError(\"SingleFlight cannot be used across event loops\")\n\n    async def get(self, key: Hashable, loader: Callable[[], Awaitable[Any]]) -> Any:\n        self._ensure_loop()\n\n        if key in self._cache:\n            return self._cache[key]\n\n        entry = self._inflight.get(key)\n        if entry is None:\n            entry = _Entry()\n            self._inflight[key] = entry\n\n            try:\n                task = asyncio.create_task(self._load(key, entry, loader))\n            except BaseException:\n                if self._inflight.get(key) is entry:\n                    self._inflight.pop(key, None)\n                raise\n\n            entry.task = task\n            task.add_done_callback(self._consume_exception)\n\n        return await asyncio.shield(entry.task)\n\n    async def invalidate(self, key: Hashable) -> None:\n        self._ensure_loop()\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n\n    async def _load(\n        self,\n        key: Hashable,\n        entry: _Entry,\n        loader: Callable[[], Awaitable[Any]],\n    ) -> Any:\n        try:\n            value = await loader()\n        except BaseException:\n            if self._inflight.get(key) is entry:\n                self._inflight.pop(key, None)\n            raise\n        else:\n            if self._inflight.get(key) is entry:\n                self._cache[key] = value\n                self._inflight.pop(key, None)\n            return value\n\n    @staticmethod\n    def _consume_exception(task: asyncio.Task) -> None:\n        if task.cancelled():\n            return\n        try:\n            task.exception()\n        except BaseException:\n            pass\n"
+      },
+      "output_sha256": "ca4efcfeb754829dce5735854a13abd11a2909d1e71207e585e78babebdb39d2",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 64.184,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

@@ -1,0 +1,139 @@
+{
+  "task": "wallclock",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\nwallclock.py\n```python\n\"\"\"Compute the next scheduled firing instant for a weekly wall-clock schedule.\"\"\"\n\nfrom datetime import date, datetime, time, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\nUTC = timezone.utc\n\n_MIN_DAYS_SEARCH = 400  # generous upper bound; real answers occur within ~2 weeks\n\n\ndef _validate_int_set(values, lo, hi, name):\n    try:\n        vals = set(values)\n    except TypeError as exc:\n        raise ValueError(f\"{name} must be an iterable of integers\") from exc\n    if not vals:\n        raise ValueError(f\"{name} must not be empty\")\n    for v in vals:\n        if isinstance(v, bool) or not isinstance(v, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if not (lo <= v <= hi):\n            raise ValueError(f\"{name} values must be in range [{lo}, {hi}]\")\n    return vals\n\n\ndef _local_candidates(naive, tz):\n    \"\"\"Return the list of aware UTC instants for a naive local wall time.\n\n    A normal slot yields one instant, a repeated (ambiguous) slot yields both\n    instants, and a nonexistent slot yields none.\n    \"\"\"\n    dt0 = naive.replace(tzinfo=tz, fold=0)\n    dt1 = naive.replace(tzinfo=tz, fold=1)\n    off0 = dt0.utcoffset()\n    off1 = dt1.utcoffset()\n    if off0 == off1:\n        # Ordinary wall time: exactly one instant.\n        return [dt0.astimezone(UTC)]\n    # Offsets differ: the wall time is either ambiguous (repeated) or nonexistent.\n    # Round-trip the fold=0 interpretation: an ambiguous time maps back to\n    # itself, while a nonexistent time lands outside the gap.\n    roundtrip = dt0.astimezone(UTC).astimezone(tz).replace(tzinfo=None)\n    if roundtrip == naive:\n        # Repeated slot: fire at BOTH instants (first and second occurrence).\n        return [dt0.astimezone(UTC), dt1.astimezone(UTC)]\n    # Nonexistent slot: never fires.\n    return []\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the earliest aware UTC datetime strictly after ``after`` (as an\n    instant) whose local wall time in ``zone`` falls on one of ``weekdays``\n    (Monday=0) at one of ``minutes`` (local minutes after midnight).\n\n    Repeated local slots fire at both instants; nonexistent slots never fire.\n    Comparisons are chronological (by instant), even across DST folds where a\n    later instant has an earlier wall time.\n\n    Raises ValueError for empty weekday/minute sets, invalid zone identifiers,\n    out-of-range values, or a naive ``after``.\n    \"\"\"\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA zone name string\")\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:\n        raise ValueError(f\"invalid time zone: {zone!r}\") from exc\n\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    wd = _validate_int_set(weekdays, 0, 6, \"weekdays\")\n    mins = sorted(_validate_int_set(minutes, 0, 1439, \"minutes\"))\n\n    local_after = after.astimezone(tz)\n    # Start two days before the local date: near a fold that crosses local\n    # midnight, an instant strictly after ``after`` can carry an earlier local\n    # date (the second pass through a repeated interval).\n    day = local_after.date() - timedelta(days=2)\n\n    for _ in range(_MIN_DAYS_SEARCH):\n        if day.weekday() in wd:\n            cands = []\n            for m in mins:\n                naive = datetime.combine(day, time(m // 60, m % 60))\n                cands.extend(_local_candidates(naive, tz))\n            # Sort by instant, not wall time: within a single local day a\n            # second-pass (fold=1) instant can precede a first-pass one for a\n            # later wall minute.\n            for cand in sorted(cands):\n                if cand > after:\n                    return cand\n        day += timedelta(days=1)\n\n    raise RuntimeError(\"no scheduled occurrence found within search bound\")\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796697169-T30MpqFTth3LULcTT0qk",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 324,
+        "completion_tokens": 5311,
+        "total_tokens": 5635,
+        "cost": 0.0216328,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0216328,
+          "upstream_inference_prompt_cost": 0.0003888,
+          "upstream_inference_completions_cost": 0.021244
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 4362,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 23.694,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_fold_order",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "public_gap",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "wallclock.py": "```python\n\"\"\"Compute the next scheduled firing instant for a weekly wall-clock schedule.\"\"\"\n\nfrom datetime import date, datetime, time, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\nUTC = timezone.utc\n\n_MIN_DAYS_SEARCH = 400  # generous upper bound; real answers occur within ~2 weeks\n\n\ndef _validate_int_set(values, lo, hi, name):\n    try:\n        vals = set(values)\n    except TypeError as exc:\n        raise ValueError(f\"{name} must be an iterable of integers\") from exc\n    if not vals:\n        raise ValueError(f\"{name} must not be empty\")\n    for v in vals:\n        if isinstance(v, bool) or not isinstance(v, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if not (lo <= v <= hi):\n            raise ValueError(f\"{name} values must be in range [{lo}, {hi}]\")\n    return vals\n\n\ndef _local_candidates(naive, tz):\n    \"\"\"Return the list of aware UTC instants for a naive local wall time.\n\n    A normal slot yields one instant, a repeated (ambiguous) slot yields both\n    instants, and a nonexistent slot yields none.\n    \"\"\"\n    dt0 = naive.replace(tzinfo=tz, fold=0)\n    dt1 = naive.replace(tzinfo=tz, fold=1)\n    off0 = dt0.utcoffset()\n    off1 = dt1.utcoffset()\n    if off0 == off1:\n        # Ordinary wall time: exactly one instant.\n        return [dt0.astimezone(UTC)]\n    # Offsets differ: the wall time is either ambiguous (repeated) or nonexistent.\n    # Round-trip the fold=0 interpretation: an ambiguous time maps back to\n    # itself, while a nonexistent time lands outside the gap.\n    roundtrip = dt0.astimezone(UTC).astimezone(tz).replace(tzinfo=None)\n    if roundtrip == naive:\n        # Repeated slot: fire at BOTH instants (first and second occurrence).\n        return [dt0.astimezone(UTC), dt1.astimezone(UTC)]\n    # Nonexistent slot: never fires.\n    return []\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the earliest aware UTC datetime strictly after ``after`` (as an\n    instant) whose local wall time in ``zone`` falls on one of ``weekdays``\n    (Monday=0) at one of ``minutes`` (local minutes after midnight).\n\n    Repeated local slots fire at both instants; nonexistent slots never fire.\n    Comparisons are chronological (by instant), even across DST folds where a\n    later instant has an earlier wall time.\n\n    Raises ValueError for empty weekday/minute sets, invalid zone identifiers,\n    out-of-range values, or a naive ``after``.\n    \"\"\"\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA zone name string\")\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:\n        raise ValueError(f\"invalid time zone: {zone!r}\") from exc\n\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    wd = _validate_int_set(weekdays, 0, 6, \"weekdays\")\n    mins = sorted(_validate_int_set(minutes, 0, 1439, \"minutes\"))\n\n    local_after = after.astimezone(tz)\n    # Start two days before the local date: near a fold that crosses local\n    # midnight, an instant strictly after ``after`` can carry an earlier local\n    # date (the second pass through a repeated interval).\n    day = local_after.date() - timedelta(days=2)\n\n    for _ in range(_MIN_DAYS_SEARCH):\n        if day.weekday() in wd:\n            cands = []\n            for m in mins:\n                naive = datetime.combine(day, time(m // 60, m % 60))\n                cands.extend(_local_candidates(naive, tz))\n            # Sort by instant, not wall time: within a single local day a\n            # second-pass (fold=1) instant can precede a first-pass one for a\n            # later wall minute.\n            for cand in sorted(cands):\n                if cand > after:\n                    return cand\n        day += timedelta(days=1)\n\n    raise RuntimeError(\"no scheduled occurrence found within search bound\")\n"
+      },
+      "output_sha256": "6dff2c5d95720af30bf0063b617c9927d17c2a04141f6efd9f1d50ace11a800b",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_oracle",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_strict_and_invalid",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python wallclock.py\n\"\"\"Compute the next scheduled firing instant for a weekly wall-clock schedule.\"\"\"\n\nfrom datetime import datetime, time, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\nUTC = timezone.utc\n\n_MIN_DAYS_SEARCH = 400  # generous upper bound; real answers occur within ~2 weeks\n\n\ndef _validate_int_set(values, lo, hi, name):\n    try:\n        vals = set(values)\n    except TypeError as exc:\n        raise ValueError(f\"{name} must be an iterable of integers\") from exc\n    if not vals:\n        raise ValueError(f\"{name} must not be empty\")\n    for v in vals:\n        if isinstance(v, bool) or not isinstance(v, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if not (lo <= v <= hi):\n            raise ValueError(f\"{name} values must be in range [{lo}, {hi}]\")\n    return vals\n\n\ndef _local_candidates(naive, tz):\n    \"\"\"Return the list of aware UTC instants for a naive local wall time.\n\n    A normal slot yields one instant, a repeated (ambiguous) slot yields both\n    instants, and a nonexistent slot yields none.\n    \"\"\"\n    dt0 = naive.replace(tzinfo=tz, fold=0)\n    dt1 = naive.replace(tzinfo=tz, fold=1)\n    off0 = dt0.utcoffset()\n    off1 = dt1.utcoffset()\n    if off0 == off1:\n        # Ordinary wall time: exactly one instant.\n        return [dt0.astimezone(UTC)]\n    # Offsets differ: the wall time is either ambiguous (repeated) or nonexistent.\n    # Round-trip the fold=0 interpretation: an ambiguous time maps back to\n    # itself, while a nonexistent time lands outside the gap.\n    roundtrip = dt0.astimezone(UTC).astimezone(tz).replace(tzinfo=None)\n    if roundtrip == naive:\n        # Repeated slot: fire at BOTH instants (first and second occurrence).\n        return [dt0.astimezone(UTC), dt1.astimezone(UTC)]\n    # Nonexistent slot: never fires.\n    return []\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the earliest aware UTC datetime strictly after ``after`` (as an\n    instant) whose local wall time in ``zone`` falls on one of ``weekdays``\n    (Monday=0) at one of ``minutes`` (local minutes after midnight).\n\n    Repeated local slots fire at both instants; nonexistent slots never fire.\n    Comparisons are chronological (by instant), even across DST folds where a\n    later instant has an earlier wall time.\n\n    Raises ValueError for empty weekday/minute sets, invalid zone identifiers,\n    out-of-range values, or a naive ``after``.\n    \"\"\"\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA zone name string\")\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:\n        raise ValueError(f\"invalid time zone: {zone!r}\") from exc\n\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    wd = _validate_int_set(weekdays, 0, 6, \"weekdays\")\n    mins = sorted(_validate_int_set(minutes, 0, 1439, \"minutes\"))\n\n    local_after = after.astimezone(tz)\n    # Start two days before the local date: near a fold that crosses local\n    # midnight, an instant strictly after ``after`` can carry an earlier local\n    # date (the second pass through a repeated interval).\n    day = local_after.date() - timedelta(days=2)\n\n    for _ in range(_MIN_DAYS_SEARCH):\n        if day.weekday() in wd:\n            cands = []\n            for m in mins:\n                naive = datetime.combine(day, time(m // 60, m % 60))\n                cands.extend(_local_candidates(naive, tz))\n            # Sort by instant, not wall time: within a single local day a\n            # second-pass (fold=1) instant can precede a first-pass one for a\n            # later wall minute.\n            for cand in sorted(cands):\n                if cand > after:\n                    return cand\n        day += timedelta(days=1)\n\n    raise RuntimeError(\"no scheduled occurrence found within search bound\")\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697193-q44yoyfUi2NFVim2nrNN",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1292,
+        "completion_tokens": 1032,
+        "total_tokens": 2324,
+        "cost": 0.0063496,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0063496,
+          "upstream_inference_prompt_cost": 0.0018088,
+          "upstream_inference_completions_cost": 0.0045408
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 89,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.236,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "\"\"\"Compute the next scheduled firing instant for a weekly wall-clock schedule.\"\"\"\n\nfrom datetime import datetime, time, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\nUTC = timezone.utc\n\n_MIN_DAYS_SEARCH = 400  # generous upper bound; real answers occur within ~2 weeks\n\n\ndef _validate_int_set(values, lo, hi, name):\n    try:\n        vals = set(values)\n    except TypeError as exc:\n        raise ValueError(f\"{name} must be an iterable of integers\") from exc\n    if not vals:\n        raise ValueError(f\"{name} must not be empty\")\n    for v in vals:\n        if isinstance(v, bool) or not isinstance(v, int):\n            raise ValueError(f\"{name} must contain only integers\")\n        if not (lo <= v <= hi):\n            raise ValueError(f\"{name} values must be in range [{lo}, {hi}]\")\n    return vals\n\n\ndef _local_candidates(naive, tz):\n    \"\"\"Return the list of aware UTC instants for a naive local wall time.\n\n    A normal slot yields one instant, a repeated (ambiguous) slot yields both\n    instants, and a nonexistent slot yields none.\n    \"\"\"\n    dt0 = naive.replace(tzinfo=tz, fold=0)\n    dt1 = naive.replace(tzinfo=tz, fold=1)\n    off0 = dt0.utcoffset()\n    off1 = dt1.utcoffset()\n    if off0 == off1:\n        # Ordinary wall time: exactly one instant.\n        return [dt0.astimezone(UTC)]\n    # Offsets differ: the wall time is either ambiguous (repeated) or nonexistent.\n    # Round-trip the fold=0 interpretation: an ambiguous time maps back to\n    # itself, while a nonexistent time lands outside the gap.\n    roundtrip = dt0.astimezone(UTC).astimezone(tz).replace(tzinfo=None)\n    if roundtrip == naive:\n        # Repeated slot: fire at BOTH instants (first and second occurrence).\n        return [dt0.astimezone(UTC), dt1.astimezone(UTC)]\n    # Nonexistent slot: never fires.\n    return []\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the earliest aware UTC datetime strictly after ``after`` (as an\n    instant) whose local wall time in ``zone`` falls on one of ``weekdays``\n    (Monday=0) at one of ``minutes`` (local minutes after midnight).\n\n    Repeated local slots fire at both instants; nonexistent slots never fire.\n    Comparisons are chronological (by instant), even across DST folds where a\n    later instant has an earlier wall time.\n\n    Raises ValueError for empty weekday/minute sets, invalid zone identifiers,\n    out-of-range values, or a naive ``after``.\n    \"\"\"\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA zone name string\")\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:\n        raise ValueError(f\"invalid time zone: {zone!r}\") from exc\n\n    if after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    wd = _validate_int_set(weekdays, 0, 6, \"weekdays\")\n    mins = sorted(_validate_int_set(minutes, 0, 1439, \"minutes\"))\n\n    local_after = after.astimezone(tz)\n    # Start two days before the local date: near a fold that crosses local\n    # midnight, an instant strictly after ``after`` can carry an earlier local\n    # date (the second pass through a repeated interval).\n    day = local_after.date() - timedelta(days=2)\n\n    for _ in range(_MIN_DAYS_SEARCH):\n        if day.weekday() in wd:\n            cands = []\n            for m in mins:\n                naive = datetime.combine(day, time(m // 60, m % 60))\n                cands.extend(_local_candidates(naive, tz))\n            # Sort by instant, not wall time: within a single local day a\n            # second-pass (fold=1) instant can precede a first-pass one for a\n            # later wall minute.\n            for cand in sorted(cands):\n                if cand > after:\n                    return cand\n        day += timedelta(days=1)\n\n    raise RuntimeError(\"no scheduled occurrence found within search bound\")\n"
+      },
+      "output_sha256": "c9d3a49a3e5f55d43386f2d2bc0b8f3c3a01530149ec3e2e19a322db0406bb0f",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 26.606,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

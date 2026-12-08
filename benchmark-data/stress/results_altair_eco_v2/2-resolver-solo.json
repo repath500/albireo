@@ -1,0 +1,72 @@
+{
+  "task": "resolver",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python\nresolver.py\ndef resolve(index, roots):\n    \"\"\"Resolve package versions.\n\n    index: {package: {version: {dep: (min_inclusive, max_exclusive)}}}\n    roots: {dep: (min_inclusive, max_exclusive)}\n    Returns {package: version} or raises ValueError.\n    \"\"\"\n\n    def _ok(v, bounds):\n        return all(lo <= v < hi for lo, hi in bounds)\n\n    def _merge(cons, depmap, assigned):\n        new = {k: list(v) for k, v in cons.items()}\n        for dep, bound in depmap.items():\n            new.setdefault(dep, []).append(bound)\n        for dep in depmap:\n            if dep in assigned and not _ok(assigned[dep], new[dep]):\n                return None\n        return new\n\n    def _bt(assigned, cons, required):\n        unassigned = sorted(n for n in required if n not in assigned)\n        if not unassigned:\n            return assigned\n        name = unassigned[0]\n        if name not in index:\n            return None\n        for v in sorted(index[name], reverse=True):\n            if not _ok(v, cons.get(name, ())):\n                continue\n            nc = _merge(cons, index[name][v], assigned)\n            if nc is None:\n                continue\n            res = _bt({**assigned, name: v}, nc, required | set(index[name][v]))\n            if res is not None:\n                return res\n        return None\n\n    cons = _merge({}, roots, {})\n    if cons is None:\n        raise ValueError(\"unsatisfiable root constraints\")\n    result = _bt({}, cons, set(roots))\n    if result is None:\n        raise ValueError(\"no valid resolution\")\n    return result\n```",
+      "provider": "BaseTen",
+      "generation_id": "gen-1796697537-xBIaDN0CdS3OGJ2rsygE",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 283,
+        "completion_tokens": 1114,
+        "total_tokens": 1397,
+        "cost": 0.0052978,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0052978,
+          "upstream_inference_prompt_cost": 0.0003962,
+          "upstream_inference_completions_cost": 0.0049016
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 738,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 7.277,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "def resolve(index, roots):\n    \"\"\"Resolve package versions.\n\n    index: {package: {version: {dep: (min_inclusive, max_exclusive)}}}\n    roots: {dep: (min_inclusive, max_exclusive)}\n    Returns {package: version} or raises ValueError.\n    \"\"\"\n\n    def _ok(v, bounds):\n        return all(lo <= v < hi for lo, hi in bounds)\n\n    def _merge(cons, depmap, assigned):\n        new = {k: list(v) for k, v in cons.items()}\n        for dep, bound in depmap.items():\n            new.setdefault(dep, []).append(bound)\n        for dep in depmap:\n            if dep in assigned and not _ok(assigned[dep], new[dep]):\n                return None\n        return new\n\n    def _bt(assigned, cons, required):\n        unassigned = sorted(n for n in required if n not in assigned)\n        if not unassigned:\n            return assigned\n        name = unassigned[0]\n        if name not in index:\n            return None\n        for v in sorted(index[name], reverse=True):\n            if not _ok(v, cons.get(name, ())):\n                continue\n            nc = _merge(cons, index[name][v], assigned)\n            if nc is None:\n                continue\n            res = _bt({**assigned, name: v}, nc, required | set(index[name][v]))\n            if res is not None:\n                return res\n        return None\n\n    cons = _merge({}, roots, {})\n    if cons is None:\n        raise ValueError(\"unsatisfiable root constraints\")\n    result = _bt({}, cons, set(roots))\n    if result is None:\n        raise ValueError(\"no valid resolution\")\n    return result\n"
+      },
+      "output_sha256": "bdcf1f9c45ae5d4005c34d7d872cce14de4368c3926fcd24081d2a23d4711130",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_generated",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 7.63,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

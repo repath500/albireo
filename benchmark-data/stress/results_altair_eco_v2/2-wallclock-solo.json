@@ -1,0 +1,129 @@
+{
+  "task": "wallclock",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\nwallclock.py\n```python\n\"\"\"Next scheduled fire instant for sparse weekly wall-clock schedules.\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\n\ntry:\n    from zoneinfo import ZoneInfo\nexcept ImportError:  # pragma: no cover\n    ZoneInfo = None  # type: ignore\n\n\n_MAX_WEEKS = 400  # hard cap: a schedule where every slot is nonexistent\n\n\ndef _valid_wall(naive, aware, zone):\n    \"\"\"True if `aware` (local) really displays `naive` on the wall clock.\"\"\"\n    back = aware.astimezone(timezone.utc).astimezone(zone)\n    return (back.year, back.month, back.day,\n            back.hour, back.minute) == (naive.year, naive.month,\n                                        naive.day, naive.hour, naive.minute)\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the earliest aware UTC datetime strictly after `after` that\n    fires on one of `weekdays` (Monday=0) at one of `minutes` (local\n    minutes after midnight) in the IANA zone `zone`.\"\"\"\n    if ZoneInfo is None:  # pragma: no cover\n        raise ValueError(\"zoneinfo unavailable\")\n\n    # --- validation -------------------------------------------------------\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA name string\")\n    try:\n        z = ZoneInfo(zone)\n    except Exception as exc:\n        raise ValueError(\"invalid time zone id\") from exc\n\n    if not isinstance(after, datetime) or after.tzinfo is None \\\n            or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    weekdays = set(weekdays)\n    minutes = set(minutes)\n    if not weekdays or not minutes:\n        raise ValueError(\"weekdays and minutes must be non-empty\")\n    for w in weekdays:\n        if not isinstance(w, int) or isinstance(w, bool) or not 0 <= w <= 6:\n            raise ValueError(\"weekday out of range\")\n    for m in minutes:\n        if not isinstance(m, int) or isinstance(m, bool) or not 0 <= m <= 1439:\n            raise ValueError(\"minute out of range\")\n\n    # --- search day by day (no minute scanning) ---------------------------\n    local_after = after.astimezone(z)\n    day = local_after.date() - timedelta(days=1)  # small look-back for safety\n\n    for _week in range(_MAX_WEEKS):\n        best = None\n        for _d in range(7):\n            if day.weekday() in weekdays:\n                for m in minutes:\n                    naive = datetime(day.year, day.month, day.day,\n                                     m // 60, m % 60)\n                    for fold in (0, 1):\n                        cand_local = naive.replace(tzinfo=z, fold=fold)\n                        if not _valid_wall(naive, cand_local, z):\n                            continue  # nonexistent slot\n                        inst = cand_local.astimezone(timezone.utc)\n                        if inst > after and (best is None or inst < best):\n                            best = inst\n            day += timedelta(days=1)\n        if best is not None:\n            return best\n        if _week >= 1 and all(True for _ in ()):  # pragma: no cover\n            break\n    raise ValueError(\"no fireable instant exists for this schedule\")\n```\n\nNote: I left a stray unreachable guard; here is the cleaned final file:\n\n```python\nwallclock.py\n```python\n\"\"\"Next scheduled fire instant for sparse weekly wall-clock schedules.\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\n\ntry:\n    from zoneinfo import ZoneInfo\nexcept ImportError:  # pragma: no cover\n    ZoneInfo = None  # type: ignore\n\n\n_MAX_WEEKS = 400  # hard cap: a schedule where every slot is nonexistent\n\n\ndef _valid_wall(naive, aware, zone):\n    \"\"\"True if `aware` (local) really displays `naive` on the wall clock.\"\"\"\n    back = aware.astimezone(timezone.utc).astimezone(zone)\n    return (back.year, back.month, back.day,\n            back.hour, back.minute) == (naive.year, naive.month,\n                                        naive.day, naive.hour, naive.minute)\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Earliest aware UTC datetime strictly after `after` that fires on one\n    of `weekdays` (Monday=0) at one of `minutes` (local minutes after\n    midnight) in the IANA zone `zone`.\"\"\"\n    if ZoneInfo is None:  # pragma: no cover\n        raise ValueError(\"zoneinfo unavailable\")\n\n    # --- validation -------------------------------------------------------\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA name string\")\n    try:\n        z = ZoneInfo(zone)\n    except Exception as exc:\n        raise ValueError(\"invalid time zone id\") from exc\n\n    if not isinstance(after, datetime) or after.tzinfo is None \\\n            or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    weekdays = set(weekdays)\n    minutes = set(minutes)\n    if not weekdays or not minutes:\n        raise ValueError(\"weekdays and minutes must be non-empty\")\n    for w in weekdays:\n        if not isinstance(w, int) or isinstance(w, bool) or not 0 <= w <= 6:\n            raise ValueError(\"weekday out of range\")\n    for m in minutes:\n        if not isinstance(m, int) or isinstance(m, bool) or not 0 <= m <= 1439:\n            raise ValueError(\"minute out of range\")\n\n    # --- search day by day (no minute-by-minute scanning) ------------------\n    local_after = after.astimezone(z)\n    day = local_after.date() - timedelta(days=1)  # small look-back for safety\n\n    for _ in range(_MAX_WEEKS):\n        best = None\n        for _d in range(7):\n            if day.weekday() in weekdays:\n                for m in minutes:\n                    naive = datetime(day.year, day.month, day.day,\n                                     m // 60, m % 60)\n                    for fold in (0, 1):\n                        cand_local = naive.replace(tzinfo=z, fold=fold)\n                        if not _valid_wall(naive, cand_local, z):\n                            continue  # nonexistent local slot: never fires\n                        inst = cand_local.astimezone(timezone.utc)\n                        if inst > after and (best is None or inst < best):\n                            best = inst\n            day += timedelta(days=1)\n        if best is not None:\n            return best\n    raise ValueError(\"no fireable instant exists for this schedule\")\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697691-Y2JGZUfE6ySbumEYcgyc",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 288,
+        "completion_tokens": 2049,
+        "total_tokens": 2337,
+        "cost": 0.00912696,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00912696,
+          "upstream_inference_prompt_cost": 0.00011136,
+          "upstream_inference_completions_cost": 0.0090156
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 641,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 4.827,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "f88ad7c57a351180e147d179cba158b03c644c348c0621baf2866e5f28142cb4",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nwallclock.py\n\"\"\"Next scheduled fire instant for sparse weekly wall-clock schedules.\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\n\ntry:\n    from zoneinfo import ZoneInfo\nexcept ImportError:  # pragma: no cover\n    ZoneInfo = None  # type: ignore\n\n\n_MAX_WEEKS = 400  # hard cap: a schedule where every slot is nonexistent\n\n\ndef _valid_wall(naive, aware, zone):\n    \"\"\"True if `aware` really displays `naive` on the wall clock of `zone`.\"\"\"\n    back = aware.astimezone(timezone.utc).astimezone(zone)\n    return (back.year, back.month, back.day,\n            back.hour, back.minute) == (naive.year, naive.month,\n                                       naive.day, naive.hour, naive.minute)\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Earliest aware UTC datetime strictly after `after` that fires on one\n    of `weekdays` (Monday=0) at one of `minutes` (local minutes after\n    midnight) in the IANA zone `zone`.\"\"\"\n    if ZoneInfo is None:  # pragma: no cover\n        raise ValueError(\"zoneinfo unavailable\")\n\n    # --- validation -------------------------------------------------------\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA name string\")\n    try:\n        z = ZoneInfo(zone)\n    except Exception as exc:\n        raise ValueError(\"invalid time zone id\") from exc\n\n    if not isinstance(after, datetime) or after.tzinfo is None \\\n            or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    weekdays = set(weekdays)\n    minutes = set(minutes)\n    if not weekdays or not minutes:\n        raise ValueError(\"weekdays and minutes must be non-empty\")\n    for w in weekdays:\n        if not isinstance(w, int) or isinstance(w, bool) or not 0 <= w <= 6:\n            raise ValueError(\"weekday out of range\")\n    for m in minutes:\n        if not isinstance(m, int) or isinstance(m, bool) or not 0 <= m <= 1439:\n            raise ValueError(\"minute out of range\")\n\n    # --- search day by day (no minute-by-minute scanning) ------------------\n    local_after = after.astimezone(z)\n    day = local_after.date() - timedelta(days=1)  # small look-back for safety\n\n    for _ in range(_MAX_WEEKS):\n        best = None\n        for _d in range(7):\n            if day.weekday() in weekdays:\n                for m in minutes:\n                    naive = datetime(day.year, day.month, day.day,\n                                     m // 60, m % 60)\n                    # Both folds are candidate instants: a repeated local\n                    # slot fires at BOTH instants; nonexistent slots are\n                    # rejected by the round-trip wall check below.\n                    for fold in (0, 1):\n                        cand_local = naive.replace(tzinfo=z, fold=fold)\n                        if not _valid_wall(naive, cand_local, z):\n                            continue\n                        inst = cand_local.astimezone(timezone.utc)\n                        if inst > after and (best is None or inst < best):\n                            best = inst\n            day += timedelta(days=1)\n        if best is not None:\n            return best\n    raise ValueError(\"no fireable instant exists for this schedule\")\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697696-kDTgxGWA14ycDScam3zx",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1736,
+        "completion_tokens": 939,
+        "total_tokens": 2675,
+        "cost": 0.00627016,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00627016,
+          "upstream_inference_prompt_cost": 0.00213856,
+          "upstream_inference_completions_cost": 0.0041316
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 225,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.361,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "\"\"\"Next scheduled fire instant for sparse weekly wall-clock schedules.\"\"\"\n\nfrom datetime import datetime, timedelta, timezone\n\ntry:\n    from zoneinfo import ZoneInfo\nexcept ImportError:  # pragma: no cover\n    ZoneInfo = None  # type: ignore\n\n\n_MAX_WEEKS = 400  # hard cap: a schedule where every slot is nonexistent\n\n\ndef _valid_wall(naive, aware, zone):\n    \"\"\"True if `aware` really displays `naive` on the wall clock of `zone`.\"\"\"\n    back = aware.astimezone(timezone.utc).astimezone(zone)\n    return (back.year, back.month, back.day,\n            back.hour, back.minute) == (naive.year, naive.month,\n                                       naive.day, naive.hour, naive.minute)\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Earliest aware UTC datetime strictly after `after` that fires on one\n    of `weekdays` (Monday=0) at one of `minutes` (local minutes after\n    midnight) in the IANA zone `zone`.\"\"\"\n    if ZoneInfo is None:  # pragma: no cover\n        raise ValueError(\"zoneinfo unavailable\")\n\n    # --- validation -------------------------------------------------------\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA name string\")\n    try:\n        z = ZoneInfo(zone)\n    except Exception as exc:\n        raise ValueError(\"invalid time zone id\") from exc\n\n    if not isinstance(after, datetime) or after.tzinfo is None \\\n            or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    weekdays = set(weekdays)\n    minutes = set(minutes)\n    if not weekdays or not minutes:\n        raise ValueError(\"weekdays and minutes must be non-empty\")\n    for w in weekdays:\n        if not isinstance(w, int) or isinstance(w, bool) or not 0 <= w <= 6:\n            raise ValueError(\"weekday out of range\")\n    for m in minutes:\n        if not isinstance(m, int) or isinstance(m, bool) or not 0 <= m <= 1439:\n            raise ValueError(\"minute out of range\")\n\n    # --- search day by day (no minute-by-minute scanning) ------------------\n    local_after = after.astimezone(z)\n    day = local_after.date() - timedelta(days=1)  # small look-back for safety\n\n    for _ in range(_MAX_WEEKS):\n        best = None\n        for _d in range(7):\n            if day.weekday() in weekdays:\n                for m in minutes:\n                    naive = datetime(day.year, day.month, day.day,\n                                     m // 60, m % 60)\n                    # Both folds are candidate instants: a repeated local\n                    # slot fires at BOTH instants; nonexistent slots are\n                    # rejected by the round-trip wall check below.\n                    for fold in (0, 1):\n                        cand_local = naive.replace(tzinfo=z, fold=fold)\n                        if not _valid_wall(naive, cand_local, z):\n                            continue\n                        inst = cand_local.astimezone(timezone.utc)\n                        if inst > after and (best is None or inst < best):\n                            best = inst\n            day += timedelta(days=1)\n        if best is not None:\n            return best\n    raise ValueError(\"no fireable instant exists for this schedule\")\n"
+      },
+      "output_sha256": "dceb74d3446d54a7cd8ebd4a5c04154df72b994f7c1c8eb843fd691fc185ae58",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 7.532,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

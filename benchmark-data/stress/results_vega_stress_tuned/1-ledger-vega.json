@@ -1,0 +1,66 @@
+{
+  "task": "ledger",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 1268,
+  "calls": [
+    {
+      "text": "```python ledger.py\nimport json\nimport sqlite3\n\n_MAX = 2**63 - 1\n_MIN = -(2**63)\n_SP = \"ledger_apply_sp\"\n\n\ndef setup(conn):\n    conn.execute(\"CREATE TABLE IF NOT EXISTS stock(\"\n                 \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\")\n    conn.execute(\"CREATE TABLE IF NOT EXISTS ledger_events(\"\n                 \"event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)\")\n\n\ndef _normalize(event_id, changes):\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"invalid event id\")\n    if isinstance(changes, (str, bytes, dict)):\n        raise ValueError(\"malformed changes\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"malformed changes\")\n    net = {}\n    for ch in items:\n        if not isinstance(ch, (tuple, list)) or len(ch) != 2:\n            raise ValueError(\"malformed change\")\n        sku, delta = ch\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"invalid sku\")\n        if type(delta) is not int and (isinstance(delta, bool) or not isinstance(delta, int)):\n            raise ValueError(\"invalid delta\")\n        if isinstance(delta, bool) or not (_MIN <= delta <= _MAX):\n            raise ValueError(\"delta out of range\")\n        net[sku] = net.get(sku, 0) + delta\n    return sorted(net.items())\n\n\ndef apply(conn, event_id, changes):\n    norm = _normalize(event_id, changes)\n    fp = json.dumps(norm, separators=(\",\", \":\"), ensure_ascii=True)\n    owned = not conn.in_transaction\n    if owned:\n        conn.execute(\"BEGIN IMMEDIATE\")\n    else:\n        conn.execute(\"SAVEPOINT \" + _SP)\n    try:\n        row = conn.execute(\"SELECT fingerprint FROM ledger_events WHERE event_id=?\",\n                           (event_id,)).fetchone()\n        if row is not None:\n            if row[0] == fp:\n                result = False\n            else:\n                raise ValueError(\"event id reused with different changes\")\n        else:\n            new = []\n            for sku, d in norm:\n                r = conn.execute(\"SELECT qty FROM stock WHERE sku=?\", (sku,)).fetchone()\n                q = (r[0] if r else 0) + d\n                if q < 0 or q > _MAX:\n                    raise ValueError(\"insufficient stock or overflow\")\n                new.append((sku, q))\n            for sku, q in new:\n                conn.execute(\"INSERT INTO stock(sku,qty) VALUES(?,?) \"\n                             \"ON CONFLICT(sku) DO UPDATE SET qty=excluded.qty\",\n                             (sku, q))\n            conn.execute(\"INSERT INTO ledger_events(event_id,fingerprint) VALUES(?,?)\",\n                         (event_id, fp))\n            result = True\n    except BaseException:\n        try:\n            if owned:\n                conn.execute(\"ROLLBACK\")\n            else:\n                conn.execute(\"ROLLBACK TO \" + _SP)\n                conn.execute(\"RELEASE \" + _SP)\n        except sqlite3.Error:\n            pass\n        raise\n    if owned:\n        conn.execute(\"COMMIT\")\n    else:\n        conn.execute(\"RELEASE \" + _SP)\n    return result\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796694669-p1QRAa3l3gvQ1mXIgZMS",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 1020,
+        "completion_tokens": 2113,
+        "total_tokens": 3133,
+        "cost": 0.02317,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.02317,
+          "upstream_inference_prompt_cost": 0.00204,
+          "upstream_inference_completions_cost": 0.02113
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 898,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 13.261,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "ledger.py": "import json\nimport sqlite3\n\n_MAX = 2**63 - 1\n_MIN = -(2**63)\n_SP = \"ledger_apply_sp\"\n\n\ndef setup(conn):\n    conn.execute(\"CREATE TABLE IF NOT EXISTS stock(\"\n                 \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\")\n    conn.execute(\"CREATE TABLE IF NOT EXISTS ledger_events(\"\n                 \"event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)\")\n\n\ndef _normalize(event_id, changes):\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"invalid event id\")\n    if isinstance(changes, (str, bytes, dict)):\n        raise ValueError(\"malformed changes\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"malformed changes\")\n    net = {}\n    for ch in items:\n        if not isinstance(ch, (tuple, list)) or len(ch) != 2:\n            raise ValueError(\"malformed change\")\n        sku, delta = ch\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"invalid sku\")\n        if type(delta) is not int and (isinstance(delta, bool) or not isinstance(delta, int)):\n            raise ValueError(\"invalid delta\")\n        if isinstance(delta, bool) or not (_MIN <= delta <= _MAX):\n            raise ValueError(\"delta out of range\")\n        net[sku] = net.get(sku, 0) + delta\n    return sorted(net.items())\n\n\ndef apply(conn, event_id, changes):\n    norm = _normalize(event_id, changes)\n    fp = json.dumps(norm, separators=(\",\", \":\"), ensure_ascii=True)\n    owned = not conn.in_transaction\n    if owned:\n        conn.execute(\"BEGIN IMMEDIATE\")\n    else:\n        conn.execute(\"SAVEPOINT \" + _SP)\n    try:\n        row = conn.execute(\"SELECT fingerprint FROM ledger_events WHERE event_id=?\",\n                           (event_id,)).fetchone()\n        if row is not None:\n            if row[0] == fp:\n                result = False\n            else:\n                raise ValueError(\"event id reused with different changes\")\n        else:\n            new = []\n            for sku, d in norm:\n                r = conn.execute(\"SELECT qty FROM stock WHERE sku=?\", (sku,)).fetchone()\n                q = (r[0] if r else 0) + d\n                if q < 0 or q > _MAX:\n                    raise ValueError(\"insufficient stock or overflow\")\n                new.append((sku, q))\n            for sku, q in new:\n                conn.execute(\"INSERT INTO stock(sku,qty) VALUES(?,?) \"\n                             \"ON CONFLICT(sku) DO UPDATE SET qty=excluded.qty\",\n                             (sku, q))\n            conn.execute(\"INSERT INTO ledger_events(event_id,fingerprint) VALUES(?,?)\",\n                         (event_id, fp))\n            result = True\n    except BaseException:\n        try:\n            if owned:\n                conn.execute(\"ROLLBACK\")\n            else:\n                conn.execute(\"ROLLBACK TO \" + _SP)\n                conn.execute(\"RELEASE \" + _SP)\n        except sqlite3.Error:\n            pass\n        raise\n    if owned:\n        conn.execute(\"COMMIT\")\n    else:\n        conn.execute(\"RELEASE \" + _SP)\n    return result\n"
+      },
+      "output_sha256": "8894ba2147be8a40dd9e045ecca3689a3f868c0eaadd8feca32f991f3c2a675b",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 13.58,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

@@ -1,0 +1,67 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python resolver.py\n\"\"\"Dependency resolver with deterministic backtracking search.\"\"\"\n\n\ndef _domain_nonempty(index, name, lower, upper):\n    \"\"\"Return whether index has at least one version of name in [lower, upper).\"\"\"\n    versions = index.get(name)\n    if not versions:\n        return False\n    return any(lower <= version < upper for version in versions)\n\n\ndef resolve(index, roots):\n    \"\"\"Resolve dependencies and return the selected package versions.\n\n    Search order is deterministic: at each step the lexicographically smallest\n    currently required but unassigned package is selected, and its available\n    versions are tried in descending order.\n    \"\"\"\n    constraints = {}\n\n    for name, bounds in roots.items():\n        lower, upper = bounds\n        if lower >= upper:\n            raise ValueError(f\"empty version range for {name!r}\")\n        constraints[name] = (lower, upper)\n        if not _domain_nonempty(index, name, lower, upper):\n            raise ValueError(f\"no version of {name!r} satisfies the root constraint\")\n\n    # Each stack entry is (assignment, constraints).\n    # Candidates are appended in ascending version order so that the stack\n    # processes them in descending order.\n    stack = [({}, constraints)]\n\n    while stack:\n        assignment, cons = stack.pop()\n\n        name = None\n        for candidate in cons:\n            if candidate not in assignment:\n                if name is None or candidate < name:\n                    name = candidate\n\n        if name is None:\n            return dict(assignment)\n\n        lower, upper = cons[name]\n        versions = index.get(name)\n        if not versions:\n            continue\n\n        for version in sorted(versions):\n            if not (lower <= version < upper):\n                continue\n\n            new_assignment = dict(assignment)\n            new_assignment[name] = version\n            new_cons = dict(cons)\n            ok = True\n\n            for dep, (dep_lower, dep_upper) in versions[version].items():\n                if dep in new_cons:\n                    old_lower, old_upper = new_cons[dep]\n                    next_lower = max(old_lower, dep_lower)\n                    next_upper = min(old_upper, dep_upper)\n                else:\n                    next_lower = dep_lower\n                    next_upper = dep_upper\n\n                new_cons[dep] = (next_lower, next_upper)\n\n                if next_lower >= next_upper:\n                    ok = False\n                    break\n\n                if dep in new_assignment:\n                    if not (next_lower <= new_assignment[dep] < next_upper):\n                        ok = False\n                        break\n                elif not _domain_nonempty(index, dep, next_lower, next_upper):\n                    ok = False\n                    break\n\n            if ok:\n                stack.append((new_assignment, new_cons))\n\n    raise ValueError(\"dependencies cannot be resolved\")\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697640-SNSCXAgMmoO12P5FyYk0",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 357,
+        "completion_tokens": 11199,
+        "total_tokens": 11556,
+        "cost": 0.00562449,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00562449,
+          "upstream_inference_prompt_cost": 2.499e-05,
+          "upstream_inference_completions_cost": 0.0055995
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 10589,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 37.422,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "\"\"\"Dependency resolver with deterministic backtracking search.\"\"\"\n\n\ndef _domain_nonempty(index, name, lower, upper):\n    \"\"\"Return whether index has at least one version of name in [lower, upper).\"\"\"\n    versions = index.get(name)\n    if not versions:\n        return False\n    return any(lower <= version < upper for version in versions)\n\n\ndef resolve(index, roots):\n    \"\"\"Resolve dependencies and return the selected package versions.\n\n    Search order is deterministic: at each step the lexicographically smallest\n    currently required but unassigned package is selected, and its available\n    versions are tried in descending order.\n    \"\"\"\n    constraints = {}\n\n    for name, bounds in roots.items():\n        lower, upper = bounds\n        if lower >= upper:\n            raise ValueError(f\"empty version range for {name!r}\")\n        constraints[name] = (lower, upper)\n        if not _domain_nonempty(index, name, lower, upper):\n            raise ValueError(f\"no version of {name!r} satisfies the root constraint\")\n\n    # Each stack entry is (assignment, constraints).\n    # Candidates are appended in ascending version order so that the stack\n    # processes them in descending order.\n    stack = [({}, constraints)]\n\n    while stack:\n        assignment, cons = stack.pop()\n\n        name = None\n        for candidate in cons:\n            if candidate not in assignment:\n                if name is None or candidate < name:\n                    name = candidate\n\n        if name is None:\n            return dict(assignment)\n\n        lower, upper = cons[name]\n        versions = index.get(name)\n        if not versions:\n            continue\n\n        for version in sorted(versions):\n            if not (lower <= version < upper):\n                continue\n\n            new_assignment = dict(assignment)\n            new_assignment[name] = version\n            new_cons = dict(cons)\n            ok = True\n\n            for dep, (dep_lower, dep_upper) in versions[version].items():\n                if dep in new_cons:\n                    old_lower, old_upper = new_cons[dep]\n                    next_lower = max(old_lower, dep_lower)\n                    next_upper = min(old_upper, dep_upper)\n                else:\n                    next_lower = dep_lower\n                    next_upper = dep_upper\n\n                new_cons[dep] = (next_lower, next_upper)\n\n                if next_lower >= next_upper:\n                    ok = False\n                    break\n\n                if dep in new_assignment:\n                    if not (next_lower <= new_assignment[dep] < next_upper):\n                        ok = False\n                        break\n                elif not _domain_nonempty(index, dep, next_lower, next_upper):\n                    ok = False\n                    break\n\n            if ok:\n                stack.append((new_assignment, new_cons))\n\n    raise ValueError(\"dependencies cannot be resolved\")\n"
+      },
+      "output_sha256": "c1d0502587186564f29d05413d6e3bb750d54fdc8a98724f9ae14326886df5d7",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 37.763,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

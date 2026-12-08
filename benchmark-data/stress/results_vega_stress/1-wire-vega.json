@@ -1,0 +1,129 @@
+{
+  "task": "wire",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 584,
+  "calls": [
+    {
+      "text": "```python\n\"\"\"Framed stream protocol: single-frame encoder.\n\nFrame layout:\n    0xD5 | flags (0..3) | canonical unsigned LEB128 payload length (0..1048576)\n    | payload | big-endian CRC32 of (flags byte + payload)\n\"\"\"\n\nimport zlib\n\n__all__ = [\"pack\", \"MAGIC\", \"MAX_PAYLOAD\"]\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576  # inclusive, 1 MiB\n_MAX_FLAGS = 3\n\n\ndef _encode_length(n):\n    \"\"\"Canonical (minimal) unsigned LEB128 encoding of a non-negative int.\"\"\"\n    out = bytearray()\n    while True:\n        b = n & 0x7F\n        n >>= 7\n        if n:\n            out.append(b | 0x80)\n        else:\n            out.append(b)\n            break\n    return out\n\n\ndef pack(payload, flags=0):\n    \"\"\"Encode one frame as bytes.\n\n    payload: bytes-like object, at most MAX_PAYLOAD bytes.\n    flags: integer in 0..3.\n\n    Raises ValueError for invalid flags or oversized payloads and\n    TypeError for payloads/flags of the wrong type.\n    \"\"\"\n    if isinstance(flags, bool) or not isinstance(flags, int):\n        raise TypeError(\"flags must be an int\")\n    if not (0 <= flags <= _MAX_FLAGS):\n        raise ValueError(\"flags must be in 0..3\")\n\n    if isinstance(payload, bytes):\n        data = payload\n    elif isinstance(payload, (bytearray, memoryview)):\n        data = bytes(payload)\n    else:\n        raise TypeError(\"payload must be bytes-like\")\n\n    if len(data) > MAX_PAYLOAD:\n        raise ValueError(\"payload exceeds %d bytes\" % MAX_PAYLOAD)\n\n    crc = zlib.crc32(bytes((flags,)) + data) & 0xFFFFFFFF\n    frame = bytearray()\n    frame.append(MAGIC)\n    frame.append(flags)\n    frame.extend(_encode_length(len(data)))\n    frame.extend(data)\n    frame.extend(crc.to_bytes(4, \"big\"))\n    return bytes(frame)\n```\n\n```python\n\"\"\"Framed stream protocol: incremental, fragmentation-tolerant decoder.\n\nFeed arbitrary bytes (including byte-at-a-time) to Decoder.feed(), which\nreturns a list of (flags, payload) tuples for every complete frame\nconsumed. Linear total processing is guaranteed regardless of how the\ninput is fragmented.\n\"\"\"\n\nimport zlib\n\n__all__ = [\"Decoder\", \"MAGIC\", \"MAX_PAYLOAD\"]\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576  # inclusive, 1 MiB\n_MAX_FLAGS = 3\n\n\nclass Decoder:\n    \"\"\"Stateful frame decoder.\n\n    - feed(bytes) -> list[(flags, payload)]\n    - finish() -> None; raises ValueError if a partial frame remains.\n\n    After any error the decoder is permanently poisoned: every later\n    feed()/finish() call raises ValueError. A successful finish closes\n    the feed (later feed() raises) and is itself idempotent.\n    \"\"\"\n\n    def __init__(self):\n        self._buf = bytearray()\n        self._failed = False\n        self._closed = False\n\n    # -- public API ----------------------------------------------------\n\n    def feed(self, data):\n        \"\"\"Consume bytes; return [(flags, payload), ...] for complete frames.\"\"\"\n        if self._failed:\n            raise ValueError(\"Decoder is permanently failed\")\n        if self._closed:\n            raise ValueError(\"Decoder is closed\")\n        try:\n            if isinstance(data, (bytearray, memoryview)):\n                data = bytes(data)\n            elif not isinstance(data, bytes):\n                raise TypeError(\"feed() expects bytes-like data\")\n            self._buf.extend(data)\n            out = self._run()\n        except Exception:\n            self._failed = True\n            raise\n        return out\n\n    def finish(self):\n        \"\"\"Signal end of stream. Raises ValueError on an incomplete frame.\"\"\"\n        if self._failed:\n            raise ValueError(\"Decoder is permanently failed\")\n        if self._closed:\n            return None\n        if self._buf:\n            self._failed = True\n            raise ValueError(\"Incomplete frame at finish\")\n        self._closed = True\n        return None\n\n    # -- internals -----------------------------------------------------\n\n    def _run(self):\n        \"\"\"Extract as many complete frames as possible from the buffer.\"\"\"\n        buf = self._buf\n        out = []\n        consumed = 0\n        while True:\n            n = len(buf) - consumed\n            if n < 1:\n                break\n            if buf[consumed] != MAGIC:\n                raise ValueError(\"Invalid frame magic byte\")\n            if n < 2:\n                break  # need the flags byte\n            flags = buf[consumed + 1]\n            if flags > _MAX_FLAGS:\n                raise ValueError(\"Invalid flags byte\")\n\n            # Canonical unsigned LEB128 payload length.\n            i = consumed + 2\n            length = 0\n            shift = 0\n            groups = 0\n            complete = False\n            while True:\n                if i >= len(buf):\n                    break  # need more length bytes\n                b = buf[i]\n                i += 1\n                groups += 1\n                length |= (b & 0x7F) << shift\n                if b < 0x80:\n                    complete = True\n                    break\n                shift += 7\n                if groups >= 4:\n                    # A 4th group implies a value >= 2**21 > MAX_PAYLOAD.\n                    raise ValueError(\"Payload length out of range\")\n            if not complete:\n                break  # length field incomplete\n            if groups > 1 and buf[i - 1] == 0:\n                raise ValueError(\"Non-canonical payload length\")\n            if length > MAX_PAYLOAD:\n                raise ValueError(\"Payload length out of range\")\n\n            header_len = i - consumed\n            total = header_len + length + 4\n            if len(buf) - consumed < total:\n                break  # payload/CRC not fully buffered yet\n\n            pay_start = consumed + header_len\n            payload = bytes(buf[pay_start:pay_start + length])\n            stored = int.from_bytes(\n                buf[pay_start + length:pay_start + length + 4], \"big\"\n            )\n            if zlib.crc32(bytes((flags,)) + payload) != stored:\n                raise ValueError(\"CRC mismatch\")\n\n            out.append((flags, payload))\n            consumed = total\n\n        if consumed:\n            del buf[:consumed]\n        return out\n```",
+      "provider": "Morph",
+      "generation_id": "gen-1796691026-egZFJOORIZR3BmR3IX9i",
+      "response_model": "qwen/qwen4-35b-a3b",
+      "model": "qwen/qwen4-35b-a3b",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 316,
+        "completion_tokens": 13947,
+        "total_tokens": 14263,
+        "cost": 0.00503988,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00503988,
+          "upstream_inference_prompt_cost": 1.896e-05,
+          "upstream_inference_completions_cost": 0.00502092
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 12462,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 227.013,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "8d1741ffd65d356fc7832de47ae40736ca9cd6018f73d1bbded158c0f79085b8",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python wire.py\n\"\"\"Framed stream protocol: single-frame encoder.\n\nFrame layout:\n    0xD5 | flags (0..3) | canonical unsigned LEB128 payload length (0..1048576)\n    | payload | big-endian CRC32 of (flags byte + payload)\n\"\"\"\n\nimport zlib\n\n__all__ = [\"pack\", \"MAGIC\", \"MAX_PAYLOAD\"]\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n_MAX_FLAGS = 3\n\n\ndef _encode_length(n):\n    out = bytearray()\n    while True:\n        b = n & 0x7F\n        n >>= 7\n        if n:\n            out.append(b | 0x80)\n        else:\n            out.append(b)\n            break\n    return out\n\n\ndef pack(payload, flags=0):\n    if isinstance(flags, bool) or not isinstance(flags, int):\n        raise TypeError(\"flags must be an int\")\n    if not (0 <= flags <= _MAX_FLAGS):\n        raise ValueError(\"flags must be in 0..3\")\n\n    if isinstance(payload, bytes):\n        data = payload\n    elif isinstance(payload, (bytearray, memoryview)):\n        data = bytes(payload)\n    else:\n        raise TypeError(\"payload must be bytes-like\")\n\n    if len(data) > MAX_PAYLOAD:\n        raise ValueError(\"payload exceeds %d bytes\" % MAX_PAYLOAD)\n\n    crc = zlib.crc32(bytes((flags,)) + data) & 0xFFFFFFFF\n    frame = bytearray()\n    frame.append(MAGIC)\n    frame.append(flags)\n    frame.extend(_encode_length(len(data)))\n    frame.extend(data)\n    frame.extend(crc.to_bytes(4, \"big\"))\n    return bytes(frame)\n```\n\n```python decoder.py\n\"\"\"Framed stream protocol: incremental, fragmentation-tolerant decoder.\"\"\"\n\nimport zlib\n\n__all__ = [\"Decoder\", \"MAGIC\", \"MAX_PAYLOAD\"]\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n_MAX_FLAGS = 3\n\n\nclass Decoder:\n    def __init__(self):\n        self._buf = bytearray()\n        self._failed = False\n        self._closed = False\n\n    def feed(self, data):\n        if self._failed:\n            raise ValueError(\"Decoder is permanently failed\")\n        if self._closed:\n            raise ValueError(\"Decoder is closed\")\n        try:\n            if isinstance(data, (bytearray, memoryview)):\n                data = bytes(data)\n            elif not isinstance(data, bytes):\n                raise TypeError(\"feed() expects bytes-like data\")\n            self._buf.extend(data)\n            out = self._run()\n        except Exception:\n            self._failed = True\n            raise\n        return out\n\n    def finish(self):\n        if self._failed:\n            raise ValueError(\"Decoder is permanently failed\")\n        if self._closed:\n            return None\n        if self._buf:\n            self._failed = True\n            raise ValueError(\"Incomplete frame at finish\")\n        self._closed = True\n        return None\n\n    def _run(self):\n        buf = self._buf\n        out = []\n        consumed = 0\n        while True:\n            n = len(buf) - consumed\n            if n < 1:\n                break\n            if buf[consumed] != MAGIC:\n                raise ValueError(\"Invalid frame magic byte\")\n            if n < 2:\n                break\n            flags = buf[consumed + 1]\n            if flags > _MAX_FLAGS:\n                raise ValueError(\"Invalid flags byte\")\n\n            i = consumed + 2\n            length = 0\n            shift = 0\n            groups = 0\n            complete = False\n            while True:\n                if i >= len(buf):\n                    break\n                b = buf[i]\n                i += 1\n                groups += 1\n                length |= (b & 0x7F) << shift\n                if b < 0x80:\n                    complete = True\n                    break\n                shift += 7\n                if groups >= 4:\n                    raise ValueError(\"Payload length out of range\")\n            if not complete:\n                break\n            if groups > 1 and buf[i - 1] == 0:\n                raise ValueError(\"Non-canonical payload length\")\n            if length > MAX_PAYLOAD:\n                raise ValueError(\"Payload length out of range\")\n\n            header_len = i - consumed\n            total = header_len + length + 4\n            if len(buf) - consumed < total:\n                break\n\n            pay_start = consumed + header_len\n            payload = bytes(buf[pay_start:pay_start + length])\n            stored = int.from_bytes(\n                buf[pay_start + length:pay_start + length + 4], \"big\"\n            )\n            if zlib.crc32(bytes((flags,)) + payload) != stored:\n                raise ValueError(\"CRC mismatch\")\n\n            out.append((flags, payload))\n            consumed += total\n\n        if consumed:\n            del buf[:consumed]\n        return out\n```\n\nI fixed the fence headers so each block names its file. I didn't re-run the verifier after that change.\n\nI also fixed a bug in `decoder.py`'s `_run`. It had `consumed = total`, which is only right for the first frame in a buffer. It is now `consumed += total`.",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796691253-YSAfRYXe9sH12Ok3d0rt",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 3131,
+        "completion_tokens": 1939,
+        "total_tokens": 5070,
+        "cost": 0.025652,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.025652,
+          "upstream_inference_prompt_cost": 0.006262,
+          "upstream_inference_completions_cost": 0.01939
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 180,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 10.239,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wire.py": "\"\"\"Framed stream protocol: single-frame encoder.\n\nFrame layout:\n    0xD5 | flags (0..3) | canonical unsigned LEB128 payload length (0..1048576)\n    | payload | big-endian CRC32 of (flags byte + payload)\n\"\"\"\n\nimport zlib\n\n__all__ = [\"pack\", \"MAGIC\", \"MAX_PAYLOAD\"]\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n_MAX_FLAGS = 3\n\n\ndef _encode_length(n):\n    out = bytearray()\n    while True:\n        b = n & 0x7F\n        n >>= 7\n        if n:\n            out.append(b | 0x80)\n        else:\n            out.append(b)\n            break\n    return out\n\n\ndef pack(payload, flags=0):\n    if isinstance(flags, bool) or not isinstance(flags, int):\n        raise TypeError(\"flags must be an int\")\n    if not (0 <= flags <= _MAX_FLAGS):\n        raise ValueError(\"flags must be in 0..3\")\n\n    if isinstance(payload, bytes):\n        data = payload\n    elif isinstance(payload, (bytearray, memoryview)):\n        data = bytes(payload)\n    else:\n        raise TypeError(\"payload must be bytes-like\")\n\n    if len(data) > MAX_PAYLOAD:\n        raise ValueError(\"payload exceeds %d bytes\" % MAX_PAYLOAD)\n\n    crc = zlib.crc32(bytes((flags,)) + data) & 0xFFFFFFFF\n    frame = bytearray()\n    frame.append(MAGIC)\n    frame.append(flags)\n    frame.extend(_encode_length(len(data)))\n    frame.extend(data)\n    frame.extend(crc.to_bytes(4, \"big\"))\n    return bytes(frame)\n",
+        "decoder.py": "\"\"\"Framed stream protocol: incremental, fragmentation-tolerant decoder.\"\"\"\n\nimport zlib\n\n__all__ = [\"Decoder\", \"MAGIC\", \"MAX_PAYLOAD\"]\n\nMAGIC = 0xD5\nMAX_PAYLOAD = 1048576\n_MAX_FLAGS = 3\n\n\nclass Decoder:\n    def __init__(self):\n        self._buf = bytearray()\n        self._failed = False\n        self._closed = False\n\n    def feed(self, data):\n        if self._failed:\n            raise ValueError(\"Decoder is permanently failed\")\n        if self._closed:\n            raise ValueError(\"Decoder is closed\")\n        try:\n            if isinstance(data, (bytearray, memoryview)):\n                data = bytes(data)\n            elif not isinstance(data, bytes):\n                raise TypeError(\"feed() expects bytes-like data\")\n            self._buf.extend(data)\n            out = self._run()\n        except Exception:\n            self._failed = True\n            raise\n        return out\n\n    def finish(self):\n        if self._failed:\n            raise ValueError(\"Decoder is permanently failed\")\n        if self._closed:\n            return None\n        if self._buf:\n            self._failed = True\n            raise ValueError(\"Incomplete frame at finish\")\n        self._closed = True\n        return None\n\n    def _run(self):\n        buf = self._buf\n        out = []\n        consumed = 0\n        while True:\n            n = len(buf) - consumed\n            if n < 1:\n                break\n            if buf[consumed] != MAGIC:\n                raise ValueError(\"Invalid frame magic byte\")\n            if n < 2:\n                break\n            flags = buf[consumed + 1]\n            if flags > _MAX_FLAGS:\n                raise ValueError(\"Invalid flags byte\")\n\n            i = consumed + 2\n            length = 0\n            shift = 0\n            groups = 0\n            complete = False\n            while True:\n                if i >= len(buf):\n                    break\n                b = buf[i]\n                i += 1\n                groups += 1\n                length |= (b & 0x7F) << shift\n                if b < 0x80:\n                    complete = True\n                    break\n                shift += 7\n                if groups >= 4:\n                    raise ValueError(\"Payload length out of range\")\n            if not complete:\n                break\n            if groups > 1 and buf[i - 1] == 0:\n                raise ValueError(\"Non-canonical payload length\")\n            if length > MAX_PAYLOAD:\n                raise ValueError(\"Payload length out of range\")\n\n            header_len = i - consumed\n            total = header_len + length + 4\n            if len(buf) - consumed < total:\n                break\n\n            pay_start = consumed + header_len\n            payload = bytes(buf[pay_start:pay_start + length])\n            stored = int.from_bytes(\n                buf[pay_start + length:pay_start + length + 4], \"big\"\n            )\n            if zlib.crc32(bytes((flags,)) + payload) != stored:\n                raise ValueError(\"CRC mismatch\")\n\n            out.append((flags, payload))\n            consumed += total\n\n        if consumed:\n            del buf[:consumed]\n        return out\n"
+      },
+      "output_sha256": "da4497d8eb93de8927f02626da9f9dd9ede2bcd310143daf65948431bfdebfa1",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 237.594,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": true
+}

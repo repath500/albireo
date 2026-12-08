@@ -1,0 +1,66 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python resolver.py\ndef resolve(index, roots):\n    def add(cons, assigned, deps):\n        new_cons = dict(cons)\n        for dep, (lo, hi) in deps.items():\n            cur = new_cons.get(dep)\n            if cur is not None:\n                lo = max(lo, cur[0])\n                hi = min(hi, cur[1])\n            if lo >= hi:\n                return None\n            if dep in assigned:\n                if not (lo <= assigned[dep] < hi):\n                    return None\n            else:\n                versions = index.get(dep)\n                if not versions or not any(lo <= v < hi for v in versions):\n                    return None\n            new_cons[dep] = (lo, hi)\n        return new_cons\n\n    def search(assigned, cons):\n        pending = [n for n in cons if n not in assigned]\n        if not pending:\n            return assigned\n        name = min(pending)\n        lo, hi = cons[name]\n        for v in sorted(index[name], reverse=True):\n            if not (lo <= v < hi):\n                continue\n            assigned[name] = v\n            nc = add(cons, assigned, index[name][v])\n            if nc is not None:\n                res = search(assigned, nc)\n                if res is not None:\n                    return res\n            del assigned[name]\n        return None\n\n    start = add({}, {}, roots)\n    if start is None:\n        raise ValueError(\"unsatisfiable\")\n    result = search({}, start)\n    if result is None:\n        raise ValueError(\"unsatisfiable\")\n    return {k: result[k] for k in sorted(result)}\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796695147-hCYro21miyS0SeZIiqlA",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 800,
+        "completion_tokens": 1132,
+        "total_tokens": 1932,
+        "cost": 0.01292,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.01292,
+          "upstream_inference_prompt_cost": 0.0016,
+          "upstream_inference_completions_cost": 0.01132
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 616,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 8.205,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "def resolve(index, roots):\n    def add(cons, assigned, deps):\n        new_cons = dict(cons)\n        for dep, (lo, hi) in deps.items():\n            cur = new_cons.get(dep)\n            if cur is not None:\n                lo = max(lo, cur[0])\n                hi = min(hi, cur[1])\n            if lo >= hi:\n                return None\n            if dep in assigned:\n                if not (lo <= assigned[dep] < hi):\n                    return None\n            else:\n                versions = index.get(dep)\n                if not versions or not any(lo <= v < hi for v in versions):\n                    return None\n            new_cons[dep] = (lo, hi)\n        return new_cons\n\n    def search(assigned, cons):\n        pending = [n for n in cons if n not in assigned]\n        if not pending:\n            return assigned\n        name = min(pending)\n        lo, hi = cons[name]\n        for v in sorted(index[name], reverse=True):\n            if not (lo <= v < hi):\n                continue\n            assigned[name] = v\n            nc = add(cons, assigned, index[name][v])\n            if nc is not None:\n                res = search(assigned, nc)\n                if res is not None:\n                    return res\n            del assigned[name]\n        return None\n\n    start = add({}, {}, roots)\n    if start is None:\n        raise ValueError(\"unsatisfiable\")\n    result = search({}, start)\n    if result is None:\n        raise ValueError(\"unsatisfiable\")\n    return {k: result[k] for k in sorted(result)}\n"
+      },
+      "output_sha256": "57d2ab429d6eca11e0aac4008cabcc8b6b0fe4b91268594e62a6d51e5d63a42b",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 8.491,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

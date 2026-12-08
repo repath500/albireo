@@ -1,0 +1,125 @@
+{
+  "task": "wallclock",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\n\"\"\"Find the next run time of a weekly wall-clock schedule.\n\nPublic API:\n    next_run(zone, after, weekdays, minutes) -> aware UTC datetime\n\nThe schedule is defined by a set of weekday numbers (Monday=0) and a set\nof local minutes after midnight.  ``after`` is an aware datetime; the\nreturned datetime is the earliest scheduled instant strictly later than\n``after`` as an instant (chronological order, never wall-clock order).\n\nSemantics for ambiguous / nonexistent local times:\n  * A repeated local slot (fall back) fires at BOTH instants.\n  * A nonexistent local slot (spring forward) never fires.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n__all__ = [\"next_run\"]\n\n_MINUTES_PER_DAY = 24 * 60\n_MIN_YEAR = 2000\n_MAX_YEAR = 2090\n# Eight consecutive days (a full week plus one) guarantee that every\n# scheduled weekday occurs at least once after ``after``.\n_SEARCH_DAYS = 8\n\n\ndef _validate_weekdays(weekdays):\n    days = set()\n    for value in weekdays:\n        if not isinstance(value, int) or isinstance(value, bool):\n            raise ValueError(\"weekday values must be integers\")\n        if not 0 <= value <= 6:\n            raise ValueError(\"weekday values must be in 0..6 (Monday=0)\")\n        days.add(value)\n    if not days:\n        raise ValueError(\"weekdays must not be empty\")\n    return days\n\n\ndef _validate_minutes(minutes):\n    result = set()\n    for value in minutes:\n        if not isinstance(value, int) or isinstance(value, bool):\n            raise ValueError(\"minute values must be integers\")\n        if not 0 <= value <= _MINUTES_PER_DAY - 1:\n            raise ValueError(\"minutes must be in 0..1439\")\n        result.add(value)\n    if not result:\n        raise ValueError(\"minutes must not be empty\")\n    return result\n\n\ndef _candidate_instants(naive, tz):\n    \"\"\"UTC instants whose wall-clock reading in ``tz`` equals ``naive``.\n\n    Returns an empty tuple for nonexistent (gap) local times, a single\n    instant for ordinary times, and two instants for repeated (ambiguous)\n    local times -- both of which fire.\n    \"\"\"\n    dt0 = naive.replace(tzinfo=tz, fold=0)\n    utc0 = dt0.astimezone(timezone.utc)\n    # For a nonexistent local time the round trip through UTC returns a\n    # different wall-clock reading; such slots never fire.\n    if utc0.astimezone(tz).replace(tzinfo=None) != naive:\n        return ()\n    dt1 = naive.replace(tzinfo=tz, fold=1)\n    if dt1.utcoffset() == dt0.utcoffset():\n        return (utc0,)\n    # Repeated local time: both fold instants are real and both fire.\n    return (utc0, dt1.astimezone(timezone.utc))\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the next scheduled instant strictly after ``after`` (UTC).\n\n    ``zone`` is an IANA timezone name, ``after`` is an aware datetime,\n    ``weekdays`` is a set of ints with Monday=0, and ``minutes`` is a set\n    of local minutes after midnight.  Raises ValueError for empty sets,\n    invalid zone ids, out-of-range weekday/minute values, naive ``after``\n    or a year outside 2000..2090.\n    \"\"\"\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA timezone name\")\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:\n        raise ValueError(f\"unknown IANA timezone: {zone!r}\") from exc\n\n    if not isinstance(after, datetime):\n        raise TypeError(\"after must be a datetime\")\n    if after.tzinfo is None or after.tzinfo.utcoffset(after) is None:\n        raise ValueError(\"after must be timezone-aware\")\n    if not _MIN_YEAR <= after.year <= _MAX_YEAR:\n        raise ValueError(f\"after must be in {_MIN_YEAR}..{_MAX_YEAR}\")\n\n    days = _validate_weekdays(weekdays)\n    mins = _validate_minutes(minutes)\n\n    local = after.astimezone(tz)\n    start_date = local.date()\n\n    best = None\n    for offset in range(_SEARCH_DAYS):\n        day = start_date + timedelta(days=offset)\n        if day.weekday() not in days:\n            continue\n        for minute in sorted(mins):\n            naive = datetime(day.year, day.month, day.day) + timedelta(minutes=minute)\n            for instant in _candidate_instants(naive, tz):\n                # Order by instant, not by wall time, and require strict\n                # inequality so a candidate equal to ``after`` is skipped.\n                if instant > after and (best is None or instant < best):\n                    best = instant\n\n    if best is None:\n        # Unreachable for valid non-empty schedules, kept as a guard.\n        raise ValueError(\"no scheduled time after the given instant\")\n    return best.astimezone(timezone.utc)\n```",
+      "provider": "Alibaba",
+      "generation_id": "gen-1796691039-igIL5kcdt9t0Xy5Q8SGX",
+      "response_model": "qwen/qwen4-35b-a3b",
+      "model": "qwen/qwen4-35b-a3b",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 310,
+        "completion_tokens": 12138,
+        "total_tokens": 12448,
+        "cost": 0.004373688,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.004373688,
+          "upstream_inference_prompt_cost": 4.008e-06,
+          "upstream_inference_completions_cost": 0.00436968
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 10938,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 72.056,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_gap",
+            "exception": "ValueError: no scheduled time after the given instant"
+          }
+        ],
+        "passed_count": 1,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "wallclock.py": "\"\"\"Find the next run time of a weekly wall-clock schedule.\n\nPublic API:\n    next_run(zone, after, weekdays, minutes) -> aware UTC datetime\n\nThe schedule is defined by a set of weekday numbers (Monday=0) and a set\nof local minutes after midnight.  ``after`` is an aware datetime; the\nreturned datetime is the earliest scheduled instant strictly later than\n``after`` as an instant (chronological order, never wall-clock order).\n\nSemantics for ambiguous / nonexistent local times:\n  * A repeated local slot (fall back) fires at BOTH instants.\n  * A nonexistent local slot (spring forward) never fires.\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n__all__ = [\"next_run\"]\n\n_MINUTES_PER_DAY = 24 * 60\n_MIN_YEAR = 2000\n_MAX_YEAR = 2090\n# Eight consecutive days (a full week plus one) guarantee that every\n# scheduled weekday occurs at least once after ``after``.\n_SEARCH_DAYS = 8\n\n\ndef _validate_weekdays(weekdays):\n    days = set()\n    for value in weekdays:\n        if not isinstance(value, int) or isinstance(value, bool):\n            raise ValueError(\"weekday values must be integers\")\n        if not 0 <= value <= 6:\n            raise ValueError(\"weekday values must be in 0..6 (Monday=0)\")\n        days.add(value)\n    if not days:\n        raise ValueError(\"weekdays must not be empty\")\n    return days\n\n\ndef _validate_minutes(minutes):\n    result = set()\n    for value in minutes:\n        if not isinstance(value, int) or isinstance(value, bool):\n            raise ValueError(\"minute values must be integers\")\n        if not 0 <= value <= _MINUTES_PER_DAY - 1:\n            raise ValueError(\"minutes must be in 0..1439\")\n        result.add(value)\n    if not result:\n        raise ValueError(\"minutes must not be empty\")\n    return result\n\n\ndef _candidate_instants(naive, tz):\n    \"\"\"UTC instants whose wall-clock reading in ``tz`` equals ``naive``.\n\n    Returns an empty tuple for nonexistent (gap) local times, a single\n    instant for ordinary times, and two instants for repeated (ambiguous)\n    local times -- both of which fire.\n    \"\"\"\n    dt0 = naive.replace(tzinfo=tz, fold=0)\n    utc0 = dt0.astimezone(timezone.utc)\n    # For a nonexistent local time the round trip through UTC returns a\n    # different wall-clock reading; such slots never fire.\n    if utc0.astimezone(tz).replace(tzinfo=None) != naive:\n        return ()\n    dt1 = naive.replace(tzinfo=tz, fold=1)\n    if dt1.utcoffset() == dt0.utcoffset():\n        return (utc0,)\n    # Repeated local time: both fold instants are real and both fire.\n    return (utc0, dt1.astimezone(timezone.utc))\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the next scheduled instant strictly after ``after`` (UTC).\n\n    ``zone`` is an IANA timezone name, ``after`` is an aware datetime,\n    ``weekdays`` is a set of ints with Monday=0, and ``minutes`` is a set\n    of local minutes after midnight.  Raises ValueError for empty sets,\n    invalid zone ids, out-of-range weekday/minute values, naive ``after``\n    or a year outside 2000..2090.\n    \"\"\"\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA timezone name\")\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:\n        raise ValueError(f\"unknown IANA timezone: {zone!r}\") from exc\n\n    if not isinstance(after, datetime):\n        raise TypeError(\"after must be a datetime\")\n    if after.tzinfo is None or after.tzinfo.utcoffset(after) is None:\n        raise ValueError(\"after must be timezone-aware\")\n    if not _MIN_YEAR <= after.year <= _MAX_YEAR:\n        raise ValueError(f\"after must be in {_MIN_YEAR}..{_MAX_YEAR}\")\n\n    days = _validate_weekdays(weekdays)\n    mins = _validate_minutes(minutes)\n\n    local = after.astimezone(tz)\n    start_date = local.date()\n\n    best = None\n    for offset in range(_SEARCH_DAYS):\n        day = start_date + timedelta(days=offset)\n        if day.weekday() not in days:\n            continue\n        for minute in sorted(mins):\n            naive = datetime(day.year, day.month, day.day) + timedelta(minutes=minute)\n            for instant in _candidate_instants(naive, tz):\n                # Order by instant, not by wall time, and require strict\n                # inequality so a candidate equal to ``after`` is skipped.\n                if instant > after and (best is None or instant < best):\n                    best = instant\n\n    if best is None:\n        # Unreachable for valid non-empty schedules, kept as a guard.\n        raise ValueError(\"no scheduled time after the given instant\")\n    return best.astimezone(timezone.utc)\n"
+      },
+      "output_sha256": "fb4f9f0c281bf06e62d2d60140989f253b19b90ca256ac1c03759c1f0a3abdb5",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": false
+    },
+    {
+      "text": "The verifier failed on `public_gap`. My search only covered 8 days, but a schedule made only of nonexistent slots can fire years later, or never. I changed it to scan day by day, skipping non-matching weekdays. It stops one day after the first hit and gives up at the end of 2100. I haven't re-run the verifier on this version.\n\n```python\n\"\"\"Find the next run time of a weekly wall-clock schedule.\n\nPublic API:\n    next_run(zone, after, weekdays, minutes) -> aware UTC datetime\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import date, datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n__all__ = [\"next_run\"]\n\n_MIN_YEAR = 2000\n_MAX_YEAR = 2090\n_LIMIT = date(2100, 12, 31)\n\n\ndef _validate_weekdays(weekdays):\n    days = set()\n    for value in weekdays:\n        if not isinstance(value, int) or isinstance(value, bool):\n            raise ValueError(\"weekday values must be integers\")\n        if not 0 <= value <= 6:\n            raise ValueError(\"weekday values must be in 0..6 (Monday=0)\")\n        days.add(value)\n    if not days:\n        raise ValueError(\"weekdays must not be empty\")\n    return days\n\n\ndef _validate_minutes(minutes):\n    result = set()\n    for value in minutes:\n        if not isinstance(value, int) or isinstance(value, bool):\n            raise ValueError(\"minute values must be integers\")\n        if not 0 <= value <= 1439:\n            raise ValueError(\"minutes must be in 0..1439\")\n        result.add(value)\n    if not result:\n        raise ValueError(\"minutes must not be empty\")\n    return sorted(result)\n\n\ndef _candidate_instants(naive, tz):\n    dt0 = naive.replace(tzinfo=tz, fold=0)\n    utc0 = dt0.astimezone(timezone.utc)\n    if utc0.astimezone(tz).replace(tzinfo=None) != naive:\n        return ()  # nonexistent local time\n    dt1 = naive.replace(tzinfo=tz, fold=1)\n    if dt1.utcoffset() == dt0.utcoffset():\n        return (utc0,)\n    return (utc0, dt1.astimezone(timezone.utc))\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the next scheduled instant strictly after ``after`` (UTC).\"\"\"\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA timezone name\")\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:\n        raise ValueError(f\"unknown IANA timezone: {zone!r}\") from exc\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.tzinfo.utcoffset(after) is None:\n        raise ValueError(\"after must be timezone-aware\")\n    if not _MIN_YEAR <= after.year <= _MAX_YEAR:\n        raise ValueError(f\"after must be in {_MIN_YEAR}..{_MAX_YEAR}\")\n\n    days = _validate_weekdays(weekdays)\n    mins = _validate_minutes(minutes)\n\n    # Start one day early to be safe around offset differences.\n    day = after.astimezone(tz).date() - timedelta(days=1)\n    best = None\n    extra = 0\n    while day <= _LIMIT:\n        if day.weekday() in days:\n            base = datetime(day.year, day.month, day.day)\n            for minute in mins:\n                naive = base + timedelta(minutes=minute)\n                for inst in _candidate_instants(naive, tz):\n                    if inst > after and (best is None or inst < best):\n                        best = inst\n        if best is not None:\n            extra += 1\n            if extra > 2:\n                break\n        day += timedelta(days=1)\n\n    if best is None:\n        raise ValueError(\"no scheduled time after the given instant\")\n    return best.astimezone(timezone.utc)\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796691111-8I5y1kR4xl6jXTLTpaKC",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 2751,
+        "completion_tokens": 1759,
+        "total_tokens": 4510,
+        "cost": 0.023092,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.023092,
+          "upstream_inference_prompt_cost": 0.005502,
+          "upstream_inference_completions_cost": 0.01759
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 352,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 11.129,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "\"\"\"Find the next run time of a weekly wall-clock schedule.\n\nPublic API:\n    next_run(zone, after, weekdays, minutes) -> aware UTC datetime\n\"\"\"\n\nfrom __future__ import annotations\n\nfrom datetime import date, datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo, ZoneInfoNotFoundError\n\n__all__ = [\"next_run\"]\n\n_MIN_YEAR = 2000\n_MAX_YEAR = 2090\n_LIMIT = date(2100, 12, 31)\n\n\ndef _validate_weekdays(weekdays):\n    days = set()\n    for value in weekdays:\n        if not isinstance(value, int) or isinstance(value, bool):\n            raise ValueError(\"weekday values must be integers\")\n        if not 0 <= value <= 6:\n            raise ValueError(\"weekday values must be in 0..6 (Monday=0)\")\n        days.add(value)\n    if not days:\n        raise ValueError(\"weekdays must not be empty\")\n    return days\n\n\ndef _validate_minutes(minutes):\n    result = set()\n    for value in minutes:\n        if not isinstance(value, int) or isinstance(value, bool):\n            raise ValueError(\"minute values must be integers\")\n        if not 0 <= value <= 1439:\n            raise ValueError(\"minutes must be in 0..1439\")\n        result.add(value)\n    if not result:\n        raise ValueError(\"minutes must not be empty\")\n    return sorted(result)\n\n\ndef _candidate_instants(naive, tz):\n    dt0 = naive.replace(tzinfo=tz, fold=0)\n    utc0 = dt0.astimezone(timezone.utc)\n    if utc0.astimezone(tz).replace(tzinfo=None) != naive:\n        return ()  # nonexistent local time\n    dt1 = naive.replace(tzinfo=tz, fold=1)\n    if dt1.utcoffset() == dt0.utcoffset():\n        return (utc0,)\n    return (utc0, dt1.astimezone(timezone.utc))\n\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Return the next scheduled instant strictly after ``after`` (UTC).\"\"\"\n    if not isinstance(zone, str):\n        raise ValueError(\"zone must be an IANA timezone name\")\n    try:\n        tz = ZoneInfo(zone)\n    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:\n        raise ValueError(f\"unknown IANA timezone: {zone!r}\") from exc\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be a datetime\")\n    if after.tzinfo is None or after.tzinfo.utcoffset(after) is None:\n        raise ValueError(\"after must be timezone-aware\")\n    if not _MIN_YEAR <= after.year <= _MAX_YEAR:\n        raise ValueError(f\"after must be in {_MIN_YEAR}..{_MAX_YEAR}\")\n\n    days = _validate_weekdays(weekdays)\n    mins = _validate_minutes(minutes)\n\n    # Start one day early to be safe around offset differences.\n    day = after.astimezone(tz).date() - timedelta(days=1)\n    best = None\n    extra = 0\n    while day <= _LIMIT:\n        if day.weekday() in days:\n            base = datetime(day.year, day.month, day.day)\n            for minute in mins:\n                naive = base + timedelta(minutes=minute)\n                for inst in _candidate_instants(naive, tz):\n                    if inst > after and (best is None or inst < best):\n                        best = inst\n        if best is not None:\n            extra += 1\n            if extra > 2:\n                break\n        day += timedelta(days=1)\n\n    if best is None:\n        raise ValueError(\"no scheduled time after the given instant\")\n    return best.astimezone(timezone.utc)\n"
+      },
+      "output_sha256": "da7a2ac778946523fab7a11dd715df02d25564bf9672322475d0cdaddf25f2d1",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 83.866,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": true
+}

@@ -1,0 +1,67 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python\n\"\"\"Deterministic dependency resolution with backtracking.\"\"\"\n\nfrom __future__ import annotations\n\n__all__ = [\"resolve\"]\n\n\ndef resolve(\n    index: dict[str, dict[int, dict[str, tuple[int, int]]]],\n    roots: dict[str, tuple[int, int]],\n) -> dict[str, int]:\n    \"\"\"Resolve package versions according to the supplied constraints.\n\n    ``index[package][version]`` maps dependency names to half-open intervals\n    ``(min_inclusive, max_exclusive)``.  ``roots`` gives the same kind of\n    dependency map for the initially required packages.\n\n    Raises:\n        ValueError: if a required package is missing or constraints cannot be\n            satisfied.\n    \"\"\"\n\n    def has_version(package: str, low: int, high: int) -> bool:\n        versions = index.get(package)\n        if not versions:\n            return False\n        for version in versions:\n            if low <= version < high:\n                return True\n        return False\n\n    # Copy the root constraints so that caller-owned input is never mutated.\n    initial_constraints: dict[str, tuple[int, int]] = {}\n    for package, interval in roots.items():\n        initial_constraints[package] = (interval[0], interval[1])\n\n    # Validate initial required packages before starting the search.\n    for package, (low, high) in initial_constraints.items():\n        if low >= high or not has_version(package, low, high):\n            raise ValueError(\"unsatisfiable dependency constraints\")\n\n    # Each stack item is a complete search state.  Children are pushed in\n    # reverse order so the highest available version is processed first.\n    stack: list[\n        tuple[dict[str, int], dict[str, tuple[int, int]]]\n    ] = [({}, initial_constraints)]\n\n    while stack:\n        assignment, constraints = stack.pop()\n\n        unassigned = [name for name in constraints if name not in assignment]\n        if not unassigned:\n            return dict(assignment)\n\n        package = min(unassigned)\n        low, high = constraints[package]\n\n        available = index.get(package)\n        if not available:\n            continue\n\n        versions = [\n            version for version in available if low <= version < high\n        ]\n        versions.sort(reverse=True)\n\n        for version in reversed(versions):\n            next_assignment = assignment.copy()\n            next_assignment[package] = version\n\n            next_constraints = constraints.copy()\n            ok = True\n\n            for dependency, bounds in available[version].items():\n                dep_low, dep_high = bounds\n                old = next_constraints.get(dependency)\n\n                if old is not None:\n                    if old[0] > dep_low:\n                        dep_low = old[0]\n                    if old[1] < dep_high:\n                        dep_high = old[1]\n\n                next_constraints[dependency] = (dep_low, dep_high)\n\n                if dep_low >= dep_high:\n                    ok = False\n                    break\n\n                if dependency in next_assignment:\n                    if not (\n                        dep_low\n                        <= next_assignment[dependency]\n                        < dep_high\n                    ):\n                        ok = False\n                        break\n                elif not has_version(dependency, dep_low, dep_high):\n                    ok = False\n                    break\n\n            if ok:\n                stack.append((next_assignment, next_constraints))\n\n    raise ValueError(\"unsatisfiable dependency constraints\")\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697142-dAAoLieJPzsy6kdGshgg",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 357,
+        "completion_tokens": 14327,
+        "total_tokens": 14684,
+        "cost": 0.00718849,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00718849,
+          "upstream_inference_prompt_cost": 2.499e-05,
+          "upstream_inference_completions_cost": 0.0071635
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 13598,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 32.171,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "\"\"\"Deterministic dependency resolution with backtracking.\"\"\"\n\nfrom __future__ import annotations\n\n__all__ = [\"resolve\"]\n\n\ndef resolve(\n    index: dict[str, dict[int, dict[str, tuple[int, int]]]],\n    roots: dict[str, tuple[int, int]],\n) -> dict[str, int]:\n    \"\"\"Resolve package versions according to the supplied constraints.\n\n    ``index[package][version]`` maps dependency names to half-open intervals\n    ``(min_inclusive, max_exclusive)``.  ``roots`` gives the same kind of\n    dependency map for the initially required packages.\n\n    Raises:\n        ValueError: if a required package is missing or constraints cannot be\n            satisfied.\n    \"\"\"\n\n    def has_version(package: str, low: int, high: int) -> bool:\n        versions = index.get(package)\n        if not versions:\n            return False\n        for version in versions:\n            if low <= version < high:\n                return True\n        return False\n\n    # Copy the root constraints so that caller-owned input is never mutated.\n    initial_constraints: dict[str, tuple[int, int]] = {}\n    for package, interval in roots.items():\n        initial_constraints[package] = (interval[0], interval[1])\n\n    # Validate initial required packages before starting the search.\n    for package, (low, high) in initial_constraints.items():\n        if low >= high or not has_version(package, low, high):\n            raise ValueError(\"unsatisfiable dependency constraints\")\n\n    # Each stack item is a complete search state.  Children are pushed in\n    # reverse order so the highest available version is processed first.\n    stack: list[\n        tuple[dict[str, int], dict[str, tuple[int, int]]]\n    ] = [({}, initial_constraints)]\n\n    while stack:\n        assignment, constraints = stack.pop()\n\n        unassigned = [name for name in constraints if name not in assignment]\n        if not unassigned:\n            return dict(assignment)\n\n        package = min(unassigned)\n        low, high = constraints[package]\n\n        available = index.get(package)\n        if not available:\n            continue\n\n        versions = [\n            version for version in available if low <= version < high\n        ]\n        versions.sort(reverse=True)\n\n        for version in reversed(versions):\n            next_assignment = assignment.copy()\n            next_assignment[package] = version\n\n            next_constraints = constraints.copy()\n            ok = True\n\n            for dependency, bounds in available[version].items():\n                dep_low, dep_high = bounds\n                old = next_constraints.get(dependency)\n\n                if old is not None:\n                    if old[0] > dep_low:\n                        dep_low = old[0]\n                    if old[1] < dep_high:\n                        dep_high = old[1]\n\n                next_constraints[dependency] = (dep_low, dep_high)\n\n                if dep_low >= dep_high:\n                    ok = False\n                    break\n\n                if dependency in next_assignment:\n                    if not (\n                        dep_low\n                        <= next_assignment[dependency]\n                        < dep_high\n                    ):\n                        ok = False\n                        break\n                elif not has_version(dependency, dep_low, dep_high):\n                    ok = False\n                    break\n\n            if ok:\n                stack.append((next_assignment, next_constraints))\n\n    raise ValueError(\"unsatisfiable dependency constraints\")\n"
+      },
+      "output_sha256": "50cf55919dea1d6ae8264c7a7f01125cd115d4af3c050e685dd1b1dd4ace6632",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 32.51,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

@@ -1,0 +1,137 @@
+{
+  "task": "wire",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 584,
+  "calls": [
+    {
+      "text": "```python\n# wire.py\nimport zlib\n\nMARKER = 0xD5\nMAX_LEN = 1048576\n\n\ndef _leb128(n: int) -> bytes:\n    out = bytearray()\n    while True:\n        b = n & 0x7F\n        n >>= 7\n        if n:\n            out.append(b | 0x80)\n        else:\n            out.append(b)\n            return bytes(out)\n\n\ndef pack(payload, flags=0) -> bytes:\n    if not isinstance(payload, (bytes, bytearray)):\n        raise ValueError(\"payload must be bytes\")\n    payload = bytes(payload)\n    if not isinstance(flags, int) or not (0 <= flags <= 3):\n        raise ValueError(\"flags must be in 0..3\")\n    if len(payload) > MAX_LEN:\n        raise ValueError(\"payload too large\")\n    length = _leb128(len(payload))\n    crc = zlib.crc32(bytes([flags]) + payload) & 0xFFFFFFFF\n    return bytes([MARKER, flags]) + length + payload + crc.to_bytes(4, \"big\")\n```\n\n```python\n# decoder.py\nimport zlib\n\nMARKER = 0xD5\nMAX_LEN = 1048576\n\n_ST_MARKER = 0\n_ST_FLAGS = 1\n_ST_LEN = 2\n_ST_PAYLOAD = 3\n_ST_CRC = 4\n_ST_DONE = 5\n_ST_ERROR = 6\n\n\nclass Decoder:\n    def __init__(self):\n        self._state = _ST_MARKER\n        self._buf = bytearray()\n        self._flags = 0\n        self._length = 0\n        self._shift = 0\n        self._payload = bytearray()\n        self._crc = bytearray()\n        self._out = []\n\n    def _err(self, msg):\n        self._state = _ST_ERROR\n        self._buf.clear()\n        self._payload.clear()\n        self._crc.clear()\n        raise ValueError(msg)\n\n    def feed(self, data) -> list:\n        if self._state == _ST_ERROR:\n            raise ValueError(\"decoder is closed after error\")\n        if self._state == _ST_DONE:\n            raise ValueError(\"decoder is finished\")\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._err(\"feed expects bytes\")\n        self._buf.extend(data)\n        out = self._out\n        out.clear()\n        buf = self._buf\n        i = 0\n        n = len(buf)\n        while True:\n            if self._state == _ST_MARKER:\n                if i >= n:\n                    break\n                if buf[i] != MARKER:\n                    self._err(\"bad marker\")\n                i += 1\n                self._state = _ST_FLAGS\n            elif self._state == _ST_FLAGS:\n                if i >= n:\n                    break\n                f = buf[i]\n                i += 1\n                if f > 3:\n                    self._err(\"bad flags\")\n                self._flags = f\n                self._length = 0\n                self._shift = 0\n                self._state = _ST_LEN\n            elif self._state == _ST_LEN:\n                advanced = False\n                while i < n:\n                    b = buf[i]\n                    i += 1\n                    advanced = True\n                    self._length |= (b & 0x7F) << self._shift\n                    if b & 0x80:\n                        self._shift += 7\n                        if self._shift > 28 or self._length > MAX_LEN:\n                            self._err(\"length too large\")\n                    else:\n                        # canonical check: minimal encoding\n                        if self._shift >= 7 and (b == 0):\n                            self._err(\"non-canonical length\")\n                        if self._shift >= 7 and (b & 0x40) == 0 and self._shift != 7 and False:\n                            pass\n                        # stricter canonicality: leading zero continuation groups disallowed above\n                        if self._length > MAX_LEN:\n                            self._err(\"length too large\")\n                        self._payload = bytearray()\n                        self._state = _ST_PAYLOAD\n                        break\n                if self._state == _ST_LEN:\n                    # still need more length bytes\n                    if not advanced or i < n:\n                        if i < n:\n                            continue\n                    break\n            elif self._state == _ST_PAYLOAD:\n                need = self._length - len(self._payload)\n                if need > 0:\n                    take = min(need, n - i)\n                    if take == 0:\n                        break\n                    self._payload.extend(buf[i:i + take])\n                    i += take\n                if len(self._payload) == self._length:\n                    self._crc = bytearray()\n                    self._state = _ST_CRC\n            elif self._state == _ST_CRC:\n                need = 4 - len(self._crc)\n                if need > 0:\n                    take = min(need, n - i)\n                    if take == 0:\n                        break\n                    self._crc.extend(buf[i:i + take])\n                    i += take\n                if len(self._crc) == 4:\n                    expected = int.from_bytes(self._crc, \"big\")\n                    actual = zlib.crc32(bytes([self._flags]) + bytes(self._payload)) & 0xFFFFFFFF\n                    if expected != actual:\n                        self._err(\"crc mismatch\")\n                    out.append((self._flags, bytes(self._payload)))\n                    self._payload = bytearray()\n                    self._crc = bytearray()\n                    self._state = _ST_MARKER\n            else:\n                break\n        del buf[:i]\n        return out\n\n    def finish(self) -> None:\n        if self._state == _ST_ERROR:\n            raise ValueError(\"decoder is closed after error\")\n        if self._state == _ST_DONE:\n            return\n        if self._state != _ST_MARKER or self._buf:\n            self._err(\"incomplete stream on finish\")\n        self._state = _ST_DONE\n        self._buf.clear()\n\n    def _feed_closed(self, data):\n        raise ValueError(\"decoder is finished\")\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796697210-BXcORwS0pJkcUHsLvtks",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "sidekick_fallback",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 328,
+        "completion_tokens": 1317,
+        "total_tokens": 1645,
+        "cost": 0.005348,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 320,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.005348,
+          "upstream_inference_prompt_cost": 8e-05,
+          "upstream_inference_completions_cost": 0.005268
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 36,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 72.33,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "d0c36d34032594349c2b25faf9aa2c64f98508a5e1f0031bf95c62422b1f073a",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\n# wire.py\nimport zlib\n\nMARKER = 0xD5\nMAX_LEN = 1048576\n\n\ndef _leb128(n: int) -> bytes:\n    out = bytearray()\n    while True:\n        b = n & 0x7F\n        n >>= 7\n        if n:\n            out.append(b | 0x80)\n        else:\n            out.append(b)\n            return bytes(out)\n\n\ndef pack(payload, flags=0) -> bytes:\n    if not isinstance(payload, (bytes, bytearray)):\n        raise ValueError(\"payload must be bytes\")\n    payload = bytes(payload)\n    if not isinstance(flags, int) or isinstance(flags, bool) or not (0 <= flags <= 3):\n        raise ValueError(\"flags must be in 0..3\")\n    if len(payload) > MAX_LEN:\n        raise ValueError(\"payload too large\")\n    length = _leb128(len(payload))\n    crc = zlib.crc32(bytes([flags]) + payload) & 0xFFFFFFFF\n    return bytes([MARKER, flags]) + length + payload + crc.to_bytes(4, \"big\")\n```\n\n```python\n# decoder.py\nimport zlib\n\nMARKER = 0xD5\nMAX_LEN = 1048576\n\n_ST_MARKER = 0\n_ST_FLAGS = 1\n_ST_LEN = 2\n_ST_PAYLOAD = 3\n_ST_CRC = 4\n_ST_DONE = 5\n_ST_ERROR = 6\n\n\nclass Decoder:\n    def __init__(self):\n        self._state = _ST_MARKER\n        self._buf = bytearray()\n        self._flags = 0\n        self._length = 0\n        self._shift = 0\n        self._payload = bytearray()\n        self._crc = bytearray()\n\n    def _err(self, msg):\n        self._state = _ST_ERROR\n        self._buf.clear()\n        self._payload.clear()\n        self._crc.clear()\n        raise ValueError(msg)\n\n    def feed(self, data) -> list:\n        if self._state == _ST_ERROR:\n            raise ValueError(\"decoder closed after error\")\n        if self._state == _ST_DONE:\n            raise ValueError(\"decoder is finished\")\n        if not isinstance(data, (bytes, bytearray, memoryview)):\n            self._err(\"feed expects bytes\")\n        buf = self._buf\n        buf.extend(data)\n        out = []\n        i = 0\n        n = len(buf)\n        while True:\n            if self._state == _ST_MARKER:\n                if i >= n:\n                    break\n                if buf[i] != MARKER:\n                    self._err(\"bad marker\")\n                i += 1\n                self._state = _ST_FLAGS\n            elif self._state == _ST_FLAGS:\n                if i >= n:\n                    break\n                f = buf[i]\n                i += 1\n                if f > 3:\n                    self._err(\"bad flags\")\n                self._flags = f\n                self._length = 0\n                self._shift = 0\n                self._state = _ST_LEN\n            elif self._state == _ST_LEN:\n                progressed = False\n                while i < n:\n                    b = buf[i]\n                    i += 1\n                    progressed = True\n                    self._length |= (b & 0x7F) << self._shift\n                    if b & 0x80:\n                        self._shift += 7\n                        if self._shift > 21 or (self._length >> 7) > MAX_LEN:\n                            self._err(\"length too large\")\n                    else:\n                        # canonical check: final byte must be nonzero unless it's the only byte\n                        if self._shift >= 7 and b == 0:\n                            self._err(\"non-canonical length\")\n                        if self._length > MAX_LEN:\n                            self._err(\"length too large\")\n                        self._payload = bytearray()\n                        self._state = _ST_PAYLOAD\n                        break\n                if self._state == _ST_LEN:\n                    # no terminator byte yet\n                    if progressed and i >= n:\n                        break\n                    if i >= n:\n                        break\n            elif self._state == _ST_PAYLOAD:\n                need = self._length - len(self._payload)\n                if need > 0:\n                    take = min(need, n - i)\n                    if take == 0:\n                        break\n                    self._payload.extend(buf[i:i + take])\n                    i += take\n                if len(self._payload) == self._length:\n                    self._crc = bytearray()\n                    self._state = _ST_CRC\n            elif self._state == _ST_CRC:\n                need = 4 - len(self._crc)\n                if need > 0:\n                    take = min(need, n - i)\n                    if take == 0:\n                        break\n                    self._crc.extend(buf[i:i + take])\n                    i += take\n                if len(self._crc) == 4:\n                    expected = int.from_bytes(self._crc, \"big\")\n                    actual = zlib.crc32(bytes([self._flags]) + bytes(self._payload)) & 0xFFFFFFFF\n                    if expected != actual:\n                        self._err(\"crc mismatch\")\n                    out.append((self._flags, bytes(self._payload)))\n                    self._payload = bytearray()\n                    self._crc = bytearray()\n                    self._state = _ST_MARKER\n            else:\n                break\n        del buf[:i]\n        return out\n\n    def finish(self) -> None:\n        if self._state == _ST_ERROR:\n            raise ValueError(\"decoder closed after error\")\n        if self._state == _ST_DONE:\n            return\n        if self._state != _ST_MARKER or self._buf:\n            self._err(\"incomplete stream on finish\")\n        self._state = _ST_DONE\n        self._buf.clear()\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796697215-jf6i0a0i6j0SYdY29pCF",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1613,
+        "completion_tokens": 1302,
+        "total_tokens": 2915,
+        "cost": 0.0071436,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0071436,
+          "upstream_inference_prompt_cost": 0.0019356,
+          "upstream_inference_completions_cost": 0.005208
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 85,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 4.336,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "7d21f8007aeac649c22fc21b91fd027d298fe9e6fafdc25d6cff12800ad062d0",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 76.668,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 1
+}

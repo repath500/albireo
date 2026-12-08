@@ -1,0 +1,67 @@
+{
+  "task": "singleflight",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\n\"\"\"Async single-flight loading with caching and invalidation.\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nfrom typing import Any, Awaitable, Callable, Hashable\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task: asyncio.Task[Any]) -> None:\n        self.task = task\n\n\nclass SingleFlight:\n    def __init__(self) -> None:\n        self._cache: dict[Hashable, Any] = {}\n        self._inflight: dict[Hashable, _Entry] = {}\n\n    async def get(self, key: Hashable, loader: Callable[[], Awaitable[Any]]) -> Any:\n        try:\n            return self._cache[key]\n        except KeyError:\n            pass\n\n        entry = self._inflight.get(key)\n        if entry is None:\n            task = asyncio.create_task(self._run(key, loader))\n            entry = _Entry(task)\n            self._inflight[key] = entry\n            task.add_done_callback(self._observe)\n\n        return await asyncio.shield(entry.task)\n\n    async def _run(self, key: Hashable, loader: Callable[[], Awaitable[Any]]) -> Any:\n        current = asyncio.current_task()\n        try:\n            value = await loader()\n        except BaseException:\n            raise\n        else:\n            entry = self._inflight.get(key)\n            if entry is not None and entry.task is current:\n                self._cache[key] = value\n            return value\n        finally:\n            entry = self._inflight.get(key)\n            if entry is not None and entry.task is current:\n                del self._inflight[key]\n\n    @staticmethod\n    def _observe(task: asyncio.Task[Any]) -> None:\n        if not task.cancelled():\n            task.exception()\n\n    async def invalidate(self, key: Hashable) -> None:\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697029-hbHTp0cfqSaWrNHInEbL",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 7192,
+        "total_tokens": 7560,
+        "cost": 0.00362176,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00362176,
+          "upstream_inference_prompt_cost": 2.576e-05,
+          "upstream_inference_completions_cost": 0.003596
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 6752,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 36.757,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "\"\"\"Async single-flight loading with caching and invalidation.\"\"\"\n\nfrom __future__ import annotations\n\nimport asyncio\nfrom typing import Any, Awaitable, Callable, Hashable\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task: asyncio.Task[Any]) -> None:\n        self.task = task\n\n\nclass SingleFlight:\n    def __init__(self) -> None:\n        self._cache: dict[Hashable, Any] = {}\n        self._inflight: dict[Hashable, _Entry] = {}\n\n    async def get(self, key: Hashable, loader: Callable[[], Awaitable[Any]]) -> Any:\n        try:\n            return self._cache[key]\n        except KeyError:\n            pass\n\n        entry = self._inflight.get(key)\n        if entry is None:\n            task = asyncio.create_task(self._run(key, loader))\n            entry = _Entry(task)\n            self._inflight[key] = entry\n            task.add_done_callback(self._observe)\n\n        return await asyncio.shield(entry.task)\n\n    async def _run(self, key: Hashable, loader: Callable[[], Awaitable[Any]]) -> Any:\n        current = asyncio.current_task()\n        try:\n            value = await loader()\n        except BaseException:\n            raise\n        else:\n            entry = self._inflight.get(key)\n            if entry is not None and entry.task is current:\n                self._cache[key] = value\n            return value\n        finally:\n            entry = self._inflight.get(key)\n            if entry is not None and entry.task is current:\n                del self._inflight[key]\n\n    @staticmethod\n    def _observe(task: asyncio.Task[Any]) -> None:\n        if not task.cancelled():\n            task.exception()\n\n    async def invalidate(self, key: Hashable) -> None:\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "305388bf9f14587685674aa7074934e2bc506721ba66db3d6406bce736765bba",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 37.097,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

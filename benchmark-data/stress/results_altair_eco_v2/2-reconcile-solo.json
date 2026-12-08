@@ -1,0 +1,139 @@
+{
+  "task": "reconcile",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 646,
+  "calls": [
+    {
+      "text": "```python\n# reconcile.py\n\"\"\"Three-way merge of edit lists in base coordinates.\"\"\"\n\n\ndef _validate(base_len, edits):\n    prev_start = None\n    prev_end = 0\n    for edit in edits:\n        try:\n            start, end, _replacement = edit\n        except (TypeError, ValueError):\n            raise ValueError(\"edit must be (start, end, replacement)\")\n        if not (0 <= start <= end <= base_len):\n            raise ValueError(\"edit bounds out of range\")\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(\"overlapping edits on one side\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflicts(a, b):\n    s1, e1, _ = a\n    s2, e2, _ = b\n    if s1 == e1 and s2 == e2:\n        # two different insertions conflict only at the same position\n        return s1 == s2\n    if s1 == e1:\n        # insertion conflicts strictly inside a span, not at endpoints\n        return s2 < s1 < e2\n    if s2 == e2:\n        return s1 < s2 < e1\n    # nonempty spans: interiors overlap\n    return max(s1, s2) < min(e1, e2)\n\n\ndef _key(edit):\n    s, e, _ = edit\n    # at the same start an insertion precedes the span\n    return (s, 0 if s == e else 1)\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sorted edit lists against ``base``; raise ValueError on\n    invalid input or conflict.\"\"\"\n    _validate(len(base), left)\n    _validate(len(base), right)\n\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        a = left[i]\n        b = right[j]\n        if a == b:\n            out.append(a)\n            i += 1\n            j += 1\n            continue\n        if _conflicts(a, b):\n            raise ValueError(\"conflicting edits\")\n        if _key(a) <= _key(b):\n            out.append(a)\n            i += 1\n        else:\n            out.append(b)\n            j += 1\n    while i < len(left):\n        out.append(left[i])\n        i += 1\n    while j < len(right):\n        out.append(right[j])\n        j += 1\n    return out\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796697854-TjjeQNbfqmssyTULZjaW",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 290,
+        "completion_tokens": 1926,
+        "total_tokens": 2216,
+        "cost": 0.00873448,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00873448,
+          "upstream_inference_prompt_cost": 0.00026008,
+          "upstream_inference_completions_cost": 0.0084744
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1377,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 5.884,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_dedupe",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "public_touching",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "reconcile.py": "# reconcile.py\n\"\"\"Three-way merge of edit lists in base coordinates.\"\"\"\n\n\ndef _validate(base_len, edits):\n    prev_start = None\n    prev_end = 0\n    for edit in edits:\n        try:\n            start, end, _replacement = edit\n        except (TypeError, ValueError):\n            raise ValueError(\"edit must be (start, end, replacement)\")\n        if not (0 <= start <= end <= base_len):\n            raise ValueError(\"edit bounds out of range\")\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(\"overlapping edits on one side\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflicts(a, b):\n    s1, e1, _ = a\n    s2, e2, _ = b\n    if s1 == e1 and s2 == e2:\n        # two different insertions conflict only at the same position\n        return s1 == s2\n    if s1 == e1:\n        # insertion conflicts strictly inside a span, not at endpoints\n        return s2 < s1 < e2\n    if s2 == e2:\n        return s1 < s2 < e1\n    # nonempty spans: interiors overlap\n    return max(s1, s2) < min(e1, e2)\n\n\ndef _key(edit):\n    s, e, _ = edit\n    # at the same start an insertion precedes the span\n    return (s, 0 if s == e else 1)\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sorted edit lists against ``base``; raise ValueError on\n    invalid input or conflict.\"\"\"\n    _validate(len(base), left)\n    _validate(len(base), right)\n\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        a = left[i]\n        b = right[j]\n        if a == b:\n            out.append(a)\n            i += 1\n            j += 1\n            continue\n        if _conflicts(a, b):\n            raise ValueError(\"conflicting edits\")\n        if _key(a) <= _key(b):\n            out.append(a)\n            i += 1\n        else:\n            out.append(b)\n            j += 1\n    while i < len(left):\n        out.append(left[i])\n        i += 1\n    while j < len(right):\n        out.append(right[j])\n        j += 1\n    return out\n"
+      },
+      "output_sha256": "6e42a8dc667126644ccaa440ce386dd180f9a5f8e8474fe2ce6b250e15f3ee63",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_random",
+            "exception": "AssertionError"
+          },
+          {
+            "case": "hidden_validation_and_scale",
+            "exception": "AssertionError"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\n# reconcile.py\n\"\"\"Three-way merge of edit lists in base coordinates.\"\"\"\n\n\ndef _validate(base_len, edits):\n    prev_start = None\n    prev_end = 0\n    for edit in edits:\n        try:\n            start, end, _replacement = edit\n        except (TypeError, ValueError):\n            raise ValueError(\"edit must be (start, end, replacement)\")\n        if not (0 <= start <= end <= base_len):\n            raise ValueError(\"edit bounds out of range\")\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(\"overlapping edits on one side\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflicts(a, b):\n    s1, e1, _ = a\n    s2, e2, _ = b\n    if s1 == e1 and s2 == e2:\n        # two different insertions conflict only at the same position\n        return s1 == s2\n    if s1 == e1:\n        # insertion conflicts strictly inside a span, not at endpoints\n        return s2 < s1 < e2\n    if s2 == e2:\n        return s1 < s2 < e1\n    # nonempty spans: interiors overlap\n    return max(s1, s2) < min(e1, e2)\n\n\ndef _key(edit):\n    s, e, _ = edit\n    # at the same start an insertion precedes the span\n    return (s, 0 if s == e else 1)\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sorted edit lists against ``base`` and return the merged\n    content as a list. Raise ValueError on invalid input or conflict.\"\"\"\n    _validate(len(base), left)\n    _validate(len(base), right)\n\n    edits = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        a = left[i]\n        b = right[j]\n        if a == b:\n            edits.append(a)\n            i += 1\n            j += 1\n            continue\n        if _conflicts(a, b):\n            raise ValueError(\"conflicting edits\")\n        if _key(a) <= _key(b):\n            edits.append(a)\n            i += 1\n        else:\n            edits.append(b)\n            j += 1\n    edits.extend(left[i:])\n    edits.extend(right[j:])\n\n    out = []\n    pos = 0\n    for start, end, replacement in edits:\n        out.extend(base[pos:start])\n        out.extend(replacement)\n        pos = end\n    out.extend(base[pos:])\n    return out\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796697860-LHAJT4Kf3P0yWSyIqvj7",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 891,
+        "completion_tokens": 1755,
+        "total_tokens": 2646,
+        "cost": 0.00882348,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00882348,
+          "upstream_inference_prompt_cost": 0.00110148,
+          "upstream_inference_completions_cost": 0.007722
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 1179,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 4.959,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "reconcile.py": "# reconcile.py\n\"\"\"Three-way merge of edit lists in base coordinates.\"\"\"\n\n\ndef _validate(base_len, edits):\n    prev_start = None\n    prev_end = 0\n    for edit in edits:\n        try:\n            start, end, _replacement = edit\n        except (TypeError, ValueError):\n            raise ValueError(\"edit must be (start, end, replacement)\")\n        if not (0 <= start <= end <= base_len):\n            raise ValueError(\"edit bounds out of range\")\n        if prev_start is not None:\n            if start <= prev_start:\n                raise ValueError(\"edit starts must be strictly increasing\")\n            if start < prev_end:\n                raise ValueError(\"overlapping edits on one side\")\n        prev_start = start\n        prev_end = end\n\n\ndef _conflicts(a, b):\n    s1, e1, _ = a\n    s2, e2, _ = b\n    if s1 == e1 and s2 == e2:\n        # two different insertions conflict only at the same position\n        return s1 == s2\n    if s1 == e1:\n        # insertion conflicts strictly inside a span, not at endpoints\n        return s2 < s1 < e2\n    if s2 == e2:\n        return s1 < s2 < e1\n    # nonempty spans: interiors overlap\n    return max(s1, s2) < min(e1, e2)\n\n\ndef _key(edit):\n    s, e, _ = edit\n    # at the same start an insertion precedes the span\n    return (s, 0 if s == e else 1)\n\n\ndef merge(base, left, right):\n    \"\"\"Merge two sorted edit lists against ``base`` and return the merged\n    content as a list. Raise ValueError on invalid input or conflict.\"\"\"\n    _validate(len(base), left)\n    _validate(len(base), right)\n\n    edits = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        a = left[i]\n        b = right[j]\n        if a == b:\n            edits.append(a)\n            i += 1\n            j += 1\n            continue\n        if _conflicts(a, b):\n            raise ValueError(\"conflicting edits\")\n        if _key(a) <= _key(b):\n            edits.append(a)\n            i += 1\n        else:\n            edits.append(b)\n            j += 1\n    edits.extend(left[i:])\n    edits.extend(right[j:])\n\n    out = []\n    pos = 0\n    for start, end, replacement in edits:\n        out.extend(base[pos:start])\n        out.extend(replacement)\n        pos = end\n    out.extend(base[pos:])\n    return out\n"
+      },
+      "output_sha256": "1fa8001808fa7d04f88e403e1f9ef37d59944adbc0d8922547105302c71b3972",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 11.529,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

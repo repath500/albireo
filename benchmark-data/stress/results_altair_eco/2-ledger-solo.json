@@ -1,0 +1,151 @@
+{
+  "task": "ledger",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 1268,
+  "calls": [
+    {
+      "text": "```python\nledger.py\n```python\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\nimport sqlite3\n\n_INT64_MIN = -(2**63)\n_INT64_MAX = 2**63 - 1\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently, preserving transactions and data.\"\"\"\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef _normalize(changes):\n    if not isinstance(changes, (list, tuple)):\n        raise ValueError(\"changes must be a list or tuple\")\n    nets = {}\n    order = []\n    for ch in changes:\n        if not isinstance(ch, (list, tuple)) or len(ch) != 2:\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        sku, delta = ch\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (_INT64_MIN <= delta <= _INT64_MAX):\n            raise ValueError(\"delta out of signed 64-bit range\")\n        if sku in nets:\n            nets[sku] += delta\n        else:\n            nets[sku] = delta\n            order.append(sku)\n    norm = sorted((sku, nets[sku]) for sku in order)\n    for sku, net in norm:\n        if not (_INT64_MIN <= net <= _INT64_MAX):\n            raise ValueError(\"net delta out of signed 64-bit range\")\n    return norm\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an inventory event atomically; returns True if new, False on replay.\"\"\"\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"event_id must be a nonempty string\")\n    norm = _normalize(changes)\n    payload = json.dumps(norm, separators=(\",\", \":\"))\n\n    setup(conn)\n\n    started = not conn.in_transaction\n    if started:\n        conn.execute(\"BEGIN IMMEDIATE\")\n    try:\n        try:\n            row = conn.execute(\n                \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n                (event_id,),\n            ).fetchone()\n            if row is not None:\n                if row[0] != payload:\n                    raise ValueError(\n                        \"event_id %r already used with different changes\"\n                        % event_id\n                    )\n                if started:\n                    conn.commit()\n                return False\n\n            for sku, delta in norm:\n                cur = conn.execute(\n                    \"SELECT qty FROM stock WHERE sku = ?\", (sku,)\n                ).fetchone()\n                cur_qty = cur[0] if cur else 0\n                new_qty = cur_qty + delta\n                if new_qty < 0:\n                    raise ValueError(\"insufficient stock for %r\" % sku)\n                if new_qty > _INT64_MAX:\n                    raise ValueError(\"quantity overflow for %r\" % sku)\n                conn.execute(\n                    \"INSERT INTO stock (sku, qty) VALUES (?, ?) \"\n                    \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n                    (sku, new_qty),\n                )\n\n            conn.execute(\n                \"INSERT INTO ledger_events (event_id, changes) VALUES (?, ?)\",\n                (event_id, payload),\n            )\n        except BaseException:\n            if started:\n                conn.rollback()\n            else:\n                # roll back only our writes within the caller's transaction\n                conn.execute(\"SAVEPOINT _ledger_apply\")\n                conn.execute(\"ROLLBACK TO SAVEPOINT _ledger_apply\")\n                conn.execute(\"RELEASE SAVEPOINT _ledger_apply\")\n            raise\n        if started:\n            conn.commit()\n        return True\n    except BaseException:\n        raise\n```\n\nWait — the rollback path for the caller-owned-transaction case is wrong: creating a savepoint after the writes doesn't undo them. Rework: always wrap in a SAVEPOINT created before any writes; RELEASE on success, ROLLBACK TO + RELEASE on failure. And if we started the transaction ourselves, commit at the end (or rollback).\n\n```python\nledger.py\n```python\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\n\n_INT64_MIN = -(2**63)\n_INT64_MAX = 2**63 - 1\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently, preserving transactions and data.\"\"\"\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef _normalize(changes):\n    if not isinstance(changes, (list, tuple)):\n        raise ValueError(\"changes must be a list or tuple\")\n    nets = {}\n    for ch in changes:\n        if not isinstance(ch, (list, tuple)) or len(ch) != 2:\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        sku, delta = ch\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (_INT64_MIN <= delta <= _INT64_MAX):\n            raise ValueError(\"delta out of signed 64-bit range\")\n        nets[sku] = nets.get(sku, 0) + delta\n    norm = sorted((sku, net) for sku, net in nets.items())\n    for _sku, net in norm:\n        if not (_INT64_MIN <= net <= _INT64_MAX):\n            raise ValueError(\"net delta out of signed 64-bit range\")\n    return norm\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an inventory event atomically; True if new, False on replay.\"\"\"\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"event_id must be a nonempty string\")\n    norm = _normalize(changes)\n    payload = json.dumps(norm, separators=(\",\", \":\"))\n\n    started = not conn.in_transaction\n    if started:\n        conn.execute(\"BEGIN IMMEDIATE\")\n    try:\n        conn.execute(\"SAVEPOINT _ledger_apply\")\n        try:\n            row = conn.execute(\n                \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n                (event_id,),\n            ).fetchone()\n            if row is not None:\n                if row[0] != payload:\n                    raise ValueError(\n                        \"event_id %r already used with different changes\"\n                        % event_id\n                    )\n                conn.execute(\"RELEASE SAVEPOINT _ledger_apply\")\n                if started:\n                    conn.commit()\n                return False\n\n            for sku, delta in norm:\n                cur = conn.execute(\n                    \"SELECT qty FROM stock WHERE sku = ?\", (sku,)\n                ).fetchone()\n                cur_qty = cur[0] if cur else 0\n                new_qty = cur_qty + delta\n                if new_qty < 0:\n                    raise ValueError(\"insufficient stock for %r\" % sku)\n                if new_qty > _INT64_MAX:\n                    raise ValueError(\"quantity overflow for %r\" % sku)\n                conn.execute(\n                    \"INSERT INTO stock (sku, qty) VALUES (?, ?) \"\n                    \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n                    (sku, new_qty),\n                )\n\n            conn.execute(\n                \"INSERT INTO ledger_events (event_id, changes) VALUES (?, ?)\",\n                (event_id, payload),\n            )\n        except BaseException:\n            conn.execute(\"ROLLBACK TO SAVEPOINT _ledger_apply\")\n            conn.execute(\"RELEASE SAVEPOINT _ledger_apply\")\n            if started:\n                conn.rollback()\n            raise\n        conn.execute(\"RELEASE SAVEPOINT _ledger_apply\")\n        if started:\n            conn.commit()\n        return True\n    except BaseException:\n        if started and conn.in_transaction:\n            conn.rollback()\n        raise\n```\n\nNotes:\n- Busy handling relies on SQLite's busy timeout; set `sqlite3.connect(path, timeout=...)` on the caller side (default 5s) so two writers on separate connections serialize via locks.\n- `setup` uses `CREATE TABLE IF NOT EXISTS`, so it is idempotent and safe inside an open caller transaction (it won't commit anything).\n- Normalized changes are stored as a canonical JSON string (sorted by SKU, net deltas only, zero-net SKUs retained), giving order-invariant, duplicate-combined replay detection that survives reopening the database file.",
+      "provider": "Crusoe",
+      "generation_id": "gen-1796697320-HoISVGS26JgsXtC1bA1q",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 415,
+        "completion_tokens": 1965,
+        "total_tokens": 2380,
+        "cost": 0.009227,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.009227,
+          "upstream_inference_prompt_cost": 0.000581,
+          "upstream_inference_completions_cost": 0.008646
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 149,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 11.125,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "15b490b65f010127a150f0b81b9447d1505d262ecb1535a84e3656b58dfd9879",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nledger.py\n```\n\"\"\"SQLite inventory transaction ledger.\"\"\"\n\nimport json\n\n_INT64_MIN = -(2**63)\n_INT64_MAX = 2**63 - 1\n\n\ndef setup(conn):\n    \"\"\"Create ledger tables idempotently, preserving transactions and data.\"\"\"\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock (\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events (\"\n        \"event_id TEXT PRIMARY KEY, changes TEXT NOT NULL)\"\n    )\n\n\ndef _normalize(changes):\n    if not isinstance(changes, (list, tuple)):\n        raise ValueError(\"changes must be a list or tuple\")\n    nets = {}\n    for ch in changes:\n        if not isinstance(ch, (list, tuple)) or len(ch) != 2:\n            raise ValueError(\"each change must be a (sku, delta) pair\")\n        sku, delta = ch\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"sku must be a nonempty string\")\n        if isinstance(delta, bool) or not isinstance(delta, int):\n            raise ValueError(\"delta must be an int (not bool)\")\n        if not (_INT64_MIN <= delta <= _INT64_MAX):\n            raise ValueError(\"delta out of signed 64-bit range\")\n        nets[sku] = nets.get(sku, 0) + delta\n    norm = sorted((sku, net) for sku, net in nets.items())\n    for _sku, net in norm:\n        if not (_INT64_MIN <= net <= _INT64_MAX):\n            raise ValueError(\"net delta out of signed 64-bit range\")\n    return norm\n\n\ndef apply(conn, event_id, changes):\n    \"\"\"Apply an inventory event atomically; True if new, False on replay.\"\"\"\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"event_id must be a nonempty string\")\n    norm = _normalize(changes)\n    payload = json.dumps(norm, separators=(\",\", \":\"))\n\n    started = not conn.in_transaction\n    if started:\n        conn.execute(\"BEGIN IMMEDIATE\")\n    try:\n        conn.execute(\"SAVEPOINT _ledger_apply\")\n        try:\n            row = conn.execute(\n                \"SELECT changes FROM ledger_events WHERE event_id = ?\",\n                (event_id,),\n            ).fetchone()\n            if row is not None:\n                if row[0] != payload:\n                    raise ValueError(\n                        \"event_id %r already used with different changes\" % event_id\n                    )\n                conn.execute(\"RELEASE SAVEPOINT _ledger_apply\")\n                if started:\n                    conn.commit()\n                return False\n\n            for sku, delta in norm:\n                cur = conn.execute(\n                    \"SELECT qty FROM stock WHERE sku = ?\", (sku,)\n                ).fetchone()\n                cur_qty = cur[0] if cur else 0\n                new_qty = cur_qty + delta\n                if new_qty < 0:\n                    raise ValueError(\"insufficient stock for %r\" % sku)\n                if new_qty > _INT64_MAX:\n                    raise ValueError(\"quantity overflow for %r\" % sku)\n                conn.execute(\n                    \"INSERT INTO stock (sku, qty) VALUES (?, ?) \"\n                    \"ON CONFLICT(sku) DO UPDATE SET qty = excluded.qty\",\n                    (sku, new_qty),\n                )\n\n            conn.execute(\n                \"INSERT INTO ledger_events (event_id, changes) VALUES (?, ?)\",\n                (event_id, payload),\n            )\n        except BaseException:\n            conn.execute(\"ROLLBACK TO SAVEPOINT _ledger_apply\")\n            conn.execute(\"RELEASE SAVEPOINT _ledger_apply\")\n            if started:\n                conn.rollback()\n            raise\n        conn.execute(\"RELEASE SAVEPOINT _ledger_apply\")\n        if started:\n            conn.commit()\n        return True\n    except BaseException:\n        if started and conn.in_transaction:\n            conn.rollback()\n        raise\n```",
+      "provider": "PrimeIntellect",
+      "generation_id": "gen-1796697331-62UcLdnf8ANzeRQpiB5i",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 2271,
+        "completion_tokens": 808,
+        "total_tokens": 3079,
+        "cost": 0.0059572,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0059572,
+          "upstream_inference_prompt_cost": 0.0027252,
+          "upstream_inference_completions_cost": 0.003232
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.384,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_durable",
+            "exception": "ImportError: cannot import name 'apply' from 'ledger' (/submission/ledger.py)"
+          },
+          {
+            "case": "public_rollback",
+            "exception": "ImportError: cannot import name 'apply' from 'ledger' (/submission/ledger.py)"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "ledger.py": ""
+      },
+      "output_sha256": "6d0789bd7416e4854bfaba8300b48d4eaf2eeab9c5f66b62dc061e5fef155cd4",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_integer_and_zero",
+            "exception": "ImportError: cannot import name 'apply' from 'ledger' (/submission/ledger.py)"
+          },
+          {
+            "case": "hidden_outer_transaction",
+            "exception": "ImportError: cannot import name 'apply' from 'ledger' (/submission/ledger.py)"
+          },
+          {
+            "case": "hidden_two_writers",
+            "exception": "ImportError: cannot import name 'apply' from 'ledger' (/submission/ledger.py)"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 13.862,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

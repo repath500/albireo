@@ -1,0 +1,67 @@
+{
+  "task": "sorter",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 1163,
+  "calls": [
+    {
+      "text": "```python chunking.py\nimport json\nimport os\nimport tempfile\n\n\ndef _check_size(chunk_size):\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:\n        raise ValueError(\"chunk_size must be a positive integer\")\n\n\ndef _remove(path):\n    try:\n        os.remove(path)\n    except OSError:\n        pass\n\n\ndef _new_run(directory):\n    fd, path = tempfile.mkstemp(dir=directory, prefix=\"run_\", suffix=\".jsonl\")\n    try:\n        f = os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\")\n    except BaseException:\n        os.close(fd)\n        _remove(path)\n        raise\n    return path, f\n\n\ndef _write_run(directory, items, owned):\n    path, f = _new_run(directory)\n    owned.append(path)\n    try:\n        with f:\n            for item in items:\n                f.write(json.dumps([item[0], item[1], item[2]]))\n                f.write(\"\\n\")\n    except BaseException:\n        _remove(path)\n        owned.remove(path)\n        raise\n    return path\n\n\ndef _make_runs(lines, key, chunk_size, directory, owned):\n    \"\"\"Generator writing sorted runs; appends each path to owned before yielding.\"\"\"\n    chunk = []\n    idx = 0\n    for rec in lines:\n        chunk.append((key(rec), idx, rec))\n        idx += 1\n        if len(chunk) >= chunk_size:\n            chunk.sort(key=lambda t: (t[0], t[1]))\n            path = _write_run(directory, chunk, owned)\n            chunk = []\n            yield path\n    if chunk:\n        chunk.sort(key=lambda t: (t[0], t[1]))\n        path = _write_run(directory, chunk, owned)\n        chunk = []\n        yield path\n\n\ndef _sorted_chunks_gen(lines, key, chunk_size, directory):\n    owned = []\n    try:\n        yield from _make_runs(lines, key, chunk_size, directory, owned)\n    finally:\n        for p in owned:\n            _remove(p)\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    _check_size(chunk_size)\n    return _sorted_chunks_gen(lines, key, chunk_size, directory)\n```\n\n```python sorter.py\nimport heapq\nimport json\nfrom contextlib import ExitStack\n\nfrom chunking import _check_size, _make_runs, _remove, _new_run\n\n_FANIN = 16\n\n\ndef _read(f):\n    for line in f:\n        if line.endswith(\"\\n\"):\n            line = line[:-1]\n        k, i, r = json.loads(line)\n        yield (k, i, r)\n\n\ndef _merged(stack, paths):\n    files = [stack.enter_context(open(p, \"r\", encoding=\"utf-8\", newline=\"\\n\")) for p in paths]\n    return heapq.merge(*[_read(f) for f in files], key=lambda t: (t[0], t[1]))\n\n\ndef _external_sort(lines, key, chunk_size, directory):\n    owned = []\n    try:\n        runs = list(_make_runs(lines, key, chunk_size, directory, owned))\n        while len(runs) > _FANIN:\n            nxt = []\n            for s in range(0, len(runs), _FANIN):\n                group = runs[s:s + _FANIN]\n                if len(group) == 1:\n                    nxt.append(group[0])\n                    continue\n                path, out = _new_run(directory)\n                owned.append(path)\n                with ExitStack() as stack:\n                    stack.enter_context(out)\n                    for item in _merged(stack, group):\n                        out.write(json.dumps(list(item)))\n                        out.write(\"\\n\")\n                for p in group:\n                    _remove(p)\n                    owned.remove(p)\n                nxt.append(path)\n            runs = nxt\n        if runs:\n            with ExitStack() as stack:\n                for item in _merged(stack, runs):\n                    yield item[2]\n    finally:\n        for p in owned:\n            _remove(p)\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    _check_size(chunk_size)\n    return _external_sort(lines, key, chunk_size, directory)\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796695108-zt9Cs86ElmOBQKbuf0qz",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 971,
+        "completion_tokens": 2365,
+        "total_tokens": 3336,
+        "cost": 0.025592,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.025592,
+          "upstream_inference_prompt_cost": 0.001942,
+          "upstream_inference_completions_cost": 0.02365
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 967,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 15.26,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "chunking.py": "import json\nimport os\nimport tempfile\n\n\ndef _check_size(chunk_size):\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int) or chunk_size <= 0:\n        raise ValueError(\"chunk_size must be a positive integer\")\n\n\ndef _remove(path):\n    try:\n        os.remove(path)\n    except OSError:\n        pass\n\n\ndef _new_run(directory):\n    fd, path = tempfile.mkstemp(dir=directory, prefix=\"run_\", suffix=\".jsonl\")\n    try:\n        f = os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\")\n    except BaseException:\n        os.close(fd)\n        _remove(path)\n        raise\n    return path, f\n\n\ndef _write_run(directory, items, owned):\n    path, f = _new_run(directory)\n    owned.append(path)\n    try:\n        with f:\n            for item in items:\n                f.write(json.dumps([item[0], item[1], item[2]]))\n                f.write(\"\\n\")\n    except BaseException:\n        _remove(path)\n        owned.remove(path)\n        raise\n    return path\n\n\ndef _make_runs(lines, key, chunk_size, directory, owned):\n    \"\"\"Generator writing sorted runs; appends each path to owned before yielding.\"\"\"\n    chunk = []\n    idx = 0\n    for rec in lines:\n        chunk.append((key(rec), idx, rec))\n        idx += 1\n        if len(chunk) >= chunk_size:\n            chunk.sort(key=lambda t: (t[0], t[1]))\n            path = _write_run(directory, chunk, owned)\n            chunk = []\n            yield path\n    if chunk:\n        chunk.sort(key=lambda t: (t[0], t[1]))\n        path = _write_run(directory, chunk, owned)\n        chunk = []\n        yield path\n\n\ndef _sorted_chunks_gen(lines, key, chunk_size, directory):\n    owned = []\n    try:\n        yield from _make_runs(lines, key, chunk_size, directory, owned)\n    finally:\n        for p in owned:\n            _remove(p)\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    _check_size(chunk_size)\n    return _sorted_chunks_gen(lines, key, chunk_size, directory)\n",
+        "sorter.py": "import heapq\nimport json\nfrom contextlib import ExitStack\n\nfrom chunking import _check_size, _make_runs, _remove, _new_run\n\n_FANIN = 16\n\n\ndef _read(f):\n    for line in f:\n        if line.endswith(\"\\n\"):\n            line = line[:-1]\n        k, i, r = json.loads(line)\n        yield (k, i, r)\n\n\ndef _merged(stack, paths):\n    files = [stack.enter_context(open(p, \"r\", encoding=\"utf-8\", newline=\"\\n\")) for p in paths]\n    return heapq.merge(*[_read(f) for f in files], key=lambda t: (t[0], t[1]))\n\n\ndef _external_sort(lines, key, chunk_size, directory):\n    owned = []\n    try:\n        runs = list(_make_runs(lines, key, chunk_size, directory, owned))\n        while len(runs) > _FANIN:\n            nxt = []\n            for s in range(0, len(runs), _FANIN):\n                group = runs[s:s + _FANIN]\n                if len(group) == 1:\n                    nxt.append(group[0])\n                    continue\n                path, out = _new_run(directory)\n                owned.append(path)\n                with ExitStack() as stack:\n                    stack.enter_context(out)\n                    for item in _merged(stack, group):\n                        out.write(json.dumps(list(item)))\n                        out.write(\"\\n\")\n                for p in group:\n                    _remove(p)\n                    owned.remove(p)\n                nxt.append(path)\n            runs = nxt\n        if runs:\n            with ExitStack() as stack:\n                for item in _merged(stack, runs):\n                    yield item[2]\n    finally:\n        for p in owned:\n            _remove(p)\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    _check_size(chunk_size)\n    return _external_sort(lines, key, chunk_size, directory)\n"
+      },
+      "output_sha256": "f146eb31a40aa3a0a5fd120d9ee81f3f5c5d12d2ee2fedb370ac149a02c56210",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 15.596,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

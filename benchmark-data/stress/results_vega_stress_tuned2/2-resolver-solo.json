@@ -1,0 +1,66 @@
+{
+  "task": "resolver",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python resolver.py\ndef resolve(index, roots):\n    INF = float(\"inf\")\n\n    def apply(assigned, bounds, deps):\n        nb = dict(bounds)\n        for d, (lo, hi) in deps.items():\n            if d not in index:\n                return None\n            cl, ch = nb.get(d, (1, INF))\n            lo = max(lo, cl)\n            hi = min(hi, ch)\n            if d in assigned:\n                if not (lo <= assigned[d] < hi):\n                    return None\n            else:\n                if not any(lo <= v < hi for v in index[d]):\n                    return None\n            nb[d] = (lo, hi)\n        return nb\n\n    def make_frame(assigned, bounds):\n        pending = [n for n in bounds if n not in assigned]\n        if not pending:\n            return None\n        name = min(pending)\n        lo, hi = bounds[name]\n        versions = sorted((v for v in index[name] if lo <= v < hi), reverse=True)\n        return [assigned, bounds, name, versions, 0]\n\n    start = apply({}, {}, roots)\n    if start is None:\n        raise ValueError(\"unsatisfiable or missing dependency\")\n    frame = make_frame({}, start)\n    if frame is None:\n        return {}\n    stack = [frame]\n    while stack:\n        fr = stack[-1]\n        assigned, bounds, name, versions, i = fr\n        if i >= len(versions):\n            stack.pop()\n            continue\n        fr[4] = i + 1\n        v = versions[i]\n        na = dict(assigned)\n        na[name] = v\n        nb = apply(na, bounds, index[name][v])\n        if nb is None:\n            continue\n        nf = make_frame(na, nb)\n        if nf is None:\n            return {k: na[k] for k in sorted(na)}\n        stack.append(nf)\n    raise ValueError(\"unsatisfiable\")\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796695134-6cMLKsWBImjL9JywcLJF",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 800,
+        "completion_tokens": 1553,
+        "total_tokens": 2353,
+        "cost": 0.01713,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.01713,
+          "upstream_inference_prompt_cost": 0.0016,
+          "upstream_inference_completions_cost": 0.01553
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 925,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 12.039,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "def resolve(index, roots):\n    INF = float(\"inf\")\n\n    def apply(assigned, bounds, deps):\n        nb = dict(bounds)\n        for d, (lo, hi) in deps.items():\n            if d not in index:\n                return None\n            cl, ch = nb.get(d, (1, INF))\n            lo = max(lo, cl)\n            hi = min(hi, ch)\n            if d in assigned:\n                if not (lo <= assigned[d] < hi):\n                    return None\n            else:\n                if not any(lo <= v < hi for v in index[d]):\n                    return None\n            nb[d] = (lo, hi)\n        return nb\n\n    def make_frame(assigned, bounds):\n        pending = [n for n in bounds if n not in assigned]\n        if not pending:\n            return None\n        name = min(pending)\n        lo, hi = bounds[name]\n        versions = sorted((v for v in index[name] if lo <= v < hi), reverse=True)\n        return [assigned, bounds, name, versions, 0]\n\n    start = apply({}, {}, roots)\n    if start is None:\n        raise ValueError(\"unsatisfiable or missing dependency\")\n    frame = make_frame({}, start)\n    if frame is None:\n        return {}\n    stack = [frame]\n    while stack:\n        fr = stack[-1]\n        assigned, bounds, name, versions, i = fr\n        if i >= len(versions):\n            stack.pop()\n            continue\n        fr[4] = i + 1\n        v = versions[i]\n        na = dict(assigned)\n        na[name] = v\n        nb = apply(na, bounds, index[name][v])\n        if nb is None:\n            continue\n        nf = make_frame(na, nb)\n        if nf is None:\n            return {k: na[k] for k in sorted(na)}\n        stack.append(nf)\n    raise ValueError(\"unsatisfiable\")\n"
+      },
+      "output_sha256": "c702cf1016430b2b671f54f7c1104d326773f5e3b7431c501221f213dfac71bb",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 12.388,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

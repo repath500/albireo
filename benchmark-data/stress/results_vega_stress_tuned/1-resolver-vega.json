@@ -1,0 +1,66 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python resolver.py\nimport sys\n\n\ndef resolve(index, roots):\n    sys.setrecursionlimit(max(sys.getrecursionlimit(), 10000 + 4 * len(index)))\n\n    def has_domain(name, lo, hi):\n        if lo >= hi:\n            return False\n        for x in index.get(name, ()):\n            if lo <= x < hi:\n                return True\n        return False\n\n    def merge(cons, deps, assigned, selfname=None, selfver=None):\n        new = dict(cons)\n        for d, (l, h) in deps.items():\n            ol, oh = new.get(d, (l, h))\n            nl, nh = max(ol, l), min(oh, h)\n            if d in assigned:\n                if not (nl <= assigned[d] < nh):\n                    return None\n            elif d == selfname:\n                if not (nl <= selfver < nh):\n                    return None\n            elif not has_domain(d, nl, nh):\n                return None\n            new[d] = (nl, nh)\n        return new\n\n    start = merge({}, roots, {})\n    if start is None:\n        raise ValueError(\"unsatisfiable\")\n\n    assigned = {}\n\n    def solve(cons):\n        names = [n for n in cons if n not in assigned]\n        if not names:\n            return True\n        n = min(names)\n        lo, hi = cons[n]\n        versions = index.get(n, {})\n        for v in sorted(versions, reverse=True):\n            if not (lo <= v < hi):\n                continue\n            assigned[n] = v\n            new = merge(cons, versions[v], assigned)\n            if new is not None and solve(new):\n                return True\n            del assigned[n]\n        return False\n\n    if not solve(start):\n        raise ValueError(\"unsatisfiable\")\n    return dict(assigned)\n```\n\nI haven't run this or checked it against the verifier.\n\nIt's a recursive backtracking search that follows your search order:\n\n- **Order of search:** it picks the lexicographically smallest required name that has no version yet. It tries that package's versions from highest to lowest.\n- **Constraints:** every incoming `(min_inclusive, max_exclusive)` range for a name is intersected. This includes ranges added after a package is assigned.\n- **Pruning:** when a version is chosen, its dependencies are merged in straight away. The branch is dropped if a dependency is already assigned a version outside the new range. It's also dropped if a dependency has no available version inside the range, which covers missing packages and empty ranges. Self-dependencies are checked against the version being tried.\n- **Cycles:** a cycle is accepted as long as every bound holds.\n- **Failure:** if no assignment works, or the roots alone are unsatisfiable, it raises `ValueError`.\n- **Inputs:** neither `index` nor `roots` is changed. The result contains only packages reachable from the roots.\n- **Cost:** each search step copies the constraint dict, so a step costs time proportional to the number of constrained packages. The code raises the recursion limit to cover deep dependency chains.",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796694852-MNyBw5mrVGm2A1VjF8Ib",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "sidekick_fallback",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 800,
+        "completion_tokens": 1672,
+        "total_tokens": 2472,
+        "cost": 0.01832,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.01832,
+          "upstream_inference_prompt_cost": 0.0016,
+          "upstream_inference_completions_cost": 0.01672
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 684,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 132.38,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "import sys\n\n\ndef resolve(index, roots):\n    sys.setrecursionlimit(max(sys.getrecursionlimit(), 10000 + 4 * len(index)))\n\n    def has_domain(name, lo, hi):\n        if lo >= hi:\n            return False\n        for x in index.get(name, ()):\n            if lo <= x < hi:\n                return True\n        return False\n\n    def merge(cons, deps, assigned, selfname=None, selfver=None):\n        new = dict(cons)\n        for d, (l, h) in deps.items():\n            ol, oh = new.get(d, (l, h))\n            nl, nh = max(ol, l), min(oh, h)\n            if d in assigned:\n                if not (nl <= assigned[d] < nh):\n                    return None\n            elif d == selfname:\n                if not (nl <= selfver < nh):\n                    return None\n            elif not has_domain(d, nl, nh):\n                return None\n            new[d] = (nl, nh)\n        return new\n\n    start = merge({}, roots, {})\n    if start is None:\n        raise ValueError(\"unsatisfiable\")\n\n    assigned = {}\n\n    def solve(cons):\n        names = [n for n in cons if n not in assigned]\n        if not names:\n            return True\n        n = min(names)\n        lo, hi = cons[n]\n        versions = index.get(n, {})\n        for v in sorted(versions, reverse=True):\n            if not (lo <= v < hi):\n                continue\n            assigned[n] = v\n            new = merge(cons, versions[v], assigned)\n            if new is not None and solve(new):\n                return True\n            del assigned[n]\n        return False\n\n    if not solve(start):\n        raise ValueError(\"unsatisfiable\")\n    return dict(assigned)\n"
+      },
+      "output_sha256": "3f7b058e83af997c0082b478e0524398eb6e0e3b4b4061887864dc0f4f647003",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 132.719,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

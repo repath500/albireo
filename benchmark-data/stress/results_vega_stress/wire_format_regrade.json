@@ -1,0 +1,38 @@
+{
+  "scope": "Post-hoc regrade of headed code blocks, excluded from paired benchmark",
+  "source": "2-wire-vega.json",
+  "public": {
+    "count": 2,
+    "failures": [
+      {
+        "case": "public_fragmented",
+        "exception": "AssertionError"
+      },
+      {
+        "case": "public_malformed",
+        "exception": "AssertionError: ValueError not raised"
+      }
+    ],
+    "passed_count": 0,
+    "verifier_exit_code": 1
+  },
+  "hidden": {
+    "count": 3,
+    "failures": [
+      {
+        "case": "hidden_limits",
+        "exception": "AssertionError: ValueError not raised"
+      },
+      {
+        "case": "hidden_finish",
+        "exception": "ValueError: crc mismatch"
+      },
+      {
+        "case": "hidden_vector",
+        "exception": "ValueError: crc mismatch"
+      }
+    ],
+    "passed_count": 0,
+    "verifier_exit_code": 1
+  }
+}

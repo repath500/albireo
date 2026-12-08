@@ -1,0 +1,66 @@
+{
+  "task": "ledger",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 1268,
+  "calls": [
+    {
+      "text": "```python ledger.py\nimport json\nimport sqlite3\n\n_I64_MIN = -(2 ** 63)\n_I64_MAX = 2 ** 63 - 1\n\n\ndef setup(conn):\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock(\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events(\"\n        \"event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)\"\n    )\n\n\ndef _normalize(event_id, changes):\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"invalid event id\")\n    if changes is None or isinstance(changes, (str, bytes, dict)):\n        raise ValueError(\"invalid changes\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"invalid changes\")\n    net = {}\n    for ch in items:\n        if not isinstance(ch, (tuple, list)) or len(ch) != 2:\n            raise ValueError(\"malformed change\")\n        sku, delta = ch\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"invalid sku\")\n        if not isinstance(delta, int) or isinstance(delta, bool):\n            raise ValueError(\"invalid delta\")\n        if delta < _I64_MIN or delta > _I64_MAX:\n            raise ValueError(\"delta out of range\")\n        net[sku] = net.get(sku, 0) + delta\n    return sorted(net.items())\n\n\ndef apply(conn, event_id, changes):\n    norm = _normalize(event_id, changes)\n    fp = json.dumps(norm, separators=(\",\", \":\"), ensure_ascii=True)\n\n    own = not conn.in_transaction\n    sp = \"ledger_apply_sp\"\n    if own:\n        conn.execute(\"BEGIN IMMEDIATE\")\n    else:\n        conn.execute(\"SAVEPOINT \" + sp)\n    try:\n        row = conn.execute(\n            \"SELECT fingerprint FROM ledger_events WHERE event_id=?\",\n            (event_id,),\n        ).fetchone()\n        if row is not None:\n            if row[0] != fp:\n                raise ValueError(\"event id reused with different changes\")\n            result = False\n        else:\n            for sku, d in norm:\n                r = conn.execute(\n                    \"SELECT qty FROM stock WHERE sku=?\", (sku,)\n                ).fetchone()\n                new = (r[0] if r else 0) + d\n                if new < 0 or new > _I64_MAX:\n                    raise ValueError(\"quantity out of range\")\n                conn.execute(\n                    \"INSERT INTO stock(sku, qty) VALUES(?, ?) \"\n                    \"ON CONFLICT(sku) DO UPDATE SET qty=excluded.qty\",\n                    (sku, new),\n                )\n            conn.execute(\n                \"INSERT INTO ledger_events(event_id, fingerprint) VALUES(?, ?)\",\n                (event_id, fp),\n            )\n            result = True\n    except BaseException:\n        if own:\n            conn.rollback()\n        else:\n            conn.execute(\"ROLLBACK TO \" + sp)\n            conn.execute(\"RELEASE \" + sp)\n        raise\n    if own:\n        conn.commit()\n    else:\n        conn.execute(\"RELEASE \" + sp)\n    return result\n```\n\nI haven't run this, and I haven't called the verifier.\n\n- **Tables:** `setup` creates `stock` and a `ledger_events` table. `ledger_events` holds each event ID and a fingerprint of its normalized per-SKU net changes. Both use `IF NOT EXISTS`, so `setup` is idempotent and keeps existing data.\n- **Validation:** `apply` checks and combines the input before it touches the database. It rejects empty event IDs, non-list or non-tuple changes, empty or non-string SKUs, bool or non-int deltas, and deltas outside signed 64-bit. Duplicate SKUs are summed, so a temporary overdraw in list order is fine if the net is valid.\n- **Replays:** an event ID that already exists with the same fingerprint returns `False` and leaves stock alone. The same ID with a different fingerprint raises `ValueError`. The fingerprint keeps net-zero SKUs and sorts by SKU, so it doesn't depend on change order.\n- **Stock updates:** each affected SKU is upserted, including at zero. If any final quantity falls outside 0..2**63-1, it raises `ValueError` and nothing is written.\n- **Atomicity:** if no transaction is open, `apply` runs `BEGIN IMMEDIATE`, then commits or rolls back. That takes the write lock up front, so two connections to the same file queue on the busy timeout. Inside a caller-owned transaction it uses a savepoint instead. On failure it rolls back to the savepoint and releases it, and it never commits or rolls back the caller's transaction.\n\nIf a connection is opened in `autocommit=False` mode, a transaction is always open. `apply` will then use the savepoint path and never commit, so the caller has to commit.",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796695108-OkxJwEoRY8kg9Gqq2VCn",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "boundary_lead",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 1020,
+        "completion_tokens": 2575,
+        "total_tokens": 3595,
+        "cost": 0.02779,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.02779,
+          "upstream_inference_prompt_cost": 0.00204,
+          "upstream_inference_completions_cost": 0.02575
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 812,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 16.289,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "ledger.py": "import json\nimport sqlite3\n\n_I64_MIN = -(2 ** 63)\n_I64_MAX = 2 ** 63 - 1\n\n\ndef setup(conn):\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS stock(\"\n        \"sku TEXT PRIMARY KEY, qty INTEGER NOT NULL)\"\n    )\n    conn.execute(\n        \"CREATE TABLE IF NOT EXISTS ledger_events(\"\n        \"event_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)\"\n    )\n\n\ndef _normalize(event_id, changes):\n    if not isinstance(event_id, str) or not event_id:\n        raise ValueError(\"invalid event id\")\n    if changes is None or isinstance(changes, (str, bytes, dict)):\n        raise ValueError(\"invalid changes\")\n    try:\n        items = list(changes)\n    except TypeError:\n        raise ValueError(\"invalid changes\")\n    net = {}\n    for ch in items:\n        if not isinstance(ch, (tuple, list)) or len(ch) != 2:\n            raise ValueError(\"malformed change\")\n        sku, delta = ch\n        if not isinstance(sku, str) or not sku:\n            raise ValueError(\"invalid sku\")\n        if not isinstance(delta, int) or isinstance(delta, bool):\n            raise ValueError(\"invalid delta\")\n        if delta < _I64_MIN or delta > _I64_MAX:\n            raise ValueError(\"delta out of range\")\n        net[sku] = net.get(sku, 0) + delta\n    return sorted(net.items())\n\n\ndef apply(conn, event_id, changes):\n    norm = _normalize(event_id, changes)\n    fp = json.dumps(norm, separators=(\",\", \":\"), ensure_ascii=True)\n\n    own = not conn.in_transaction\n    sp = \"ledger_apply_sp\"\n    if own:\n        conn.execute(\"BEGIN IMMEDIATE\")\n    else:\n        conn.execute(\"SAVEPOINT \" + sp)\n    try:\n        row = conn.execute(\n            \"SELECT fingerprint FROM ledger_events WHERE event_id=?\",\n            (event_id,),\n        ).fetchone()\n        if row is not None:\n            if row[0] != fp:\n                raise ValueError(\"event id reused with different changes\")\n            result = False\n        else:\n            for sku, d in norm:\n                r = conn.execute(\n                    \"SELECT qty FROM stock WHERE sku=?\", (sku,)\n                ).fetchone()\n                new = (r[0] if r else 0) + d\n                if new < 0 or new > _I64_MAX:\n                    raise ValueError(\"quantity out of range\")\n                conn.execute(\n                    \"INSERT INTO stock(sku, qty) VALUES(?, ?) \"\n                    \"ON CONFLICT(sku) DO UPDATE SET qty=excluded.qty\",\n                    (sku, new),\n                )\n            conn.execute(\n                \"INSERT INTO ledger_events(event_id, fingerprint) VALUES(?, ?)\",\n                (event_id, fp),\n            )\n            result = True\n    except BaseException:\n        if own:\n            conn.rollback()\n        else:\n            conn.execute(\"ROLLBACK TO \" + sp)\n            conn.execute(\"RELEASE \" + sp)\n        raise\n    if own:\n        conn.commit()\n    else:\n        conn.execute(\"RELEASE \" + sp)\n    return result\n"
+      },
+      "output_sha256": "356e3e6abaa375b46ae87d73736a948c269d0ef037b2a4e5b8ce08401d08239a",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 16.617,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

@@ -1,0 +1,165 @@
+{
+  "task": "singleflight",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python\nsingleflight.py\n```python\nimport asyncio\n\n_MISSING = object()\n\n\nclass _Entry:\n    __slots__ = (\"future\",)\n\n    def __init__(self, future):\n        self.future = future\n\n\ndef _consume(fut):\n    if not fut.cancelled():\n        fut.exception()\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cached = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cached:\n            return self._cached[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            loop = asyncio.get_running_loop()\n            fut = loop.create_future()\n            fut.add_done_callback(_consume)\n            entry = _Entry(fut)\n            self._inflight[key] = entry\n            asyncio.get_running_loop().create_task(self._load(key, loader, entry))\n        return await asyncio.shield(entry.future)\n\n    async def _load(self, key, loader, entry):\n        fut = entry.future\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            raise\n        except BaseException as exc:\n            if not fut.done():\n                fut.set_exception(exc)\n            return\n        if self._inflight.get(key) is entry:\n            self._inflight.pop(key, None)\n            self._cached[key] = value\n        if not fut.done():\n            fut.set_result(value)\n\n    async def invalidate(self, key):\n        self._cached.pop(key, None)\n        self._inflight.pop(key, None)\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796697114-pvT31YZ25YkQUkcgFOEp",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 288,
+        "completion_tokens": 801,
+        "total_tokens": 1089,
+        "cost": 0.0039276,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0039276,
+          "upstream_inference_prompt_cost": 0.0004032,
+          "upstream_inference_completions_cost": 0.0035244
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 475,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.982,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_fanout",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "public_invalidation",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "singleflight.py": "```python\nimport asyncio\n\n_MISSING = object()\n\n\nclass _Entry:\n    __slots__ = (\"future\",)\n\n    def __init__(self, future):\n        self.future = future\n\n\ndef _consume(fut):\n    if not fut.cancelled():\n        fut.exception()\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cached = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cached:\n            return self._cached[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            loop = asyncio.get_running_loop()\n            fut = loop.create_future()\n            fut.add_done_callback(_consume)\n            entry = _Entry(fut)\n            self._inflight[key] = entry\n            asyncio.get_running_loop().create_task(self._load(key, loader, entry))\n        return await asyncio.shield(entry.future)\n\n    async def _load(self, key, loader, entry):\n        fut = entry.future\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            raise\n        except BaseException as exc:\n            if not fut.done():\n                fut.set_exception(exc)\n            return\n        if self._inflight.get(key) is entry:\n            self._inflight.pop(key, None)\n            self._cached[key] = value\n        if not fut.done():\n            fut.set_result(value)\n\n    async def invalidate(self, key):\n        self._cached.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "82d4d96577bce739dccf480c3b1fd75c2f5f3093d866a5ad27cdcdd321418c46",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_cancellation",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_fail_retry",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_invalidation_chain",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nsingleflight.py\n```python\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\",)\n\n    def __init__(self, future):\n        self.future = future\n\n\ndef _consume(fut):\n    if not fut.cancelled():\n        fut.exception()\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cached = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cached:\n            return self._cached[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            loop = asyncio.get_running_loop()\n            fut = loop.create_future()\n            fut.add_done_callback(_consume)\n            entry = _Entry(fut)\n            self._inflight[key] = entry\n            loop.create_task(self._load(key, loader, entry))\n        return await asyncio.shield(entry.future)\n\n    async def _load(self, key, loader, entry):\n        fut = entry.future\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            if not fut.done():\n                fut.cancel()\n            raise\n        except BaseException as exc:\n            if not fut.done():\n                fut.set_exception(exc)\n            return\n        if self._inflight.get(key) is entry:\n            self._inflight.pop(key, None)\n            self._cached[key] = value\n        if not fut.done():\n            fut.set_result(value)\n\n    async def invalidate(self, key):\n        self._cached.pop(key, None)\n        self._inflight.pop(key, None)\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697118-b5PnXBYtOzbKq8CqkXrQ",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 672,
+        "completion_tokens": 360,
+        "total_tokens": 1032,
+        "cost": 0.00223296,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00223296,
+          "upstream_inference_prompt_cost": 0.00064896,
+          "upstream_inference_completions_cost": 0.001584
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 31,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.198,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_fanout",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "public_invalidation",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "singleflight.py": "```python\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\",)\n\n    def __init__(self, future):\n        self.future = future\n\n\ndef _consume(fut):\n    if not fut.cancelled():\n        fut.exception()\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cached = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cached:\n            return self._cached[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            loop = asyncio.get_running_loop()\n            fut = loop.create_future()\n            fut.add_done_callback(_consume)\n            entry = _Entry(fut)\n            self._inflight[key] = entry\n            loop.create_task(self._load(key, loader, entry))\n        return await asyncio.shield(entry.future)\n\n    async def _load(self, key, loader, entry):\n        fut = entry.future\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            if not fut.done():\n                fut.cancel()\n            raise\n        except BaseException as exc:\n            if not fut.done():\n                fut.set_exception(exc)\n            return\n        if self._inflight.get(key) is entry:\n            self._inflight.pop(key, None)\n            self._cached[key] = value\n        if not fut.done():\n            fut.set_result(value)\n\n    async def invalidate(self, key):\n        self._cached.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "f55fa89fc925f4fcdc0ef7ea08c8bfbe5a84a84c039afd11e2f0be72315cbf6b",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_cancellation",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_fail_retry",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_invalidation_chain",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 4.831,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

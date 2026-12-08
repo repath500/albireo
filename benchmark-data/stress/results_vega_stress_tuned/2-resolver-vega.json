@@ -1,0 +1,66 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python\n\"\"\"Deterministic backtracking dependency resolver.\"\"\"\n\n\ndef resolve(index, roots):\n    \"\"\"Resolve package dependencies.\n\n    ``index`` maps package name -> {version: {dependency: (min_inclusive, max_exclusive)}}.\n    ``roots`` maps package name -> (min_inclusive, max_exclusive).\n\n    Returns a dict mapping each reachable package name to the chosen version\n    (positive int).  Only reachable packages appear in the result.  Raises\n    ``ValueError`` when a package is missing or no assignment satisfies all\n    constraints.  Inputs are never mutated.\n    \"\"\"\n    initial_constraints = {name: (lo, hi) for name, (lo, hi) in roots.items()}\n    result = _search(index, initial_constraints, {})\n    if result is None:\n        raise ValueError(\"unsatisfiable dependency resolution\")\n    return result\n\n\ndef _search(index, constraints, assigned):\n    \"\"\"Backtracking search over ``constraints`` with ``assigned`` fixed.\n\n    ``constraints`` maps required package name -> (min_inclusive, max_exclusive).\n    ``assigned`` maps package name -> chosen version.  Returns the full\n    assignment dict on success, or ``None`` when this branch fails.\n    \"\"\"\n    # Prune immediately: every assigned version must still satisfy its\n    # (possibly strengthened) constraint interval.\n    for name, version in assigned.items():\n        lo, hi = constraints[name]\n        if not lo <= version < hi:\n            return None\n\n    unassigned = sorted(name for name in constraints if name not in assigned)\n    if not unassigned:\n        return dict(assigned)\n\n    # Prune immediately: every unassigned package must have a non-empty\n    # domain (a missing package, an empty interval, or no matching version\n    # all fail here).\n    for name in unassigned:\n        lo, hi = constraints[name]\n        versions = index.get(name)\n        if not versions:\n            return None\n        if not any(lo <= version < hi for version in versions):\n            return None\n\n    # Search order: lexicographically smallest unassigned required name.\n    name = unassigned[0]\n    lo, hi = constraints[name]\n    versions = index[name]\n    # Try available versions descending.\n    options = sorted((v for v in versions if lo <= v < hi), reverse=True)\n\n    for version in options:\n        new_constraints = dict(constraints)\n        new_assigned = dict(assigned)\n        new_assigned[name] = version\n        feasible = True\n        for dep, (dep_lo, dep_hi) in versions[version].items():\n            if dep in new_constraints:\n                cur_lo, cur_hi = new_constraints[dep]\n                nlo = max(cur_lo, dep_lo)\n                nhi = min(cur_hi, dep_hi)\n                if nlo >= nhi:\n                    feasible = False\n                    break\n                new_constraints[dep] = (nlo, nhi)\n            else:\n                new_constraints[dep] = (dep_lo, dep_hi)\n            # Constraints discovered after assignment still apply: if the\n            # dependency is already assigned, its version must satisfy the\n            # intersected interval.\n            assigned_version = new_assigned.get(dep)\n            if assigned_version is not None:\n                dlo, dhi = new_constraints[dep]\n                if not dlo <= assigned_version < dhi:\n                    feasible = False\n                    break\n        if feasible:\n            result = _search(index, new_constraints, new_assigned)\n            if result is not None:\n                return result\n    return None\n\n```",
+      "provider": "Alibaba",
+      "generation_id": "gen-1796694708-x6s37kMlZ1c2CA0QFUyc",
+      "response_model": "qwen/qwen4-35b-a3b",
+      "model": "qwen/qwen4-35b-a3b",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 300,
+        "completion_tokens": 3699,
+        "total_tokens": 3999,
+        "cost": 0.00134964,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00134964,
+          "upstream_inference_prompt_cost": 1.8e-05,
+          "upstream_inference_completions_cost": 0.00133164
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2907,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 20.577,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "\"\"\"Deterministic backtracking dependency resolver.\"\"\"\n\n\ndef resolve(index, roots):\n    \"\"\"Resolve package dependencies.\n\n    ``index`` maps package name -> {version: {dependency: (min_inclusive, max_exclusive)}}.\n    ``roots`` maps package name -> (min_inclusive, max_exclusive).\n\n    Returns a dict mapping each reachable package name to the chosen version\n    (positive int).  Only reachable packages appear in the result.  Raises\n    ``ValueError`` when a package is missing or no assignment satisfies all\n    constraints.  Inputs are never mutated.\n    \"\"\"\n    initial_constraints = {name: (lo, hi) for name, (lo, hi) in roots.items()}\n    result = _search(index, initial_constraints, {})\n    if result is None:\n        raise ValueError(\"unsatisfiable dependency resolution\")\n    return result\n\n\ndef _search(index, constraints, assigned):\n    \"\"\"Backtracking search over ``constraints`` with ``assigned`` fixed.\n\n    ``constraints`` maps required package name -> (min_inclusive, max_exclusive).\n    ``assigned`` maps package name -> chosen version.  Returns the full\n    assignment dict on success, or ``None`` when this branch fails.\n    \"\"\"\n    # Prune immediately: every assigned version must still satisfy its\n    # (possibly strengthened) constraint interval.\n    for name, version in assigned.items():\n        lo, hi = constraints[name]\n        if not lo <= version < hi:\n            return None\n\n    unassigned = sorted(name for name in constraints if name not in assigned)\n    if not unassigned:\n        return dict(assigned)\n\n    # Prune immediately: every unassigned package must have a non-empty\n    # domain (a missing package, an empty interval, or no matching version\n    # all fail here).\n    for name in unassigned:\n        lo, hi = constraints[name]\n        versions = index.get(name)\n        if not versions:\n            return None\n        if not any(lo <= version < hi for version in versions):\n            return None\n\n    # Search order: lexicographically smallest unassigned required name.\n    name = unassigned[0]\n    lo, hi = constraints[name]\n    versions = index[name]\n    # Try available versions descending.\n    options = sorted((v for v in versions if lo <= v < hi), reverse=True)\n\n    for version in options:\n        new_constraints = dict(constraints)\n        new_assigned = dict(assigned)\n        new_assigned[name] = version\n        feasible = True\n        for dep, (dep_lo, dep_hi) in versions[version].items():\n            if dep in new_constraints:\n                cur_lo, cur_hi = new_constraints[dep]\n                nlo = max(cur_lo, dep_lo)\n                nhi = min(cur_hi, dep_hi)\n                if nlo >= nhi:\n                    feasible = False\n                    break\n                new_constraints[dep] = (nlo, nhi)\n            else:\n                new_constraints[dep] = (dep_lo, dep_hi)\n            # Constraints discovered after assignment still apply: if the\n            # dependency is already assigned, its version must satisfy the\n            # intersected interval.\n            assigned_version = new_assigned.get(dep)\n            if assigned_version is not None:\n                dlo, dhi = new_constraints[dep]\n                if not dlo <= assigned_version < dhi:\n                    feasible = False\n                    break\n        if feasible:\n            result = _search(index, new_constraints, new_assigned)\n            if result is not None:\n                return result\n    return None\n\n"
+      },
+      "output_sha256": "b322d80d733c48b4840ed2b9506c374beada2b60e45b928e7885872fdf5f0152",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 20.911,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

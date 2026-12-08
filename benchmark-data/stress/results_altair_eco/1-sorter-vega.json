@@ -1,0 +1,137 @@
+{
+  "task": "sorter",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 1163,
+  "calls": [
+    {
+      "text": "```python\nchunking.py\n```\n```python\n\"\"\"Chunking stage of a bounded external stable sort.\"\"\"\n\nimport json\nimport os\nimport tempfile\nfrom contextlib import suppress\n\n\ndef validate_chunk_size(chunk_size):\n    \"\"\"Raise ValueError unless chunk_size is a positive non-bool int.\"\"\"\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int):\n        raise ValueError(\"chunk_size must be a positive integer (bool excluded)\")\n    if chunk_size <= 0:\n        raise ValueError(\"chunk_size must be a positive integer (bool excluded)\")\n    return chunk_size\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    \"\"\"Validate arguments eagerly and return the run-file generator.\"\"\"\n    validate_chunk_size(chunk_size)\n    return _sorted_chunks(lines, key, chunk_size, directory)\n\n\ndef _sorted_chunks(lines, key, chunk_size, directory):\n    files = []\n    try:\n        buf = []\n        index = 0\n        for record in lines:\n            k = key(record)\n            buf.append((k, index, record))\n            index += 1\n            if len(buf) >= chunk_size:\n                yield _write_run(buf, directory, files)\n                buf = []\n        if buf:\n            yield _write_run(buf, directory, files)\n    finally:\n        # Own the yielded files until closed or exhausted: always clean up.\n        # Suppressed removals cover files already adopted/removed downstream.\n        for path in files:\n            with suppress(OSError):\n                os.remove(path)\n\n\ndef _write_run(buf, directory, files):\n    buf.sort(key=lambda item: (item[0], item[1]))\n    fd, path = tempfile.mkstemp(prefix=\"extsort-run-\", dir=directory)\n    files.append(path)\n    with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as handle:\n        for item in buf:\n            handle.write(json.dumps(list(item)))\n            handle.write(\"\\n\")\n    return path\n```\n\n```python\nsorter.py\n```\n```python\n\"\"\"External stable sort merging sorted run files with bounded open files.\"\"\"\n\nimport heapq\nimport json\nimport os\nimport tempfile\nfrom contextlib import suppress\n\nfrom chunking import sorted_chunks, validate_chunk_size\n\nMAX_OPEN_RUNS = 16\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    \"\"\"Validate arguments eagerly and return the sorted-record generator.\"\"\"\n    validate_chunk_size(chunk_size)\n    return _external_sort(lines, key, chunk_size, directory)\n\n\ndef _external_sort(lines, key, chunk_size, directory):\n    owned = []\n\n    def _new_path():\n        fd, path = tempfile.mkstemp(prefix=\"extsort-merge-\", dir=directory)\n        os.close(fd)\n        owned.append(path)\n        return path\n\n    def _adopt(path):\n        # Take ownership of a run produced by sorted_chunks by moving it to a\n        # file we own; the chunking stage's later cleanup then finds nothing.\n        new = _new_path()\n        os.replace(path, new)\n        return new\n\n    try:\n        runs = []\n        for path in sorted_chunks(lines, key, chunk_size, directory):\n            runs.append(_adopt(path))\n\n        # Multi-pass merging so at most MAX_OPEN_RUNS inputs are open at once.\n        while len(runs) > MAX_OPEN_RUNS:\n            nxt = []\n            for i in range(0, len(runs), MAX_OPEN_RUNS):\n                group = runs[i:i + MAX_OPEN_RUNS]\n                if len(group) == 1:\n                    nxt.append(group[0])\n                    continue\n                out = _new_path()\n                with open(out, \"w\", encoding=\"utf-8\", newline=\"\\n\") as handle:\n                    for item in _merge_runs(group):\n                        handle.write(json.dumps(list(item)))\n                        handle.write(\"\\n\")\n                for path in group:\n                    with suppress(OSError):\n                        os.remove(path)\n                nxt.append(out)\n            runs = nxt\n\n        for _key, _index, record in _merge_runs(runs):\n            yield record\n    finally:\n        # Clean up every owned file on exhaustion, exception or explicit close.\n        for path in owned:\n            with suppress(OSError):\n                os.remove(path)\n\n\ndef _read_run(path):\n    with open(path, \"r\", encoding=\"utf-8\") as handle:\n        for line in handle:\n            k, index, record = json.loads(line)\n            yield (k, index, record)\n\n\ndef _merge_runs(paths):\n    # Tuples compare on (key, global index); indices are unique, so records\n    # are never compared and equal keys keep global input order.\n    return heapq.merge(*(_read_run(path) for path in paths))\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697120-AS8xTXhbDCeNivAKiaq9",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "sidekick_fallback",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 399,
+        "completion_tokens": 6803,
+        "total_tokens": 7202,
+        "cost": 0.03019996,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.03019996,
+          "upstream_inference_prompt_cost": 0.00026676,
+          "upstream_inference_completions_cost": 0.0299332
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 5823,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 102.586,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "02a46900b31954c8f8b4fcbc249810385f15d863ec89054c7f9880ba4ec0c767",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python filename=\"chunking.py\"\n\"\"\"Chunking stage of a bounded external stable sort.\"\"\"\n\nimport json\nimport os\nimport tempfile\nfrom contextlib import suppress\n\n\ndef validate_chunk_size(chunk_size):\n    \"\"\"Raise ValueError unless chunk_size is a positive non-bool int.\"\"\"\n    if isinstance(chunk_size, bool) or not isinstance(chunk_size, int):\n        raise ValueError(\"chunk_size must be a positive integer (bool excluded)\")\n    if chunk_size <= 0:\n        raise ValueError(\"chunk_size must be a positive integer (bool excluded)\")\n    return chunk_size\n\n\ndef sorted_chunks(lines, key, chunk_size, directory):\n    \"\"\"Validate arguments eagerly and return the run-file generator.\"\"\"\n    validate_chunk_size(chunk_size)\n    return _sorted_chunks(lines, key, chunk_size, directory)\n\n\ndef _sorted_chunks(lines, key, chunk_size, directory):\n    files = []\n    try:\n        buf = []\n        index = 0\n        for record in lines:\n            k = key(record)\n            buf.append((k, index, record))\n            index += 1\n            if len(buf) >= chunk_size:\n                yield _write_run(buf, directory, files)\n                buf = []\n        if buf:\n            yield _write_run(buf, directory, files)\n    finally:\n        # Own the yielded files until closed or exhausted: always clean up.\n        # Suppressed removals cover files already adopted/removed downstream.\n        for path in files:\n            with suppress(OSError):\n                os.remove(path)\n\n\ndef _write_run(buf, directory, files):\n    buf.sort(key=lambda item: (item[0], item[1]))\n    fd, path = tempfile.mkstemp(prefix=\"extsort-run-\", dir=directory)\n    files.append(path)\n    with os.fdopen(fd, \"w\", encoding=\"utf-8\", newline=\"\\n\") as handle:\n        for item in buf:\n            handle.write(json.dumps(list(item)))\n            handle.write(\"\\n\")\n    return path\n```\n\n```python filename=\"sorter.py\"\n\"\"\"External stable sort merging sorted run files with bounded open files.\"\"\"\n\nimport heapq\nimport json\nimport os\nimport tempfile\nfrom contextlib import suppress\n\nfrom chunking import sorted_chunks, validate_chunk_size\n\nMAX_OPEN_RUNS = 16\n\n\ndef external_sort(lines, key, chunk_size, directory):\n    \"\"\"Validate arguments eagerly and return the sorted-record generator.\"\"\"\n    validate_chunk_size(chunk_size)\n    return _external_sort(lines, key, chunk_size, directory)\n\n\ndef _external_sort(lines, key, chunk_size, directory):\n    owned = []\n\n    def _new_path():\n        fd, path = tempfile.mkstemp(prefix=\"extsort-merge-\", dir=directory)\n        os.close(fd)\n        owned.append(path)\n        return path\n\n    def _adopt(path):\n        # Take ownership of a run produced by sorted_chunks by moving it to a\n        # file we own; the chunking stage's later cleanup then finds nothing.\n        new = _new_path()\n        os.replace(path, new)\n        return new\n\n    try:\n        runs = []\n        for path in sorted_chunks(lines, key, chunk_size, directory):\n            runs.append(_adopt(path))\n\n        # Multi-pass merging so at most MAX_OPEN_RUNS inputs are open at once.\n        while len(runs) > MAX_OPEN_RUNS:\n            nxt = []\n            for i in range(0, len(runs), MAX_OPEN_RUNS):\n                group = runs[i:i + MAX_OPEN_RUNS]\n                if len(group) == 1:\n                    nxt.append(group[0])\n                    continue\n                out = _new_path()\n                with open(out, \"w\", encoding=\"utf-8\", newline=\"\\n\") as handle:\n                    for item in _merge_runs(group):\n                        handle.write(json.dumps(list(item)))\n                        handle.write(\"\\n\")\n                for path in group:\n                    with suppress(OSError):\n                        os.remove(path)\n                nxt.append(out)\n            runs = nxt\n\n        for _key, _index, record in _merge_runs(runs):\n            yield record\n    finally:\n        # Clean up every owned file on exhaustion, exception or explicit close.\n        for path in owned:\n            with suppress(OSError):\n                os.remove(path)\n\n\ndef _read_run(path):\n    with open(path, \"r\", encoding=\"utf-8\") as handle:\n        for line in handle:\n            k, index, record = json.loads(line)\n            yield (k, index, record)\n\n\ndef _merge_runs(paths):\n    # Tuples compare on (key, global index); indices are unique, so records\n    # are never compared and equal keys keep global input order.\n    return heapq.merge(*(_read_run(path) for path in paths))\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697139-L1IQ09wRu3ANkbQ5DK5x",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "stumble_escalation",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1419,
+        "completion_tokens": 994,
+        "total_tokens": 2413,
+        "cost": 0.00606836,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00606836,
+          "upstream_inference_prompt_cost": 0.00169476,
+          "upstream_inference_completions_cost": 0.0043736
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 22,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.712,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "6287b048871998e1bb9095cdc19ec7a1c06e32aa6a7c0ae5162f2585ee17a584",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 105.299,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 1
+}

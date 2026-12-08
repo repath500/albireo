@@ -1,0 +1,66 @@
+{
+  "task": "resolver",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python resolver.py\ndef resolve(index, roots):\n    def apply(bounds, assigned, deps):\n        nb = dict(bounds)\n        for d, (lo, hi) in deps.items():\n            if d in nb:\n                l, h = nb[d]\n                lo = max(lo, l)\n                hi = min(hi, h)\n            if lo >= hi:\n                return None\n            nb[d] = (lo, hi)\n            if d in assigned:\n                if not (lo <= assigned[d] < hi):\n                    return None\n            else:\n                vers = index.get(d)\n                if not vers or not any(lo <= v < hi for v in vers):\n                    return None\n        return nb\n\n    assigned = {}\n    bounds = apply({}, assigned, roots)\n    if bounds is None:\n        raise ValueError(\"unsatisfiable\")\n    stack = []  # frames: [name, cands, i, prev_bounds]\n    while True:\n        pending = [n for n in bounds if n not in assigned]\n        if not pending:\n            return dict(assigned)\n        name = min(pending)\n        lo, hi = bounds[name]\n        cands = sorted((v for v in index[name] if lo <= v < hi), reverse=True)\n        stack.append([name, cands, 0, bounds])\n        while True:\n            if not stack:\n                raise ValueError(\"unsatisfiable\")\n            frame = stack[-1]\n            fname, fc, fi, prev = frame\n            assigned.pop(fname, None)\n            if fi >= len(fc):\n                stack.pop()\n                continue\n            frame[2] = fi + 1\n            v = fc[fi]\n            assigned[fname] = v\n            nb = apply(prev, assigned, index[fname][v])\n            if nb is None:\n                continue\n            bounds = nb\n            break\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796691012-XasSmOwUojpw4C9df3mE",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 800,
+        "completion_tokens": 1415,
+        "total_tokens": 2215,
+        "cost": 0.01575,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.01575,
+          "upstream_inference_prompt_cost": 0.0016,
+          "upstream_inference_completions_cost": 0.01415
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 823,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 11.599,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "def resolve(index, roots):\n    def apply(bounds, assigned, deps):\n        nb = dict(bounds)\n        for d, (lo, hi) in deps.items():\n            if d in nb:\n                l, h = nb[d]\n                lo = max(lo, l)\n                hi = min(hi, h)\n            if lo >= hi:\n                return None\n            nb[d] = (lo, hi)\n            if d in assigned:\n                if not (lo <= assigned[d] < hi):\n                    return None\n            else:\n                vers = index.get(d)\n                if not vers or not any(lo <= v < hi for v in vers):\n                    return None\n        return nb\n\n    assigned = {}\n    bounds = apply({}, assigned, roots)\n    if bounds is None:\n        raise ValueError(\"unsatisfiable\")\n    stack = []  # frames: [name, cands, i, prev_bounds]\n    while True:\n        pending = [n for n in bounds if n not in assigned]\n        if not pending:\n            return dict(assigned)\n        name = min(pending)\n        lo, hi = bounds[name]\n        cands = sorted((v for v in index[name] if lo <= v < hi), reverse=True)\n        stack.append([name, cands, 0, bounds])\n        while True:\n            if not stack:\n                raise ValueError(\"unsatisfiable\")\n            frame = stack[-1]\n            fname, fc, fi, prev = frame\n            assigned.pop(fname, None)\n            if fi >= len(fc):\n                stack.pop()\n                continue\n            frame[2] = fi + 1\n            v = fc[fi]\n            assigned[fname] = v\n            nb = apply(prev, assigned, index[fname][v])\n            if nb is None:\n                continue\n            bounds = nb\n            break\n"
+      },
+      "output_sha256": "5497b19e66fbac17ea4a0e2e9c5b18ab1c5f4bee30d278009ba2c8ed91a5dc66",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 11.931,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

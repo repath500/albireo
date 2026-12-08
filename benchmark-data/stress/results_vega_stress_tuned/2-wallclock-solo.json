@@ -1,0 +1,66 @@
+{
+  "task": "wallclock",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python wallclock.py\nfrom datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo\n\n_UTC = timezone.utc\n\n\ndef next_run(zone, after, weekdays, minutes):\n    if not isinstance(after, datetime) or after.tzinfo is None \\\n            or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n    try:\n        z = ZoneInfo(zone)\n    except Exception as e:\n        raise ValueError(\"invalid zone\") from e\n    try:\n        wd = set(weekdays)\n        mins = sorted(set(minutes))\n    except TypeError as e:\n        raise ValueError(\"invalid sets\") from e\n    if not wd or not mins:\n        raise ValueError(\"empty set\")\n    for w in wd:\n        if not isinstance(w, int) or not 0 <= w <= 6:\n            raise ValueError(\"invalid weekday\")\n    for m in mins:\n        if not isinstance(m, int) or not 0 <= m <= 1439:\n            raise ValueError(\"invalid minute\")\n\n    after_utc = after.astimezone(_UTC)\n    start = after_utc.astimezone(z).date() - timedelta(days=1)\n\n    best = None\n    found_at = None\n    for i in range(800):\n        d = start + timedelta(days=i)\n        if found_at is not None and i > found_at + 1:\n            break\n        if d.weekday() not in wd:\n            continue\n        for m in mins:\n            naive = datetime(d.year, d.month, d.day, m // 60, m % 60)\n            for fold in (0, 1):\n                w = naive.replace(tzinfo=z, fold=fold)\n                u = w.astimezone(_UTC)\n                if u.astimezone(z).replace(tzinfo=None) != naive:\n                    continue\n                if u > after_utc and (best is None or u < best):\n                    best = u\n                    if found_at is None:\n                        found_at = i\n    if best is None:\n        raise ValueError(\"no run found\")\n    return best\n```",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796694816-dnx0tsN7zZwIYv3SOFuq",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 816,
+        "completion_tokens": 1639,
+        "total_tokens": 2455,
+        "cost": 0.018022,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.018022,
+          "upstream_inference_prompt_cost": 0.001632,
+          "upstream_inference_completions_cost": 0.01639
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 962,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 11.98,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "from datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo\n\n_UTC = timezone.utc\n\n\ndef next_run(zone, after, weekdays, minutes):\n    if not isinstance(after, datetime) or after.tzinfo is None \\\n            or after.utcoffset() is None:\n        raise ValueError(\"after must be an aware datetime\")\n    try:\n        z = ZoneInfo(zone)\n    except Exception as e:\n        raise ValueError(\"invalid zone\") from e\n    try:\n        wd = set(weekdays)\n        mins = sorted(set(minutes))\n    except TypeError as e:\n        raise ValueError(\"invalid sets\") from e\n    if not wd or not mins:\n        raise ValueError(\"empty set\")\n    for w in wd:\n        if not isinstance(w, int) or not 0 <= w <= 6:\n            raise ValueError(\"invalid weekday\")\n    for m in mins:\n        if not isinstance(m, int) or not 0 <= m <= 1439:\n            raise ValueError(\"invalid minute\")\n\n    after_utc = after.astimezone(_UTC)\n    start = after_utc.astimezone(z).date() - timedelta(days=1)\n\n    best = None\n    found_at = None\n    for i in range(800):\n        d = start + timedelta(days=i)\n        if found_at is not None and i > found_at + 1:\n            break\n        if d.weekday() not in wd:\n            continue\n        for m in mins:\n            naive = datetime(d.year, d.month, d.day, m // 60, m % 60)\n            for fold in (0, 1):\n                w = naive.replace(tzinfo=z, fold=fold)\n                u = w.astimezone(_UTC)\n                if u.astimezone(z).replace(tzinfo=None) != naive:\n                    continue\n                if u > after_utc and (best is None or u < best):\n                    best = u\n                    if found_at is None:\n                        found_at = i\n    if best is None:\n        raise ValueError(\"no run found\")\n    return best\n"
+      },
+      "output_sha256": "756252a5f781e45bf91ae98ef8a4446e3ac34d3731f9521218e2967b4029810b",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 12.317,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

@@ -12,7 +12,7 @@ export interface RouteDecision {
   pairId: string;
   role: "lead" | "sidekick";
   model: string;
-  reason: "boundary_lead" | "boundary_sidekick" | "tool_continuation" | "stumble_escalation" | "sidekick_fallback";
+  reason: "boundary_lead" | "boundary_sidekick" | "tool_continuation" | "stumble_escalation" | "sidekick_fallback" | "sidekick_budget";
   effort: "low" | "medium" | "high";
 }
 
@@ -541,7 +541,10 @@ export async function handleGateway(
       ? bodyEffort
       : pair.defaultEffort) as "low" | "medium" | "high";
 
-  const initial = decideRoute(Array.isArray(body.messages) ? body.messages : [], pair, effort, pair.dial);
+  // x-albireo-dial overrides the pair's saved dial for this request (eco, balanced or max).
+  const hdrDial = req.headers.get("x-albireo-dial")?.toLowerCase();
+  const dial = hdrDial === "eco" || hdrDial === "balanced" || hdrDial === "max" ? hdrDial : pair.dial;
+  const initial = decideRoute(Array.isArray(body.messages) ? body.messages : [], pair, effort, dial);
 
   // 4. Forward upstream to OpenRouter (native Anthropic /v1/messages OR OpenAI /v1/chat/completions)
   const upstreamUrl = isAnthropic
@@ -565,6 +568,14 @@ export async function handleGateway(
   const wantStream = body.stream === true;
   const baseLog = { userId: keyRow.userId, keyId: keyRow.id };
   let decision = initial;
+  // A client cap below the Sidekick's minimum would only truncate it and pay twice; use the Lead.
+  if (decision.role === "sidekick") {
+    const min = sidekickPolicy(decision.model).minOutputTokens;
+    const cap = [body.max_tokens, body.max_completion_tokens].find((v) => typeof v === "number") as number | undefined;
+    if (min && cap !== undefined && cap < min) {
+      decision = { ...decision, role: "lead", model: pair.lead, reason: "sidekick_budget" };
+    }
+  }
   let fallback: string | null = null;
 
   let attempt = await callUpstream(
@@ -629,6 +640,7 @@ export async function handleGateway(
   outHeaders.set("x-albireo-model", decision.model);
   outHeaders.set("x-albireo-reason", decision.reason);
   outHeaders.set("x-albireo-effort", decision.effort);
+  outHeaders.set("x-albireo-dial", dial);
   if (fallback) outHeaders.set("x-albireo-fallback", fallback);
   if (retried) outHeaders.set("x-albireo-retry", retried);
 

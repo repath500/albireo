@@ -1,0 +1,66 @@
+{
+  "task": "singleflight",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\nimport asyncio\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        task = self._inflight.get(key)\n        if task is None:\n            async def run():\n                return await loader()\n\n            task = asyncio.get_running_loop().create_task(run())\n            self._inflight[key] = task\n            task.add_done_callback(lambda t, k=key: self._finish(k, t))\n        return await asyncio.shield(task)\n\n    def _finish(self, key, task):\n        current = self._inflight.get(key) is task\n        if current:\n            del self._inflight[key]\n        if task.cancelled():\n            return\n        exc = task.exception()  # marks exception as retrieved\n        if exc is None and current:\n            self._cache[key] = task.result()\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```\n\nI haven't run this or called the verifier.\n\n- **Shared loads:** The first `get` for a key starts the load in its own task. Later concurrent callers await that same task.\n- **Caller cancellation:** Each caller awaits the task through `asyncio.shield`, so cancelling a caller never cancels the shared load, even if it is the only waiter.\n- **Exceptions:** Every waiter gets the exception, and nothing is cached. A done-callback reads the exception on the task, so it is never left unobserved, even if every waiter was cancelled.\n- **Caching:** A successful result, including `None`, is cached only if its task is still the current in-flight entry for that key.\n- **Invalidation:** `invalidate` removes the cached value and the in-flight entry. Existing waiters still get their result. A stale completion sees that it is no longer the current entry, so it can't overwrite or clear a newer generation.\n- **Independent keys:** State is kept per key in two plain dicts, so keys don't affect each other.",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796694704-JTkUcPGaZtHKR5Q6ZFoc",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 789,
+        "completion_tokens": 1256,
+        "total_tokens": 2045,
+        "cost": 0.014138,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.014138,
+          "upstream_inference_prompt_cost": 0.001578,
+          "upstream_inference_completions_cost": 0.01256
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 584,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 9.58,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "import asyncio\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        task = self._inflight.get(key)\n        if task is None:\n            async def run():\n                return await loader()\n\n            task = asyncio.get_running_loop().create_task(run())\n            self._inflight[key] = task\n            task.add_done_callback(lambda t, k=key: self._finish(k, t))\n        return await asyncio.shield(task)\n\n    def _finish(self, key, task):\n        current = self._inflight.get(key) is task\n        if current:\n            del self._inflight[key]\n        if task.cancelled():\n            return\n        exc = task.exception()  # marks exception as retrieved\n        if exc is None and current:\n            self._cache[key] = task.result()\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "efba543f8ab71daf7d9200eb43bb6ac1ac5225f11e35faeb320261037d501277",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 9.926,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

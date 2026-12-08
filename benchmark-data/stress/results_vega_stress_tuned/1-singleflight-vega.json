@@ -1,0 +1,66 @@
+{
+  "task": "singleflight",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task):\n        self.task = task\n\n\ndef _observe(task):\n    if not task.cancelled():\n        task.exception()\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._entries = {}\n\n    @staticmethod\n    async def _run(loader):\n        return await loader()\n\n    def _drop_if_current(self, key, entry):\n        if self._entries.get(key) is entry:\n            del self._entries[key]\n\n    @staticmethod\n    def _failed(task):\n        return task.done() and (task.cancelled() or task.exception() is not None)\n\n    async def get(self, key, loader):\n        entry = self._entries.get(key)\n        if entry is not None and self._failed(entry.task):\n            self._drop_if_current(key, entry)\n            entry = None\n        if entry is None:\n            task = asyncio.ensure_future(self._run(loader))\n            entry = _Entry(task)\n            self._entries[key] = entry\n\n            def _done(t, key=key, entry=entry):\n                _observe(t)\n                if self._failed(t):\n                    self._drop_if_current(key, entry)\n\n            task.add_done_callback(_done)\n        task = entry.task\n        if task.done():\n            return task.result()\n        return await asyncio.shield(task)\n\n    async def invalidate(self, key):\n        self._entries.pop(key, None)\n```\n\nI haven't run this or called the verifier.",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796694835-isU0dp2sntuUkNH2qhlF",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "sidekick_fallback",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 789,
+        "completion_tokens": 1152,
+        "total_tokens": 1941,
+        "cost": 0.013098,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.013098,
+          "upstream_inference_prompt_cost": 0.001578,
+          "upstream_inference_completions_cost": 0.01152
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 665,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 129.457,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "import asyncio\n\n\nclass _Entry:\n    __slots__ = (\"task\",)\n\n    def __init__(self, task):\n        self.task = task\n\n\ndef _observe(task):\n    if not task.cancelled():\n        task.exception()\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._entries = {}\n\n    @staticmethod\n    async def _run(loader):\n        return await loader()\n\n    def _drop_if_current(self, key, entry):\n        if self._entries.get(key) is entry:\n            del self._entries[key]\n\n    @staticmethod\n    def _failed(task):\n        return task.done() and (task.cancelled() or task.exception() is not None)\n\n    async def get(self, key, loader):\n        entry = self._entries.get(key)\n        if entry is not None and self._failed(entry.task):\n            self._drop_if_current(key, entry)\n            entry = None\n        if entry is None:\n            task = asyncio.ensure_future(self._run(loader))\n            entry = _Entry(task)\n            self._entries[key] = entry\n\n            def _done(t, key=key, entry=entry):\n                _observe(t)\n                if self._failed(t):\n                    self._drop_if_current(key, entry)\n\n            task.add_done_callback(_done)\n        task = entry.task\n        if task.done():\n            return task.result()\n        return await asyncio.shield(task)\n\n    async def invalidate(self, key):\n        self._entries.pop(key, None)\n"
+      },
+      "output_sha256": "c84646507d456e2e00c267315f06bde8be07e309dfa1a65c4b1d09a5bb4b6140",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 129.796,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

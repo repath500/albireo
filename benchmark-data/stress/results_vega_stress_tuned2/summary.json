@@ -1,0 +1,927 @@
+{
+  "started_utc": "2026-12-08T01:58:28.378632+00:00",
+  "finished_utc": "2026-12-08T02:00:37.137462+00:00",
+  "gateway_site_commit": "e53afee241ef3cd549fde4a4b448dfc7900996dc",
+  "gateway": "Cloudflare Worker handler, run locally with stub D1 bindings",
+  "baseline": "anthropic/claude-sonnet-5.5",
+  "vega_models": [
+    "anthropic/claude-sonnet-5.5",
+    "qwen/qwen4-35b-a3b"
+  ],
+  "effort": "medium",
+  "dial": "balanced",
+  "cap": 24576,
+  "sandbox_seconds": 20,
+  "image": "python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016",
+  "rounds": 2,
+  "jobs": 4,
+  "seed": 801626,
+  "summary": {
+    "solo": {
+      "cases": 16,
+      "scored": 16,
+      "passed": 16,
+      "pass_at_1": 16,
+      "recovered_on_retry": 0,
+      "escalations": 0,
+      "escalation_recoveries": 0,
+      "calls": 16,
+      "sonnet_calls": 16,
+      "qwen_calls": 0,
+      "reached_output_limit": 0,
+      "prompt_tokens": 13938,
+      "completion_tokens": 30464,
+      "reasoning_tokens": 13456,
+      "cache_read_tokens": 0,
+      "upstream_cost_usd": 0.332516,
+      "cost_per_pass_usd": 0.02078225,
+      "median_task_seconds": 13.095
+    },
+    "vega": {
+      "cases": 16,
+      "scored": 16,
+      "passed": 16,
+      "pass_at_1": 16,
+      "recovered_on_retry": 0,
+      "escalations": 0,
+      "escalation_recoveries": 0,
+      "calls": 16,
+      "sonnet_calls": 16,
+      "qwen_calls": 0,
+      "reached_output_limit": 0,
+      "prompt_tokens": 13938,
+      "completion_tokens": 31478,
+      "reasoning_tokens": 14380,
+      "cache_read_tokens": 0,
+      "upstream_cost_usd": 0.342656,
+      "cost_per_pass_usd": 0.021416,
+      "median_task_seconds": 13.155
+    }
+  },
+  "cases": [
+    {
+      "task_id": "eventlog",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "eventlog",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "eventlog",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "eventlog",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "ledger",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "reconcile",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "resolver",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "singleflight",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "sorter",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wallclock",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 1,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 1,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 2,
+      "arm": "solo",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "solo"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    },
+    {
+      "task_id": "wire",
+      "repeat": 2,
+      "arm": "vega",
+      "passed": true,
+      "attempts": 1,
+      "route": [
+        "boundary_lead"
+      ],
+      "escalated": false,
+      "public": [
+        {
+          "count": 2,
+          "failures": [],
+          "passed_count": 2,
+          "verifier_exit_code": 0
+        }
+      ],
+      "hidden": [
+        {
+          "count": 3,
+          "failures": [],
+          "passed_count": 3,
+          "verifier_exit_code": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "task": "resolver",
+  "arm": "vega",
+  "repeat": 2,
+  "prompt_chars": 641,
+  "calls": [
+    {
+      "text": "```python resolver.py\nfrom __future__ import annotations\n\n\ndef resolve(\n    index: dict[str, dict[int, dict[str, tuple[int, int]]]],\n    roots: dict[str, tuple[int, int]],\n) -> dict[str, int]:\n    \"\"\"Resolve package versions according to the supplied index and roots.\n\n    The resolver performs deterministic backtracking:\n      * required but unassigned package names are considered in lexicographic order;\n      * available versions are tried in descending order;\n      * all encountered constraints on a package are intersected.\n    \"\"\"\n\n    versions_desc: dict[str, list[int]] = {\n        pkg: sorted(versions.keys(), reverse=True)\n        for pkg, versions in index.items()\n    }\n\n    constraints: dict[str, tuple[int, int]] = {}\n    assignments: dict[str, int] = {}\n    undo: list[tuple] = []\n\n    def add_constraint(dep: str, lo: int, hi: int) -> bool:\n        \"\"\"Intersect a new interval into dep's constraints.\n\n        Returns False if this immediately makes the current partial assignment\n        inconsistent or leaves dep with no available version.\n        \"\"\"\n        if lo >= hi:\n            return False\n\n        old = constraints.get(dep)\n        if old is None:\n            new_lo, new_hi = lo, hi\n        else:\n            new_lo = max(old[0], lo)\n            new_hi = min(old[1], hi)\n\n        if new_lo >= new_hi:\n            return False\n\n        assigned = assignments.get(dep)\n        if assigned is not None:\n            if not (new_lo <= assigned < new_hi):\n                return False\n        else:\n            candidates = versions_desc.get(dep)\n            if candidates is None:\n                return False\n            if not any(new_lo <= version < new_hi for version in candidates):\n                return False\n\n        if old is None:\n            undo.append((\"constraint\", dep, None))\n            constraints[dep] = (new_lo, new_hi)\n        elif old[0] != new_lo or old[1] != new_hi:\n            undo.append((\"constraint\", dep, old))\n            constraints[dep] = (new_lo, new_hi)\n\n        return True\n\n    # Install root constraints first.\n    for dep in sorted(roots):\n        lo, hi = roots[dep]\n        if not add_constraint(dep, lo, hi):\n            raise ValueError(\"unsatisfiable root constraints\")\n\n    def search() -> bool:\n        pkg: str | None = None\n        for name in constraints:\n            if name not in assignments:\n                if pkg is None or name < pkg:\n                    pkg = name\n\n        if pkg is None:\n            return True\n\n        candidates = versions_desc.get(pkg)\n        if candidates is None:\n            return False\n\n        lo, hi = constraints[pkg]\n\n        for version in candidates:\n            if not (lo <= version < hi):\n                continue\n\n            mark = len(undo)\n\n            assignments[pkg] = version\n            undo.append((\"assign\", pkg, None))\n\n            ok = True\n            for dep in sorted(index[pkg][version]):\n                dep_lo, dep_hi = index[pkg][version][dep]\n                if not add_constraint(dep, dep_lo, dep_hi):\n                    ok = False\n                    break\n\n            if ok and search():\n                return True\n\n            while len(undo) > mark:\n                entry = undo.pop()\n                if entry[0] == \"assign\":\n                    del assignments[entry[1]]\n                else:\n                    dep, old = entry[1], entry[2]\n                    if old is None:\n                        constraints.pop(dep, None)\n                    else:\n                        constraints[dep] = old\n\n        return False\n\n    if not search():\n        raise ValueError(\"no valid resolution\")\n\n    return dict(sorted(assignments.items()))\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697545-jEUo9VMpTfvIqfXUEEwk",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 357,
+        "completion_tokens": 14948,
+        "total_tokens": 15305,
+        "cost": 0.00749899,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00749899,
+          "upstream_inference_prompt_cost": 2.499e-05,
+          "upstream_inference_completions_cost": 0.007474
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 14120,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 69.651,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "resolver.py": "from __future__ import annotations\n\n\ndef resolve(\n    index: dict[str, dict[int, dict[str, tuple[int, int]]]],\n    roots: dict[str, tuple[int, int]],\n) -> dict[str, int]:\n    \"\"\"Resolve package versions according to the supplied index and roots.\n\n    The resolver performs deterministic backtracking:\n      * required but unassigned package names are considered in lexicographic order;\n      * available versions are tried in descending order;\n      * all encountered constraints on a package are intersected.\n    \"\"\"\n\n    versions_desc: dict[str, list[int]] = {\n        pkg: sorted(versions.keys(), reverse=True)\n        for pkg, versions in index.items()\n    }\n\n    constraints: dict[str, tuple[int, int]] = {}\n    assignments: dict[str, int] = {}\n    undo: list[tuple] = []\n\n    def add_constraint(dep: str, lo: int, hi: int) -> bool:\n        \"\"\"Intersect a new interval into dep's constraints.\n\n        Returns False if this immediately makes the current partial assignment\n        inconsistent or leaves dep with no available version.\n        \"\"\"\n        if lo >= hi:\n            return False\n\n        old = constraints.get(dep)\n        if old is None:\n            new_lo, new_hi = lo, hi\n        else:\n            new_lo = max(old[0], lo)\n            new_hi = min(old[1], hi)\n\n        if new_lo >= new_hi:\n            return False\n\n        assigned = assignments.get(dep)\n        if assigned is not None:\n            if not (new_lo <= assigned < new_hi):\n                return False\n        else:\n            candidates = versions_desc.get(dep)\n            if candidates is None:\n                return False\n            if not any(new_lo <= version < new_hi for version in candidates):\n                return False\n\n        if old is None:\n            undo.append((\"constraint\", dep, None))\n            constraints[dep] = (new_lo, new_hi)\n        elif old[0] != new_lo or old[1] != new_hi:\n            undo.append((\"constraint\", dep, old))\n            constraints[dep] = (new_lo, new_hi)\n\n        return True\n\n    # Install root constraints first.\n    for dep in sorted(roots):\n        lo, hi = roots[dep]\n        if not add_constraint(dep, lo, hi):\n            raise ValueError(\"unsatisfiable root constraints\")\n\n    def search() -> bool:\n        pkg: str | None = None\n        for name in constraints:\n            if name not in assignments:\n                if pkg is None or name < pkg:\n                    pkg = name\n\n        if pkg is None:\n            return True\n\n        candidates = versions_desc.get(pkg)\n        if candidates is None:\n            return False\n\n        lo, hi = constraints[pkg]\n\n        for version in candidates:\n            if not (lo <= version < hi):\n                continue\n\n            mark = len(undo)\n\n            assignments[pkg] = version\n            undo.append((\"assign\", pkg, None))\n\n            ok = True\n            for dep in sorted(index[pkg][version]):\n                dep_lo, dep_hi = index[pkg][version][dep]\n                if not add_constraint(dep, dep_lo, dep_hi):\n                    ok = False\n                    break\n\n            if ok and search():\n                return True\n\n            while len(undo) > mark:\n                entry = undo.pop()\n                if entry[0] == \"assign\":\n                    del assignments[entry[1]]\n                else:\n                    dep, old = entry[1], entry[2]\n                    if old is None:\n                        constraints.pop(dep, None)\n                    else:\n                        constraints[dep] = old\n\n        return False\n\n    if not search():\n        raise ValueError(\"no valid resolution\")\n\n    return dict(sorted(assignments.items()))\n"
+      },
+      "output_sha256": "39f618514e617853b0698dfae325eb451c4af9290aa7a4fda66e0ea9e07f848e",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 69.989,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

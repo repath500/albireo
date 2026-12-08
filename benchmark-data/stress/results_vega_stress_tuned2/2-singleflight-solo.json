@@ -1,0 +1,66 @@
+{
+  "task": "singleflight",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python singleflight.py\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\", \"task\")\n\n    def __init__(self, future):\n        self.future = future\n        self.task = None\n\n\ndef _observe(fut):\n    if not fut.cancelled():\n        fut.exception()\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n        self._tasks = set()\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            loop = asyncio.get_running_loop()\n            fut = loop.create_future()\n            fut.add_done_callback(_observe)\n            entry = _Entry(fut)\n            self._inflight[key] = entry\n            task = loop.create_task(self._run(key, entry, loader))\n            entry.task = task\n            self._tasks.add(task)\n            task.add_done_callback(self._tasks.discard)\n        # shield: cancelling this caller never cancels the shared load\n        return await asyncio.shield(entry.future)\n\n    async def _run(self, key, entry, loader):\n        fut = entry.future\n        try:\n            value = await loader()\n        except Exception as e:\n            self._finish(key, entry, False, None)\n            if not fut.done():\n                fut.set_exception(e)\n            return\n        except BaseException:\n            self._finish(key, entry, False, None)\n            if not fut.done():\n                fut.cancel()\n            raise\n        self._finish(key, entry, True, value)\n        if not fut.done():\n            fut.set_result(value)\n\n    def _finish(self, key, entry, ok, value):\n        # only the current generation may clear in-flight or write cache\n        if self._inflight.get(key) is entry:\n            del self._inflight[key]\n            if ok:\n                self._cache[key] = value\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n```\n\nI haven't run this or called the verifier.\n\n- **Sharing:** Concurrent `get` calls for a key share one task and one future. A cached value, including `None`, is returned straight away.\n- **Caller cancellation:** Each caller awaits the shared future through `asyncio.shield`. A cancelled caller never cancels the load, even if it was the only waiter.\n- **Exceptions:** A loader exception is set on the future, so every waiter sees it. It is not cached. A done-callback reads the exception, so it is never reported as unretrieved even if every waiter was cancelled.\n- **Invalidation:** `invalidate` drops the cached value and any in-flight entry for future callers. Old waiters still get their result.\n- **Stale completions:** When a load finishes, it clears the in-flight slot and writes the cache only if its entry is still the current one. A stale completion therefore can't touch a newer generation.\n- **Task safety:** Spawned tasks are held in a set so they aren't garbage-collected mid-run. The task catches loader exceptions itself, so none go unobserved.\n\nIf the task itself is cancelled, for example at loop shutdown, its waiters get `CancelledError`.",
+      "provider": "Claude Platform on AWS",
+      "generation_id": "gen-1796695121-5pDyLI2ndbQ3YkJXrJZs",
+      "response_model": "anthropic/claude-sonnet-5.5",
+      "model": "anthropic/claude-sonnet-5.5",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "end_turn",
+      "usage": {
+        "prompt_tokens": 789,
+        "completion_tokens": 1717,
+        "total_tokens": 2506,
+        "cost": 0.018748,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.018748,
+          "upstream_inference_prompt_cost": 0.001578,
+          "upstream_inference_completions_cost": 0.01717
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 665,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 12.36,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "import asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\", \"task\")\n\n    def __init__(self, future):\n        self.future = future\n        self.task = None\n\n\ndef _observe(fut):\n    if not fut.cancelled():\n        fut.exception()\n\n\nclass SingleFlight:\n    def __init__(self):\n        self._cache = {}\n        self._inflight = {}\n        self._tasks = set()\n\n    async def get(self, key, loader):\n        if key in self._cache:\n            return self._cache[key]\n        entry = self._inflight.get(key)\n        if entry is None:\n            loop = asyncio.get_running_loop()\n            fut = loop.create_future()\n            fut.add_done_callback(_observe)\n            entry = _Entry(fut)\n            self._inflight[key] = entry\n            task = loop.create_task(self._run(key, entry, loader))\n            entry.task = task\n            self._tasks.add(task)\n            task.add_done_callback(self._tasks.discard)\n        # shield: cancelling this caller never cancels the shared load\n        return await asyncio.shield(entry.future)\n\n    async def _run(self, key, entry, loader):\n        fut = entry.future\n        try:\n            value = await loader()\n        except Exception as e:\n            self._finish(key, entry, False, None)\n            if not fut.done():\n                fut.set_exception(e)\n            return\n        except BaseException:\n            self._finish(key, entry, False, None)\n            if not fut.done():\n                fut.cancel()\n            raise\n        self._finish(key, entry, True, value)\n        if not fut.done():\n            fut.set_result(value)\n\n    def _finish(self, key, entry, ok, value):\n        # only the current generation may clear in-flight or write cache\n        if self._inflight.get(key) is entry:\n            del self._inflight[key]\n            if ok:\n                self._cache[key] = value\n\n    async def invalidate(self, key):\n        self._cache.pop(key, None)\n        self._inflight.pop(key, None)\n"
+      },
+      "output_sha256": "0a948920e61c45bb5924fa76d6823db226ff2f2a39c064fc165c277006d919a8",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 12.712,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false
+}

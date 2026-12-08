@@ -1,0 +1,137 @@
+{
+  "task": "eventlog",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 1118,
+  "calls": [
+    {
+      "text": "```python\nstore.py\n```\n```python\n\"\"\"In-memory replay state for the event log.\"\"\"\n\nimport copy\n\n\ndef _canonical(value):\n    \"\"\"Canonical form for payload comparison.\n\n    Object key order is irrelevant, arrays are ordered, bools differ from\n    numbers, and equal int/float numbers compare equal.\n    \"\"\"\n    if isinstance(value, bool):\n        return (\"b\", value)\n    if isinstance(value, (int, float)):\n        return (\"n\", value)\n    if isinstance(value, dict):\n        return (\"d\", tuple(sorted((str(k), _canonical(v)) for k, v in value.items())))\n    if isinstance(value, (list, tuple)):\n        return (\"l\", tuple(_canonical(v) for v in value))\n    return (\"s\", value) if isinstance(value, str) else (\"o\", value)\n\n\ndef merge_patch(base, patch):\n    \"\"\"Apply RFC 7386-style JSON Merge Patch and return a new value.\"\"\"\n    if patch is None:\n        return None\n    if not isinstance(patch, dict):\n        return copy.deepcopy(patch)\n    result = dict(base) if isinstance(base, dict) else {}\n    for key, sub in patch.items():\n        if sub is None:\n            result.pop(key, None)\n        else:\n            result[key] = merge_patch(result.get(key), sub)\n    return result\n\n\nclass ReplayState:\n    \"\"\"Tracks per-entity sequence numbers, dedup, and current values.\"\"\"\n\n    def __init__(self):\n        self._seen = {}      # event_id -> canonical event key\n        self._seq = {}       # entity -> next expected seq\n        self._entities = {}  # entity -> current object\n\n    def apply(self, event):\n        event_id = event[\"event_id\"]\n        entity = event[\"entity\"]\n        seq = event[\"seq\"]\n        op = event[\"op\"]\n        has_value = \"value\" in event\n        payload = copy.deepcopy(event.get(\"value\"))\n\n        key = (entity, seq, op, has_value, _canonical(payload))\n\n        if event_id in self._seen:\n            if self._seen[event_id] != key:\n                raise ValueError(\n                    \"conflicting replay of event_id %r\" % (event_id,)\n                )\n            # Exact replay: ignored before sequence checking.\n            return\n\n        if op not in (\"put\", \"merge\", \"delete\"):\n            raise ValueError(\"unknown operation %r\" % (op,))\n\n        expected = self._seq.get(entity, 1)\n        if seq != expected:\n            raise ValueError(\n                \"entity %r expected seq %d, got %r\" % (entity, expected, seq)\n            )\n\n        # Only after all validation passes do we record the event.\n        self._seen[event_id] = key\n        self._seq[entity] = seq + 1\n\n        if op == \"put\":\n            self._entities[entity] = copy.deepcopy(payload)\n        elif op == \"merge\":\n            base = self._entities.get(entity)\n            if base is None:\n                base = {}\n            self._entities[entity] = merge_patch(base, payload)\n        else:  # delete\n            self._entities.pop(entity, None)\n\n    def snapshot(self):\n        return {name: copy.deepcopy(value) for name, value in self._entities.items()}\n```\n\n```python\neventlog.py\n```\n```python\n\"\"\"Replay an event stream into entity states.\"\"\"\n\nimport copy\n\nfrom store import ReplayState\n\n\ndef replay(events) -> dict:\n    \"\"\"Replay a one-shot iterable of event dicts and return entity states.\"\"\"\n    state = ReplayState()\n    for event in events:\n        # Copy immediately: the iterator may mutate the dict after yielding.\n        state.apply(copy.deepcopy(event))\n    return state.snapshot()\n```",
+      "provider": "Crusoe",
+      "generation_id": "gen-1796697624-7mTQRapyQ6c6cYdrKAPt",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 391,
+        "completion_tokens": 1606,
+        "total_tokens": 1997,
+        "cost": 0.00746788,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 128,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00746788,
+          "upstream_inference_prompt_cost": 0.00040148,
+          "upstream_inference_completions_cost": 0.0070664
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 826,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 11.666,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "210160461b5b21d74244ad61fd7ca0a49de39cfbf8efdbafbd0fd933e6d0a206",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nstore.py\n```\n\n```python\n\"\"\"In-memory replay state for the event log.\"\"\"\n\nimport copy\n\n\ndef _canonical(value):\n    \"\"\"Canonical form for payload comparison.\n\n    Object key order is irrelevant, arrays are ordered, bools differ from\n    numbers, and equal int/float numbers compare equal.\n    \"\"\"\n    if isinstance(value, bool):\n        return (\"b\", value)\n    if isinstance(value, (int, float)):\n        return (\"n\", value)\n    if isinstance(value, dict):\n        return (\"d\", tuple(sorted((str(k), _canonical(v)) for k, v in value.items())))\n    if isinstance(value, (list, tuple)):\n        return (\"l\", tuple(_canonical(v) for v in value))\n    return (\"s\", value) if isinstance(value, str) else (\"o\", value)\n\n\ndef merge_patch(base, patch):\n    \"\"\"Apply RFC 7386-style JSON Merge Patch and return a new value.\"\"\"\n    if patch is None:\n        return None\n    if not isinstance(patch, dict):\n        return copy.deepcopy(patch)\n    result = dict(base) if isinstance(base, dict) else {}\n    for key, sub in patch.items():\n        if sub is None:\n            result.pop(key, None)\n        else:\n            result[key] = merge_patch(result.get(key), sub)\n    return result\n\n\nclass ReplayState:\n    \"\"\"Tracks per-entity sequence numbers, dedup, and current values.\"\"\"\n\n    def __init__(self):\n        self._seen = {}      # event_id -> canonical event key\n        self._seq = {}       # entity -> next expected seq\n        self._entities = {}  # entity -> current object\n\n    def apply(self, event):\n        event_id = event[\"event_id\"]\n        entity = event[\"entity\"]\n        seq = event[\"seq\"]\n        op = event[\"op\"]\n        has_value = \"value\" in event\n        payload = copy.deepcopy(event.get(\"value\"))\n\n        key = (entity, seq, op, has_value, _canonical(payload))\n\n        if event_id in self._seen:\n            if self._seen[event_id] != key:\n                raise ValueError(\n                    \"conflicting replay of event_id %r\" % (event_id,)\n                )\n            # Exact replay: ignored before sequence checking.\n            return\n\n        if op not in (\"put\", \"merge\", \"delete\"):\n            raise ValueError(\"unknown operation %r\" % (op,))\n\n        expected = self._seq.get(entity, 1)\n        if seq != expected:\n            raise ValueError(\n                \"entity %r expected seq %d, got %r\" % (entity, expected, seq)\n            )\n\n        # Only after all validation passes do we record the event.\n        self._seen[event_id] = key\n        self._seq[entity] = seq + 1\n\n        if op == \"put\":\n            self._entities[entity] = copy.deepcopy(payload)\n        elif op == \"merge\":\n            base = self._entities.get(entity)\n            if base is None:\n                base = {}\n            self._entities[entity] = merge_patch(base, payload)\n        else:  # delete\n            self._entities.pop(entity, None)\n\n    def snapshot(self):\n        return {name: copy.deepcopy(value) for name, value in self._entities.items()}\n```\n\n```python\neventlog.py\n```\n\n```python\n\"\"\"Replay an event stream into entity states.\"\"\"\n\nimport copy\n\nfrom store import ReplayState\n\n\ndef replay(events) -> dict:\n    \"\"\"Replay a one-shot iterable of event dicts and return entity states.\"\"\"\n    state = ReplayState()\n    for event in events:\n        # Copy immediately: the iterator may mutate the dict after yielding.\n        state.apply(copy.deepcopy(event))\n    return state.snapshot()\n```",
+      "provider": "Crusoe",
+      "generation_id": "gen-1796697636-tF83U1ERXJeIYu88CTcC",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1211,
+        "completion_tokens": 789,
+        "total_tokens": 2000,
+        "cost": 0.00472924,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 384,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00472924,
+          "upstream_inference_prompt_cost": 0.00125764,
+          "upstream_inference_completions_cost": 0.0034716
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 9,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 3.945,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": null,
+      "output_sha256": "9a308bffc431fa6079e85dc5b81f76073d0c441172308800e9f904b7120fe59a",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "submission_format",
+            "exception": "Expected one named Python fence per requested file."
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 15.612,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

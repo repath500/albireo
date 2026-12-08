@@ -1,0 +1,67 @@
+{
+  "task": "wallclock",
+  "arm": "vega",
+  "repeat": 1,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\nfrom datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo\n\n\ndef _get_zone(zone):\n    if not isinstance(zone, str) or not zone:\n        raise ValueError(\"zone must be a non-empty IANA time zone name\")\n    try:\n        return ZoneInfo(zone)\n    except Exception as exc:\n        raise ValueError(f\"invalid time zone: {zone!r}\") from exc\n\n\ndef _validate_int_set(values, name, low, high):\n    if values is None:\n        raise ValueError(f\"{name} must not be empty\")\n\n    try:\n        items = list(values)\n    except TypeError as exc:\n        raise ValueError(f\"{name} must be an iterable of integers\") from exc\n\n    if not items:\n        raise ValueError(f\"{name} must not be empty\")\n\n    result = set()\n    for value in items:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain integers\")\n        if value < low or value > high:\n            raise ValueError(f\"{name} value out of range: {value}\")\n        result.add(value)\n\n    return result\n\n\ndef _candidate_instants(day, minute, tz):\n    hour, minute_in_hour = divmod(minute, 60)\n    naive = datetime(day.year, day.month, day.day, hour, minute_in_hour)\n\n    instants = []\n    for fold in (0, 1):\n        aware = naive.replace(tzinfo=tz, fold=fold)\n        try:\n            utc_instant = aware.astimezone(timezone.utc)\n        except Exception:\n            continue\n\n        back = utc_instant.astimezone(tz)\n        if (\n            back.year,\n            back.month,\n            back.day,\n            back.hour,\n            back.minute,\n            back.second,\n        ) != (\n            naive.year,\n            naive.month,\n            naive.day,\n            naive.hour,\n            naive.minute,\n            0,\n        ):\n            # This local wall time does not exist (e.g. during a spring-forward gap).\n            continue\n\n        if utc_instant not in instants:\n            instants.append(utc_instant)\n\n    return instants\n\n\ndef next_run(zone, after, weekdays, minutes):\n    tz = _get_zone(zone)\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be an aware datetime\")\n    if after.tzinfo is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    try:\n        offset = after.utcoffset()\n    except Exception as exc:\n        raise ValueError(\"after must be an aware datetime\") from exc\n    if offset is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    weekday_set = _validate_int_set(weekdays, \"weekdays\", 0, 6)\n    minute_list = sorted(_validate_int_set(minutes, \"minutes\", 0, 1439))\n\n    after_utc = after.astimezone(timezone.utc)\n    after_local = after_utc.astimezone(tz)\n\n    # The next matching local date is normally within one week.  Start a little\n    # earlier to handle local-date shifts around time-zone transitions and\n    # repeated wall times.\n    start_day = after_local.date() - timedelta(days=14)\n    span_days = 35\n\n    while True:\n        best = None\n\n        for day_offset in range(span_days):\n            day = start_day + timedelta(days=day_offset)\n            if day.weekday() not in weekday_set:\n                continue\n\n            for minute in minute_list:\n                for instant in _candidate_instants(day, minute, tz):\n                    if instant > after_utc and (best is None or instant < best):\n                        best = instant\n\n        if best is not None:\n            return best.astimezone(timezone.utc)\n\n        start_day += timedelta(days=span_days)\n```",
+      "provider": "Particle AI",
+      "generation_id": "gen-1796697739-XjO9kfUYtuyYGkaPtxvV",
+      "response_model": "particle-ai/particle-1",
+      "model": "particle-ai/particle-1",
+      "role": "sidekick",
+      "route": "boundary_sidekick",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 368,
+        "completion_tokens": 13037,
+        "total_tokens": 13405,
+        "cost": 0.00654426,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00654426,
+          "upstream_inference_prompt_cost": 2.576e-05,
+          "upstream_inference_completions_cost": 0.0065185
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 12175,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 51.77,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "wallclock.py": "from datetime import datetime, timedelta, timezone\nfrom zoneinfo import ZoneInfo\n\n\ndef _get_zone(zone):\n    if not isinstance(zone, str) or not zone:\n        raise ValueError(\"zone must be a non-empty IANA time zone name\")\n    try:\n        return ZoneInfo(zone)\n    except Exception as exc:\n        raise ValueError(f\"invalid time zone: {zone!r}\") from exc\n\n\ndef _validate_int_set(values, name, low, high):\n    if values is None:\n        raise ValueError(f\"{name} must not be empty\")\n\n    try:\n        items = list(values)\n    except TypeError as exc:\n        raise ValueError(f\"{name} must be an iterable of integers\") from exc\n\n    if not items:\n        raise ValueError(f\"{name} must not be empty\")\n\n    result = set()\n    for value in items:\n        if isinstance(value, bool) or not isinstance(value, int):\n            raise ValueError(f\"{name} must contain integers\")\n        if value < low or value > high:\n            raise ValueError(f\"{name} value out of range: {value}\")\n        result.add(value)\n\n    return result\n\n\ndef _candidate_instants(day, minute, tz):\n    hour, minute_in_hour = divmod(minute, 60)\n    naive = datetime(day.year, day.month, day.day, hour, minute_in_hour)\n\n    instants = []\n    for fold in (0, 1):\n        aware = naive.replace(tzinfo=tz, fold=fold)\n        try:\n            utc_instant = aware.astimezone(timezone.utc)\n        except Exception:\n            continue\n\n        back = utc_instant.astimezone(tz)\n        if (\n            back.year,\n            back.month,\n            back.day,\n            back.hour,\n            back.minute,\n            back.second,\n        ) != (\n            naive.year,\n            naive.month,\n            naive.day,\n            naive.hour,\n            naive.minute,\n            0,\n        ):\n            # This local wall time does not exist (e.g. during a spring-forward gap).\n            continue\n\n        if utc_instant not in instants:\n            instants.append(utc_instant)\n\n    return instants\n\n\ndef next_run(zone, after, weekdays, minutes):\n    tz = _get_zone(zone)\n\n    if not isinstance(after, datetime):\n        raise ValueError(\"after must be an aware datetime\")\n    if after.tzinfo is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    try:\n        offset = after.utcoffset()\n    except Exception as exc:\n        raise ValueError(\"after must be an aware datetime\") from exc\n    if offset is None:\n        raise ValueError(\"after must be an aware datetime\")\n\n    weekday_set = _validate_int_set(weekdays, \"weekdays\", 0, 6)\n    minute_list = sorted(_validate_int_set(minutes, \"minutes\", 0, 1439))\n\n    after_utc = after.astimezone(timezone.utc)\n    after_local = after_utc.astimezone(tz)\n\n    # The next matching local date is normally within one week.  Start a little\n    # earlier to handle local-date shifts around time-zone transitions and\n    # repeated wall times.\n    start_day = after_local.date() - timedelta(days=14)\n    span_days = 35\n\n    while True:\n        best = None\n\n        for day_offset in range(span_days):\n            day = start_day + timedelta(days=day_offset)\n            if day.weekday() not in weekday_set:\n                continue\n\n            for minute in minute_list:\n                for instant in _candidate_instants(day, minute, tz):\n                    if instant > after_utc and (best is None or instant < best):\n                        best = instant\n\n        if best is not None:\n            return best.astimezone(timezone.utc)\n\n        start_day += timedelta(days=span_days)\n"
+      },
+      "output_sha256": "4f91e8f7cab093d4c66fa3f71d5f7142dd40fc07dc8f1d636a7feb6a2ddf2d70",
+      "hidden": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 52.11,
+  "passed": true,
+  "pass_at_1": true,
+  "escalated": false,
+  "fallbacks": 0
+}

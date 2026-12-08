@@ -1,0 +1,157 @@
+{
+  "task": "wallclock",
+  "arm": "solo",
+  "repeat": 1,
+  "prompt_chars": 585,
+  "calls": [
+    {
+      "text": "```python\nwallclock.py\n```\nfrom datetime import datetime, timedelta, timezone\nimport zoneinfo\n\ndef _validate(zone, after, weekdays, minutes):\n    if not isinstance(minutes, set) or not minutes:\n        raise ValueError(\"minutes must be a non-empty set\")\n    if not isinstance(weekdays, set) or not weekdays:\n        raise ValueError(\"weekdays must be a non-empty set\")\n    for m in minutes:\n        if not isinstance(m, int) or isinstance(m, bool) or not (0 <= m <= 1439):\n            raise ValueError(\"invalid minute value\")\n    for w in weekdays:\n        if not isinstance(w, int) or isinstance(w, bool) or not (0 <= w <= 6):\n            raise ValueError(\"invalid weekday value\")\n    if not isinstance(after, datetime) or after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n    try:\n        tz = zoneinfo.ZoneInfo(zone)\n    except Exception as exc:\n        raise ValueError(f\"invalid time zone: {zone}\") from exc\n    return tz\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Earliest aware UTC datetime strictly after `after` matching the schedule.\n\n    weekdays: set of ints, Monday=0..Sunday=6.\n    minutes: set of ints, local minutes after midnight (0..1439).\n    Repeated local slots fire at both instants; nonexistent slots never fire.\n    \"\"\"\n    tz = _validate(zone, after, weekdays, minutes)\n    after_utc = after.astimezone(timezone.utc)\n\n    # Start from the local date of `after` (one day earlier for safety).\n    local_after = after.astimezone(tz)\n    day = local_after.date() - timedelta(days=1)\n    sorted_minutes = sorted(minutes)\n\n    best = None\n    # Iterate days; stop once a candidate is found and further days cannot\n    # possibly produce an earlier instant.\n    while True:\n        # Earliest possible instant for this local date.\n        day_start = datetime(day.year, day.month, day.day, tzinfo=tz, fold=0)\n        day_start_utc = day_start.astimezone(timezone.utc)\n        if best is not None and day_start_utc >= best:\n            break\n        if day.weekday() in weekdays:\n            for m in sorted_minutes:\n                local = datetime(day.year, day.month, day.day,\n                                 tzinfo=tz) + timedelta(minutes=m)\n                # fold must be set on construction to affect conversion.\n                h, rem = divmod(m, 60)\n                for fold in (0, 1):\n                    cand_local = datetime(day.year, day.month, day.day,\n                                         h, rem, tzinfo=tz, fold=fold)\n                    off = cand_local.utcoffset()\n                    cand_utc = (cand_local - off).astimezone(timezone.utc)\n                    if cand_utc <= after_utc:\n                        continue\n                    if best is None or cand_utc < best:\n                        best = cand_utc\n        day += timedelta(days=1)\n        # Safety bound: at most ~8 days of search beyond a found candidate.\n    return best\n```",
+      "provider": "Friendli",
+      "generation_id": "gen-1796697730-TBEFquXLcRIBKo13TrBs",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 288,
+        "completion_tokens": 1258,
+        "total_tokens": 1546,
+        "cost": 0.0059384,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0059384,
+          "upstream_inference_prompt_cost": 0.0004032,
+          "upstream_inference_completions_cost": 0.0055352
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 616,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 6.673,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_fold_order",
+            "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+          },
+          {
+            "case": "public_gap",
+            "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "wallclock.py": ""
+      },
+      "output_sha256": "41cec596ce1dc57cb078589603674a8c2b76a77eda957f705cd461e72f58d624",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_oracle",
+            "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+          },
+          {
+            "case": "hidden_strict_and_invalid",
+            "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python\nwallclock.py\n```\nfrom datetime import datetime, timedelta, timezone\nimport zoneinfo\n\ndef _validate(zone, after, weekdays, minutes):\n    if not isinstance(minutes, set) or not minutes:\n        raise ValueError(\"minutes must be a non-empty set\")\n    if not isinstance(weekdays, set) or not weekdays:\n        raise ValueError(\"weekdays must be a non-empty set\")\n    for m in minutes:\n        if not isinstance(m, int) or isinstance(m, bool) or not (0 <= m <= 1439):\n            raise ValueError(\"invalid minute value\")\n    for w in weekdays:\n        if not isinstance(w, int) or isinstance(w, bool) or not (0 <= w <= 6):\n            raise ValueError(\"invalid weekday value\")\n    if not isinstance(after, datetime) or after.tzinfo is None or after.utcoffset() is None:\n        raise ValueError(\"after must be timezone-aware\")\n    try:\n        tz = zoneinfo.ZoneInfo(zone)\n    except Exception as exc:\n        raise ValueError(f\"invalid time zone: {zone}\") from exc\n    return tz\n\ndef next_run(zone, after, weekdays, minutes):\n    \"\"\"Earliest aware UTC datetime strictly after `after` matching the schedule.\n\n    weekdays: set of ints, Monday=0..Sunday=6.\n    minutes: set of ints, local minutes after midnight (0..1439).\n    Repeated local slots fire at both instants; nonexistent slots never fire.\n    \"\"\"\n    tz = _validate(zone, after, weekdays, minutes)\n    after_utc = after.astimezone(timezone.utc)\n\n    local_after = after.astimezone(tz)\n    day = local_after.date() - timedelta(days=1)\n    sorted_minutes = sorted(minutes)\n\n    best = None\n    while True:\n        day_start = datetime(day.year, day.month, day.day, tzinfo=tz, fold=0)\n        day_start_utc = day_start.astimezone(timezone.utc)\n        if best is not None and day_start_utc >= best:\n            break\n        if day.weekday() in weekdays:\n            for m in sorted_minutes:\n                h, rem = divmod(m, 60)\n                for fold in (0, 1):\n                    cand_local = datetime(day.year, day.month, day.day,\n                                         h, rem, tzinfo=tz, fold=fold)\n                    off = cand_local.utcoffset()\n                    cand_utc = (cand_local - off).astimezone(timezone.utc)\n                    if cand_utc <= after_utc:\n                        continue\n                    if best is None or cand_utc < best:\n                        best = cand_utc\n        day += timedelta(days=1)",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697737-oxE52hfOlLbsGFo5xf9l",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 1047,
+        "completion_tokens": 559,
+        "total_tokens": 1606,
+        "cost": 0.00363356,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00363356,
+          "upstream_inference_prompt_cost": 0.00117396,
+          "upstream_inference_completions_cost": 0.0024596
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 0,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.266,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_fold_order",
+            "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+          },
+          {
+            "case": "public_gap",
+            "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "wallclock.py": ""
+      },
+      "output_sha256": "a0caeb488f5064441d6775f666ade80926086c0413835e88d2b23d037741027d",
+      "hidden": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "hidden_oracle",
+            "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+          },
+          {
+            "case": "hidden_strict_and_invalid",
+            "exception": "ImportError: cannot import name 'next_run' from 'wallclock' (/submission/wallclock.py)"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    }
+  ],
+  "runtime_seconds": 8.604,
+  "passed": false,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}

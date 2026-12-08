@@ -1,0 +1,143 @@
+{
+  "task": "singleflight",
+  "arm": "solo",
+  "repeat": 2,
+  "prompt_chars": 640,
+  "calls": [
+    {
+      "text": "```python\nsingleflight.py\n```python\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\", \"value\", \"done\")\n\n    def __init__(self) -> None:\n        self.future = asyncio.get_running_loop().create_future()\n        self.value = None\n        self.done = False\n\n\nclass SingleFlight:\n    def __init__(self) -> None:\n        self._entries: dict = {}\n\n    async def get(self, key, loader):\n        entry = self._entries.get(key)\n        if entry is not None:\n            if entry.done:\n                return entry.value\n            return await asyncio.shield(entry.future)\n\n        entry = _Entry()\n        self._entries[key] = entry\n        task = asyncio.get_running_loop().create_task(self._load(key, entry, loader))\n        # Ensure a spawned task's exception is never unobserved, even with\n        # no waiters left (e.g. after invalidation).\n        task.add_done_callback(self._observe)\n        return await asyncio.shield(entry.future)\n\n    async def invalidate(self, key) -> None:\n        self._entries.pop(key, None)\n\n    async def _load(self, key, entry, loader):\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            fut = entry.future\n            if not fut.done():\n                fut.set_exception(asyncio.CancelledError())\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            raise\n        except BaseException as exc:\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            entry.future.set_exception(exc)\n            return\n        if self._entries.get(key) is entry:\n            entry.value = value\n            entry.done = True\n        entry.future.set_result(value)\n\n    @staticmethod\n    def _observe(task: asyncio.Task) -> None:\n        if task.cancelled():\n            return\n        exc = task.exception()\n        # Exception already delivered to waiters via the future; retrieving\n        # it here marks it observed.\n        _ = exc\n```",
+      "provider": "Modal",
+      "generation_id": "gen-1796697532-thHCU20cp9oZqVJ0sZUs",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 288,
+        "completion_tokens": 836,
+        "total_tokens": 1124,
+        "cost": 0.0040816,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 0,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.0040816,
+          "upstream_inference_prompt_cost": 0.0004032,
+          "upstream_inference_completions_cost": 0.0036784
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 404,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 2.451,
+      "transport_retries": 0,
+      "attempt": 1,
+      "public": {
+        "count": 2,
+        "failures": [
+          {
+            "case": "public_fanout",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "public_invalidation",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "files": {
+        "singleflight.py": "```python\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\", \"value\", \"done\")\n\n    def __init__(self) -> None:\n        self.future = asyncio.get_running_loop().create_future()\n        self.value = None\n        self.done = False\n\n\nclass SingleFlight:\n    def __init__(self) -> None:\n        self._entries: dict = {}\n\n    async def get(self, key, loader):\n        entry = self._entries.get(key)\n        if entry is not None:\n            if entry.done:\n                return entry.value\n            return await asyncio.shield(entry.future)\n\n        entry = _Entry()\n        self._entries[key] = entry\n        task = asyncio.get_running_loop().create_task(self._load(key, entry, loader))\n        # Ensure a spawned task's exception is never unobserved, even with\n        # no waiters left (e.g. after invalidation).\n        task.add_done_callback(self._observe)\n        return await asyncio.shield(entry.future)\n\n    async def invalidate(self, key) -> None:\n        self._entries.pop(key, None)\n\n    async def _load(self, key, entry, loader):\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            fut = entry.future\n            if not fut.done():\n                fut.set_exception(asyncio.CancelledError())\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            raise\n        except BaseException as exc:\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            entry.future.set_exception(exc)\n            return\n        if self._entries.get(key) is entry:\n            entry.value = value\n            entry.done = True\n        entry.future.set_result(value)\n\n    @staticmethod\n    def _observe(task: asyncio.Task) -> None:\n        if task.cancelled():\n            return\n        exc = task.exception()\n        # Exception already delivered to waiters via the future; retrieving\n        # it here marks it observed.\n        _ = exc\n"
+      },
+      "output_sha256": "ba385b02a948e6f451033b262f977da0c06c9ba5145a67f3203e888e28411e66",
+      "hidden": {
+        "count": 3,
+        "failures": [
+          {
+            "case": "hidden_cancellation",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_fail_retry",
+            "exception": "SyntaxError: invalid syntax"
+          },
+          {
+            "case": "hidden_invalidation_chain",
+            "exception": "SyntaxError: invalid syntax"
+          }
+        ],
+        "passed_count": 0,
+        "verifier_exit_code": 1
+      },
+      "passed": false
+    },
+    {
+      "text": "```python singleflight.py\nimport asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\", \"value\", \"done\")\n\n    def __init__(self) -> None:\n        self.future = asyncio.get_running_loop().create_future()\n        self.value = None\n        self.done = False\n\n\nclass SingleFlight:\n    def __init__(self) -> None:\n        self._entries: dict = {}\n\n    async def get(self, key, loader):\n        entry = self._entries.get(key)\n        if entry is not None:\n            if entry.done:\n                return entry.value\n            return await asyncio.shield(entry.future)\n\n        entry = _Entry()\n        self._entries[key] = entry\n        task = asyncio.get_running_loop().create_task(self._load(key, entry, loader))\n        # Ensure a spawned task's exception is never unobserved, even with\n        # no waiters left (e.g. after invalidation).\n        task.add_done_callback(self._observe)\n        return await asyncio.shield(entry.future)\n\n    async def invalidate(self, key) -> None:\n        self._entries.pop(key, None)\n\n    async def _load(self, key, entry, loader):\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            fut = entry.future\n            if not fut.done():\n                fut.set_exception(asyncio.CancelledError())\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            raise\n        except BaseException as exc:\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            entry.future.set_exception(exc)\n            return\n        if self._entries.get(key) is entry:\n            entry.value = value\n            entry.done = True\n        entry.future.set_result(value)\n\n    @staticmethod\n    def _observe(task: asyncio.Task) -> None:\n        if not task.cancelled():\n            # Retrieving the exception marks it observed; it was already\n            # delivered to waiters via the entry future.\n            _ = task.exception()\n```",
+      "provider": "Inferact vLLM",
+      "generation_id": "gen-1796697534-UsiuhhyYJMlk6fcy4XX1",
+      "response_model": "z-ai/glm-5.4",
+      "model": "z-ai/glm-5.4",
+      "role": "lead",
+      "route": "solo",
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 778,
+        "completion_tokens": 572,
+        "total_tokens": 1350,
+        "cost": 0.00331416,
+        "is_byok": false,
+        "prompt_tokens_details": {
+          "cached_tokens": 256,
+          "cache_write_tokens": 0,
+          "audio_tokens": 0,
+          "video_tokens": 0
+        },
+        "cost_details": {
+          "upstream_inference_cost": 0.00331416,
+          "upstream_inference_prompt_cost": 0.00079736,
+          "upstream_inference_completions_cost": 0.0025168
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 147,
+          "image_tokens": 0,
+          "audio_tokens": 0
+        }
+      },
+      "latency_seconds": 1.586,
+      "transport_retries": 0,
+      "attempt": 2,
+      "public": {
+        "count": 2,
+        "failures": [],
+        "passed_count": 2,
+        "verifier_exit_code": 0
+      },
+      "files": {
+        "singleflight.py": "import asyncio\n\n\nclass _Entry:\n    __slots__ = (\"future\", \"value\", \"done\")\n\n    def __init__(self) -> None:\n        self.future = asyncio.get_running_loop().create_future()\n        self.value = None\n        self.done = False\n\n\nclass SingleFlight:\n    def __init__(self) -> None:\n        self._entries: dict = {}\n\n    async def get(self, key, loader):\n        entry = self._entries.get(key)\n        if entry is not None:\n            if entry.done:\n                return entry.value\n            return await asyncio.shield(entry.future)\n\n        entry = _Entry()\n        self._entries[key] = entry\n        task = asyncio.get_running_loop().create_task(self._load(key, entry, loader))\n        # Ensure a spawned task's exception is never unobserved, even with\n        # no waiters left (e.g. after invalidation).\n        task.add_done_callback(self._observe)\n        return await asyncio.shield(entry.future)\n\n    async def invalidate(self, key) -> None:\n        self._entries.pop(key, None)\n\n    async def _load(self, key, entry, loader):\n        try:\n            value = await loader()\n        except asyncio.CancelledError:\n            fut = entry.future\n            if not fut.done():\n                fut.set_exception(asyncio.CancelledError())\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            raise\n        except BaseException as exc:\n            if self._entries.get(key) is entry:\n                del self._entries[key]\n            entry.future.set_exception(exc)\n            return\n        if self._entries.get(key) is entry:\n            entry.value = value\n            entry.done = True\n        entry.future.set_result(value)\n\n    @staticmethod\n    def _observe(task: asyncio.Task) -> None:\n        if not task.cancelled():\n            # Retrieving the exception marks it observed; it was already\n            # delivered to waiters via the entry future.\n            _ = task.exception()\n"
+      },
+      "output_sha256": "190586148294c245c7a2f6c6e5c4dd8caca3290c588cde2132771cabd9bab001",
+      "hidden": {
+        "count": 3,
+        "failures": [],
+        "passed_count": 3,
+        "verifier_exit_code": 0
+      },
+      "passed": true
+    }
+  ],
+  "runtime_seconds": 4.716,
+  "passed": true,
+  "pass_at_1": false,
+  "escalated": false,
+  "fallbacks": 0
+}
