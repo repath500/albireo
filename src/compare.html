@@ -1,12 +1,21 @@
 <!doctype html>
 <html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
 <head>
-<title>Compare Albireo vs Devin Fusion, Copilot Fusion &amp; Sakana Fugu</title>
-<meta name="description" content="How Albireo compares to Devin Fusion, GitHub Copilot Fusion (HydraFusion), Sakana AI Fugu (Japan), and OpenRouter Auto.">
-<meta property="og:title" content="Albireo vs other Fusion models">
-<meta property="og:description" content="Albireo vs Devin Fusion, GitHub Copilot Fusion, Sakana Fugu (Japan), and OpenRouter.">
+<title>Compare Albireo vs Cursor Auto, OpenRouter Auto, Devin Fusion &amp; Copilot Fusion</title>
+<meta name="description" content="How Albireo compares to Cursor Auto, OpenRouter Auto, Devin Fusion, GitHub Copilot Fusion (HydraFusion), and Sakana AI Fugu.">
+<meta property="og:title" content="Albireo vs Cursor Auto, OpenRouter Auto &amp; Fusion models">
+<meta property="og:description" content="Why session-aware Lead + Sidekick routing beats Cursor Auto, OpenRouter Auto, and walled-garden fusion models.">
 {{HEAD}}
 <link rel="stylesheet" href="site.css">
+<style>
+  .cmp-table--auto .cmp-table__row { grid-template-columns: 168px 1.35fr 1fr 1fr; }
+  @media (max-width: 1023px) {
+    .cmp-table--auto .cmp-table__row { grid-template-columns: 1fr; }
+    .cmp-table--auto .cmp-table__row > :nth-child(2)::before { content: "Albireo Fusion: "; font-weight: 600; color: #1446b8; }
+    .cmp-table--auto .cmp-table__row > :nth-child(3)::before { content: "Cursor Auto: "; font-weight: 600; color: var(--muted); }
+    .cmp-table--auto .cmp-table__row > :nth-child(4)::before { content: "OpenRouter Auto: "; font-weight: 600; color: var(--muted); }
+  }
+</style>
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 </head>
 <body>
@@ -17,8 +26,8 @@
     <div class="wrap"><div class="hero-text">
       <div class="plans-head">
         <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>comparisons</p>
-        <h1 id="cmp-h">How Albireo compares to other Fusion models.</h1>
-        <p class="hero__lead">Multi-model fusion is the biggest shift in coding AI—from Cognition's Devin Fusion and GitHub's HydraFusion to Sakana AI's Fugu models in Japan. Here is how they differ, and why we built Albireo to be open, customizable, and yours to control.</p>
+        <h1 id="cmp-h">How Albireo compares to Auto routers &amp; Fusion models.</h1>
+        <p class="hero__lead">Multi-model routing is how coding AI gets fast and affordable—from Cursor Auto and OpenRouter Auto to Cognition's Devin Fusion, GitHub's HydraFusion, and Sakana AI's Fugu. Here is how they differ, and why Albireo is built specifically for multi-turn coding sessions you control.</p>
       </div>
     </div></div>
   </section>
@@ -27,7 +36,7 @@
     <div class="wrap">
       <div class="grid">
         <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Side by side</p>
-        <h2 class="span-8" id="matrix-h">Five fusion systems, one table.</h2>
+        <h2 class="span-8" id="matrix-h">Four fusion systems, one table.</h2>
       </div>
       <div class="cmp-table" role="table" aria-label="Comparison of fusion systems">
         <div class="cmp-table__row cmp-table__row--head" role="row">
@@ -83,6 +92,80 @@
     </div>
   </section>
 
+  <section class="section" id="auto-routers" aria-labelledby="auto-h">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Albireo vs. Cursor Auto &amp; OpenRouter Auto</p>
+        <h2 id="auto-h">Why session-aware Fusion beats generic Auto routers.</h2>
+        <p>Cursor Auto and OpenRouter Auto both promise automatic model selection. They work for one-off prompts, but multi-turn coding agents live or die on prompt caches, tool-loop continuity, and knowing when a model is actually stuck.</p>
+      </div>
+
+      <div class="cmp-table cmp-table--light cmp-table--auto" role="table" aria-label="Albireo Fusion vs Cursor Auto vs OpenRouter Auto">
+        <div class="cmp-table__row cmp-table__row--head" role="row">
+          <span role="columnheader">Dimension</span>
+          <span role="columnheader">Albireo Fusion</span>
+          <span role="columnheader">Cursor Auto</span>
+          <span role="columnheader">OpenRouter Auto</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">How it routes</span>
+          <span role="cell"><strong>Session &amp; progress aware</strong> — switches only at task boundaries, keeps routine tool continuations warm at 0 ms, and tracks edits, test failures, and stalls.</span>
+          <span role="cell"><strong>Editor-managed pool</strong> — selects a model based on Cursor's capacity, latency, and cost inside Cursor IDE.</span>
+          <span role="cell"><strong>Single-turn prompt classifier</strong> — scores each prompt in isolation without tracking tool loops or coding phase.</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Prompt cache survival</span>
+          <span role="cell"><strong>Cache-Catchup Guard</strong> — refuses a downgrade into a cold cache miss unless expected remaining savings beat the prefill cost; preserves Anthropic <code class="inline-code">cache_control</code> &amp; <code class="inline-code">thinking</code> blocks.</span>
+          <span role="cell">Managed internally inside Cursor only; unavailable to CLI agents or external harnesses.</span>
+          <span role="cell"><strong>None</strong> — swapping models between turns invalidates warm prefixes and forces full cold prefills on long repos.</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Stuck-agent recovery</span>
+          <span role="cell"><strong>Automatic escalation + Lead ownership</strong> — catches failing tests, edit loops, repeated reads, and zero-edit spins; keeps the Lead on its requested read until an edit lands.</span>
+          <span role="cell">Availability and rate-limit fallback; no configurable stumble escalation or Lead diagnosis handoff.</span>
+          <span role="cell">Provider uptime fallback only; blind to tool errors, non-zero exit codes, or spinning loops.</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Model visibility &amp; control</span>
+          <span role="cell"><strong>Zero black box</strong> — pick exact Lead + Sidekick (6 Stars, 13 single-lab Constellations, 15×15 <code class="inline-code">sky</code>), tune <code class="inline-code">eco / balanced / max</code>, inspect <code class="inline-code">x-albireo-model</code> &amp; <code class="inline-code">x-albireo-reason</code> every turn.</span>
+          <span role="cell"><strong>Opaque</strong> — hides which underlying model answered and offers no custom Lead/Sidekick pairing.</span>
+          <span role="cell"><strong>Opaque pool</strong> — no explicit Lead/Sidekick contract or coding-phase escalation dial.</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Works across tools</span>
+          <span role="cell"><strong>Every harness</strong> — Claude Code, Codex CLI, Cursor, Cline, OpenCode, Roo Code, Kilo Code, plus hosted Albireo Orbit.</span>
+          <span role="cell"><strong>Cursor IDE only</strong> — cannot be called from Claude Code, Codex CLI, CI, or custom agents.</span>
+          <span role="cell">OpenAI-compatible clients; no native Anthropic <code class="inline-code">/v1/messages</code> thinking/cache fidelity for Claude Code.</span>
+        </div>
+        <div class="cmp-table__row" role="row">
+          <span role="cell" class="cmp-k">Billing &amp; keys</span>
+          <span role="cell"><strong>Your choice</strong> — BYOK (0% markup), local Claude/ChatGPT plan via <code class="inline-code">albireo-connect</code>, prepaid credits, or €0 <code class="inline-code">albireo/free</code>.</span>
+          <span role="cell">Cursor subscription and Auto usage pool only.</span>
+          <span role="cell">OpenRouter credits only; no local subscription bridge.</span>
+        </div>
+      </div>
+
+      <div class="grid byo-cards" style="margin-top: var(--s-7);">
+        <article class="card span-6">
+          <h3>Why Albireo beats Cursor Auto</h3>
+          <ul class="checks">
+            <li><strong>Not locked to one editor:</strong> Use the same Lead + Sidekick pair in Claude Code, Codex CLI, Cursor, Cline, or CI—one config, one spend history.</li>
+            <li><strong>You know what ran:</strong> Cursor Auto won't tell you whether a subtle refactor ran on a frontier model or a budget fallback. Albireo logs the exact model, reason, cache hits, and cost on every turn.</li>
+            <li><strong>Diagnosis stays on the Lead:</strong> When a test fails or an agent loops, Albireo escalates to your chosen Lead and keeps it in charge through reading the file and writing the fix before handing back.</li>
+          </ul>
+        </article>
+        <article class="card span-6">
+          <h3>Why Albireo beats OpenRouter Auto</h3>
+          <ul class="checks">
+            <li><strong>Built for 30-turn agent sessions, not single Q&amp;A:</strong> OpenRouter Auto classifies one prompt at a time. Albireo understands tool calls, exit codes, repeated file reads, and edit loops.</li>
+            <li><strong>Protects warm prompt caches:</strong> On a 60K-token repo session, a blind model swap can cost more in cold prefill than it saves. Albireo's Cache-Catchup Guard mathematically blocks unprofitable downgrades.</li>
+            <li><strong>Explicit Lead + Sidekick contract:</strong> Pair any frontier Lead with any fast Sidekick (or keep data inside one lab via Constellations) instead of trusting an opaque general-purpose pool.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="fugu" aria-labelledby="fugu-h">
     <div class="wrap">
       <div class="grid">
@@ -127,8 +210,8 @@
           <p>Copilot Fusion hides which models run behind Standard / High / Max and only works inside GitHub Copilot. Albireo lets you pick <strong>exact pairs or single-lab Constellations</strong>, inspect every routed turn, and use your own keys or subscriptions.</p>
         </article>
         <article class="card span-4">
-          <h3>vs. OpenRouter Auto</h3>
-          <p>Generic routers swap models blindly per prompt, breaking prompt caches and hurting coding loops. Albireo keeps mechanical tool continuations sticky on the warm model, escalates on test failures/stumbles, and compacts context off the hot path.</p>
+          <h3>vs. Cursor Auto &amp; OpenRouter Auto</h3>
+          <p>Editor-locked or single-turn Auto routers hide which model ran and break warm prompt caches mid-loop. Albireo is session-aware, cache-guarded, and works across every coding harness. <a class="link" href="#auto-routers">See full breakdown</a></p>
         </article>
       </div>
       <p class="byo-link"><a class="link" href="models.html">Explore all 15 Leads &amp; 15 Sidekicks</a> · <a class="link" href="pricing.html#constellations">See all 13 Constellations</a> · <a class="link" href="orbit.html#compare">Compare Albireo Orbit vs. Grok Bot &amp; ChatGPT Dots</a></p>
