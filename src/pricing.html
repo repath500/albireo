@@ -88,12 +88,12 @@
         <div class="span-6 start-7">
           <form class="calc" data-calc onsubmit="return false">
             <div class="calc__pairs" role="radiogroup" aria-label="Pair">
-              <label><input type="radio" name="pair" value="mira">mira</label>
-              <label><input type="radio" name="pair" value="altair">altair</label>
-              <label><input type="radio" name="pair" value="vega" checked>vega</label>
-              <label><input type="radio" name="pair" value="deneb">deneb</label>
-              <label><input type="radio" name="pair" value="rigel">rigel</label>
-              <label><input type="radio" name="pair" value="sirius">sirius</label>
+              <label><input type="radio" name="pair" value="mira">{{t:mira}}mira</label>
+              <label><input type="radio" name="pair" value="altair">{{t:altair}}altair</label>
+              <label><input type="radio" name="pair" value="vega" checked>{{t:vega}}vega</label>
+              <label><input type="radio" name="pair" value="deneb">{{t:deneb}}deneb</label>
+              <label><input type="radio" name="pair" value="rigel">{{t:rigel}}rigel</label>
+              <label><input type="radio" name="pair" value="sirius">{{t:sirius}}sirius</label>
             </div>
             <div class="calc__field"><label for="c-in">Input tokens a month</label><output id="c-in-o">50M</output><input id="c-in" name="in" type="range" min="5" max="500" step="5" value="50"></div>
             <div class="calc__field"><label for="c-out">Output tokens a month</label><output id="c-out-o">10M</output><input id="c-out" name="out" type="range" min="1" max="100" step="1" value="10"></div>
@@ -142,13 +142,13 @@
       </div>
       <div class="rate-table" role="table" aria-label="Rates per pair">
         <div class="rate-table__row rate-table__row--head" role="row"><span role="columnheader">Pair</span><span role="columnheader">Lead</span><span role="columnheader">Sidekick</span><span role="columnheader">For</span><span role="columnheader">Saves</span><span role="columnheader">Input</span><span role="columnheader">Output</span></div>
-        <div class="rate-table__row" role="row"><span role="cell" class="id">mira</span><span role="cell" class="m">{{i:minimax-color}}MiniMax M4</span><span role="cell" class="m">{{p:thinkingmachines}}Inkling-2-Mini</span><span role="cell">Cheapest</span><span role="cell" class="sv">−65%</span><span role="cell" class="n">€0.25</span><span role="cell" class="n">€0.95</span></div>
-        <div class="rate-table__row" role="row"><span role="cell" class="id">altair</span><span role="cell" class="m">{{i:zai}}GLM 5.4</span><span role="cell" class="m">{{p:particle}}Particle-1</span><span role="cell">Fast and smart</span><span role="cell" class="sv">−57%</span><span role="cell" class="n">€0.40</span><span role="cell" class="n">€1.50</span></div>
-        <div class="rate-table__row" role="row"><span role="cell" class="id">vega</span><span role="cell" class="m">{{i:claude-color}}Sonnet 5.5</span><span role="cell" class="m">{{i:qwen-color}}Qwen4 35B</span><span role="cell">Everyday default</span><span role="cell" class="sv">−64%</span><span role="cell" class="n">€0.65</span><span role="cell" class="n">€3.10</span></div>
-        <div class="rate-table__row" role="row"><span role="cell" class="id">deneb</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Neon</span><span role="cell" class="m">{{p:thinkingmachines}}Inkling-2-Small</span><span role="cell">1M context, images</span><span role="cell" class="sv">−64%</span><span role="cell" class="n">€1.00</span><span role="cell" class="n">€4.65</span></div>
-        <div class="rate-table__row" role="row"><span role="cell" class="id">rigel</span><span role="cell" class="m">{{i:claude-color}}Opus 5.5</span><span role="cell" class="m">{{i:zai}}GLM 5.4</span><span role="cell">Top quality</span><span role="cell" class="sv">−51%</span><span role="cell" class="n">€1.95</span><span role="cell" class="n">€8.40</span></div>
-        <div class="rate-table__row" role="row"><span role="cell" class="id">sirius</span><span role="cell" class="m">{{i:claude-color}}Fable 5.2</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Neon</span><span role="cell">Strongest pair</span><span role="cell" class="sv">−37%</span><span role="cell" class="n">€4.35</span><span role="cell" class="n">€21.65</span></div>
-        <div class="rate-table__row" role="row"><span role="cell" class="id">sky</span><span role="cell">Any Lead</span><span role="cell">Any Sidekick</span><span role="cell">Custom pair</span><span role="cell" class="sv">·</span><span role="cell" class="n">Per model</span><span role="cell" class="n">Per model</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:mira}}mira</span><span role="cell" class="m">{{i:minimax-color}}MiniMax M4</span><span role="cell" class="m">{{p:thinkingmachines}}Inkling-2-Mini</span><span role="cell">Cheapest</span><span role="cell" class="sv">−65%</span><span role="cell" class="n">€0.25</span><span role="cell" class="n">€0.95</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:altair}}altair</span><span role="cell" class="m">{{i:zai}}GLM 5.4</span><span role="cell" class="m">{{p:particle}}Particle-1</span><span role="cell">Fast and smart</span><span role="cell" class="sv">−57%</span><span role="cell" class="n">€0.40</span><span role="cell" class="n">€1.50</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:vega}}vega</span><span role="cell" class="m">{{i:claude-color}}Sonnet 5.5</span><span role="cell" class="m">{{i:qwen-color}}Qwen4 35B</span><span role="cell">Everyday default</span><span role="cell" class="sv">−64%</span><span role="cell" class="n">€0.65</span><span role="cell" class="n">€3.10</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:deneb}}deneb</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Neon</span><span role="cell" class="m">{{p:thinkingmachines}}Inkling-2-Small</span><span role="cell">1M context, images</span><span role="cell" class="sv">−64%</span><span role="cell" class="n">€1.00</span><span role="cell" class="n">€4.65</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:rigel}}rigel</span><span role="cell" class="m">{{i:claude-color}}Opus 5.5</span><span role="cell" class="m">{{i:zai}}GLM 5.4</span><span role="cell">Top quality</span><span role="cell" class="sv">−51%</span><span role="cell" class="n">€1.95</span><span role="cell" class="n">€8.40</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:sirius}}sirius</span><span role="cell" class="m">{{i:claude-color}}Fable 5.2</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Neon</span><span role="cell">Strongest pair</span><span role="cell" class="sv">−37%</span><span role="cell" class="n">€4.35</span><span role="cell" class="n">€21.65</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:sky}}sky</span><span role="cell">Any Lead</span><span role="cell">Any Sidekick</span><span role="cell">Custom pair</span><span role="cell" class="sv">·</span><span role="cell" class="n">Per model</span><span role="cell" class="n">Per model</span></div>
       </div>
       <p class="t-small rates__how" id="reasoning">Every pair runs at low, medium or high reasoning, with no reasoning-off mode. Reasoning tokens bill as output at the pair's rate.</p>
     </div>

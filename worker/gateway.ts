@@ -17,8 +17,10 @@ export interface RouteDecision {
     | "boundary_lead"
     | "boundary_sidekick"
     | "exploration_lead"
+    | "lead_diagnosis"
     | "tool_continuation"
     | "stumble_escalation"
+    | "stall_escalation"
     | "spin_escalation"
     | "sidekick_fallback"
     | "sidekick_budget"
@@ -31,13 +33,17 @@ interface AuthCacheEntry {
   keyId: string;
   userId: string;
   openRouterKey: string | null;
+  plan: string;
   expiresAt: number;
 }
+const PAID_PLANS = new Set(["starter", "pro", "ultra"]);
 interface SessionAffinity {
   role: "lead" | "sidekick";
   model: string;
   approxTokens: number;
   warmUntil: number;
+  /** Remaining read-only diagnostic turns owned by an escalated Lead before handing back. */
+  leadDiagnosisRemaining?: number;
 }
 
 const AUTH_CACHE = new Map<string, AuthCacheEntry>();
@@ -211,6 +217,85 @@ function assistantCalledEdit(msg: Record<string, unknown>): boolean {
   return false;
 }
 
+function parseArgsObject(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === "object" && !Array.isArray(raw)) {
+    return raw as Record<string, unknown>;
+  }
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      return { input: raw };
+    }
+  }
+  return {};
+}
+
+function extractToolCalls(msg: Record<string, unknown>): Array<{ name: string; args: Record<string, unknown> }> {
+  if (msg.role !== "assistant") return [];
+  const out: Array<{ name: string; args: Record<string, unknown> }> = [];
+  if (Array.isArray(msg.tool_calls)) {
+    for (const tc of msg.tool_calls as Record<string, unknown>[]) {
+      const fn = tc?.function as Record<string, unknown> | undefined;
+      if (typeof fn?.name === "string" && fn.name) {
+        out.push({ name: fn.name, args: parseArgsObject(fn.arguments) });
+      }
+    }
+  }
+  if (Array.isArray(msg.content)) {
+    for (const b of msg.content as Record<string, unknown>[]) {
+      if (b && (b.type === "tool_use" || b.type === "server_tool_use") && typeof b.name === "string" && b.name) {
+        out.push({ name: b.name, args: parseArgsObject(b.input) });
+      }
+    }
+  }
+  return out;
+}
+
+function editTargetKey(args: Record<string, unknown>): string {
+  let path = "";
+  for (const k of ["file_path", "path", "filename", "target_file", "file"]) {
+    if (typeof args[k] === "string" && args[k]) {
+      path = args[k] as string;
+      break;
+    }
+  }
+  if (!path) return "";
+  let hunk = "";
+  for (const k of ["old_string", "old_str", "search"]) {
+    if (typeof args[k] === "string" && args[k]) {
+      hunk = (args[k] as string).trim().split("\n")[0].slice(0, 120);
+      break;
+    }
+  }
+  return `${path}\0${hunk}`;
+}
+
+function readTargetKey(name: string, args: Record<string, unknown>): string {
+  let target = "";
+  for (const k of ["file_path", "path", "filename", "target_file", "file", "pattern", "query", "glob", "url"]) {
+    if (typeof args[k] === "string" && args[k]) {
+      target = args[k] as string;
+      break;
+    }
+  }
+  if (!target) return "";
+  let span = "";
+  for (const k of ["offset", "start_line", "StartLine", "line_start", "limit", "end_line", "EndLine"]) {
+    if (args[k] !== undefined && args[k] !== null) {
+      span += `${k}=${String(args[k])};`;
+    }
+  }
+  return `${name.toLowerCase()}\0${target}\0${span}`;
+}
+
+export function leadDiagnosisBudget(dial: "eco" | "balanced" | "max"): number {
+  return dial === "max" ? 3 : dial === "eco" ? 1 : 2;
+}
+
 function isLeadBoundaryPrompt(
   promptText: string,
   isFirstTurn: boolean,
@@ -231,6 +316,7 @@ export function decideRoute(
   pair: { id: string; lead: string; sidekick: string },
   effort: "low" | "medium" | "high",
   dial: "eco" | "balanced" | "max" = "balanced",
+  prevSess?: Pick<SessionAffinity, "role" | "model" | "leadDiagnosisRemaining">,
 ): RouteDecision {
   const list = (Array.isArray(messages) ? messages : []).filter(
     (m): m is Record<string, unknown> => Boolean(m && typeof m === "object"),
@@ -243,7 +329,70 @@ export function decideRoute(
   const last = list[list.length - 1];
   const lastTool = isToolResultMessage(last, toolNames);
 
-  // 1. Stumble detection: look across recent 4 turns for tool errors.
+  // Locate the most recent human user prompt (skipping Anthropic tool_result user wrappers).
+  let lastHumanIdx = -1;
+  let humanCount = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].role === "user" && !isToolResultMessage(list[i], toolNames).isTool) {
+      lastHumanIdx = i;
+      humanCount++;
+    }
+  }
+
+  // Track edits and redundant reads within the current task slice.
+  const taskSlice = lastHumanIdx >= 0 ? list.slice(lastHumanIdx + 1) : list;
+  const recentEdits: string[] = [];
+  let readsSinceEdit: string[] = [];
+  let lastAssistantEdited = false;
+  for (const m of taskSlice) {
+    if (m.role !== "assistant") continue;
+    lastAssistantEdited = false;
+    for (const tc of extractToolCalls(m)) {
+      if (EDIT_TOOL_RE.test(tc.name)) {
+        lastAssistantEdited = true;
+        readsSinceEdit = [];
+        const ek = editTargetKey(tc.args);
+        if (ek) recentEdits.push(ek);
+      } else if (READ_ONLY_TOOL_RE.test(tc.name)) {
+        const rk = readTargetKey(tc.name, tc.args);
+        if (rk) readsSinceEdit.push(rk);
+      }
+    }
+  }
+
+  // 1a. Edit-loop detection (matching Go: >= 3 edits to the same file+hunk in last 8 edits).
+  const editCounts = new Map<string, number>();
+  let maxSameHunkEdits = 0;
+  for (const ek of recentEdits.slice(-8)) {
+    const c = (editCounts.get(ek) || 0) + 1;
+    editCounts.set(ek, c);
+    if (c > maxSameHunkEdits) maxSameHunkEdits = c;
+  }
+  if (maxSameHunkEdits >= 3) {
+    return { pairId: pair.id, role: "lead", model: pair.lead, reason: "stumble_escalation", effort };
+  }
+
+  // 1b. Redundant-read stall detection: reading the exact same file/range or query repeatedly
+  // without an intervening edit signals the agent is stuck.
+  const readCounts = new Map<string, number>();
+  let maxSameRead = 0;
+  for (const rk of readsSinceEdit) {
+    const c = (readCounts.get(rk) || 0) + 1;
+    readCounts.set(rk, c);
+    if (c > maxSameRead) maxSameRead = c;
+  }
+  let consecutiveSameRead = 0;
+  if (readsSinceEdit.length > 0) {
+    const tail = readsSinceEdit[readsSinceEdit.length - 1];
+    for (let i = readsSinceEdit.length - 1; i >= 0 && readsSinceEdit[i] === tail; i--) {
+      consecutiveSameRead++;
+    }
+  }
+  if (maxSameRead >= 3 || consecutiveSameRead >= 2) {
+    return { pairId: pair.id, role: "lead", model: pair.lead, reason: "stall_escalation", effort };
+  }
+
+  // 1c. Tool error stumble detection: look across recent 4 turns for tool errors.
   // Matches Go: Eco requires repeated errors (>= 2); Balanced/Max escalate on first hard error.
   let recentErrors = 0;
   for (const m of list.slice(-4)) {
@@ -254,19 +403,35 @@ export function decideRoute(
     return { pairId: pair.id, role: "lead", model: pair.lead, reason: "stumble_escalation", effort };
   }
 
-  // 2. Tool continuation: check Exploration-Phase Lead Stickiness & Spin Guard before handing to Sidekick.
+  // 2. Tool continuation: check Post-Escalation Lead Ownership, Exploration Stickiness & Spin Guard.
   if (lastTool.isTool) {
-    // Locate the most recent human user prompt (skipping Anthropic tool_result user wrappers).
-    let lastHumanIdx = -1;
-    let humanCount = 0;
-    for (let i = 0; i < list.length; i++) {
-      if (list[i].role === "user" && !isToolResultMessage(list[i], toolNames).isTool) {
-        lastHumanIdx = i;
-        humanCount++;
+    // 2a. Post-escalation Lead diagnosis ownership: if the Lead was escalated to diagnose a failure
+    // or stall and requested a read-only tool, keep the Lead in control so it actually sees the
+    // requested file instead of handing it back to the Sidekick.
+    if (
+      prevSess &&
+      prevSess.role === "lead" &&
+      (prevSess.leadDiagnosisRemaining ?? 0) > 0 &&
+      !lastAssistantEdited &&
+      lastTool.allReadOnly
+    ) {
+      return { pairId: pair.id, role: "lead", model: pair.lead, reason: "lead_diagnosis", effort };
+    }
+
+    // Stateless fallback for cold isolates: if the previous tool turn before this assistant read
+    // was a tool error (which escalated to the Lead on Balanced/Max), keep the Lead on the
+    // resulting read-only tool output so it finishes its diagnosis.
+    if (dial !== "eco" && !lastAssistantEdited && lastTool.allReadOnly) {
+      let idx = list.length - 1;
+      while (idx >= 0 && isToolResultMessage(list[idx], toolNames).isTool) idx--;
+      if (idx >= 0 && list[idx].role === "assistant") idx--;
+      if (idx >= 0 && isToolResultMessage(list[idx], toolNames).isError) {
+        return { pairId: pair.id, role: "lead", model: pair.lead, reason: "lead_diagnosis", effort };
       }
     }
+
     if (lastHumanIdx >= 0) {
-      const subSlice = list.slice(lastHumanIdx + 1);
+      const subSlice = taskSlice;
       const hasEdited = subSlice.some(assistantCalledEdit);
       let assistantTurns = 0;
       for (const m of subSlice) {
@@ -275,7 +440,7 @@ export function decideRoute(
       const humanPrompt = stripSystemReminders(extractText(list[lastHumanIdx].content));
       const startedOnLead = isLeadBoundaryPrompt(humanPrompt, humanCount <= 1, effort, dial);
 
-      // 2a. Exploration-phase Lead stickiness: when a hard task starts on the Lead and the Lead
+      // 2b. Exploration-phase Lead stickiness: when a hard task starts on the Lead and the Lead
       // has only run read/search tools so far (no edit yet), keep the Lead in control for up to
       // 2 exploration turns (4 on max) so the Lead actually sees the code before diagnosing/editing.
       const maxExploreTurns = dial === "max" ? 4 : dial === "balanced" ? 2 : 0;
@@ -283,9 +448,17 @@ export function decideRoute(
         return { pairId: pair.id, role: "lead", model: pair.lead, reason: "exploration_lead", effort };
       }
 
-      // 2b. Spin guard: if the agent has been looping for many tool turns without finishing,
-      // escalate periodically back to the Lead (every 5th turn on balanced, 7th on eco, 3rd on max).
+      // 2c. Progress-aware spin guard: escalate early when exploration runs with zero edits
+      // (4 turns on balanced, 3 on max, 6 on eco), or periodically on long loops (every 5th/3rd/7th).
+      const zeroEditLimit = dial === "max" ? 3 : dial === "balanced" ? 4 : 6;
       const spinInterval = dial === "max" ? 3 : dial === "balanced" ? 5 : 7;
+      if (
+        !hasEdited &&
+        assistantTurns >= zeroEditLimit &&
+        (assistantTurns === zeroEditLimit || (assistantTurns - zeroEditLimit) % spinInterval === 0)
+      ) {
+        return { pairId: pair.id, role: "lead", model: pair.lead, reason: "spin_escalation", effort };
+      }
       if (assistantTurns >= spinInterval && assistantTurns % spinInterval === 0) {
         return { pairId: pair.id, role: "lead", model: pair.lead, reason: "spin_escalation", effort };
       }
@@ -296,8 +469,7 @@ export function decideRoute(
   // 3. New user prompt boundary tuned by Eco / Balanced / Max dial.
   // Strip Claude Code <system-reminder> blocks and count only real human user turns (not tool_result wrappers).
   const promptText = stripSystemReminders(extractText(last.content));
-  const humanUserTurns = list.filter((m) => m.role === "user" && !isToolResultMessage(m, toolNames).isTool).length;
-  const isFirstTurn = humanUserTurns <= 1;
+  const isFirstTurn = humanCount <= 1;
   if (isLeadBoundaryPrompt(promptText, isFirstTurn, effort, dial)) {
     return { pairId: pair.id, role: "lead", model: pair.lead, reason: "boundary_lead", effort };
   }
@@ -315,7 +487,7 @@ function extractApiKey(req: Request): string | null {
   return xKey ? xKey.trim() : null;
 }
 
-async function resolvePairForUser(
+export async function resolvePairForUser(
   env: GatewayEnv,
   userId: string,
   requestedModel: string,
@@ -776,23 +948,27 @@ export async function handleGateway(
   let keyId: string;
   let userId: string;
   let userOpenRouterKey: string | null = null;
+  let userPlan = "free";
 
   if (cachedAuth) {
     keyId = cachedAuth.keyId;
     userId = cachedAuth.userId;
     userOpenRouterKey = cachedAuth.openRouterKey;
+    userPlan = cachedAuth.plan;
   } else {
     const joined = await env.DB.prepare(
-      `SELECT k.id AS keyId, k.userId AS userId, p.ciphertext AS ciphertext, p.iv AS iv
+      `SELECT k.id AS keyId, k.userId AS userId, p.ciphertext AS ciphertext, p.iv AS iv, up.plan AS plan
        FROM api_key k
        LEFT JOIN provider_key p ON p.userId = k.userId AND p.provider = 'openrouter'
+       LEFT JOIN user_plan up ON up.userId = k.userId
        WHERE k.hash = ? AND k.revokedAt IS NULL`,
-    ).bind(keyHash).first<{ keyId: string; userId: string; ciphertext: string | null; iv: string | null }>();
+    ).bind(keyHash).first<{ keyId: string; userId: string; ciphertext: string | null; iv: string | null; plan?: string | null }>();
     if (!joined) {
       return json({ error: { message: "Invalid or revoked Albireo API key", type: "authentication_error" } }, 401);
     }
     keyId = joined.keyId;
     userId = joined.userId;
+    userPlan = joined.plan || "free";
     let userOrKey: string | null = null;
     if (joined.ciphertext && joined.iv) {
       try {
@@ -805,6 +981,7 @@ export async function handleGateway(
       keyId,
       userId,
       openRouterKey: userOrKey,
+      plan: userPlan,
       expiresAt: nowMs + AUTH_CACHE_TTL_MS,
     });
     userOpenRouterKey = userOrKey;
@@ -836,7 +1013,7 @@ export async function handleGateway(
   // Free pairs (albireo/free*) may use the platform key; paid pairs require the user's BYOK key
   // (or the Postgres credit ledger on the Go gateway).
   const isFreePair = pair.id === "albireo/free" || pair.id.startsWith("albireo/free-");
-  const allowPlatform = isFreePair || env.ALLOW_PLATFORM_KEY_PAID === "1";
+  const allowPlatform = isFreePair || PAID_PLANS.has(userPlan) || env.ALLOW_PLATFORM_KEY_PAID === "1";
   const openRouterKey = userOpenRouterKey ?? (allowPlatform ? env.OPENROUTER_API_KEY ?? null : null);
   if (!openRouterKey) {
     if (!userOpenRouterKey && !allowPlatform) {
@@ -880,10 +1057,9 @@ export async function handleGateway(
   const hdrDial = req.headers.get("x-albireo-dial")?.toLowerCase();
   const dial = hdrDial === "eco" || hdrDial === "balanced" || hdrDial === "max" ? hdrDial : pair.dial;
   const msgsArr = Array.isArray(body.messages) ? body.messages : [];
-  const initial = decideRoute(msgsArr, pair, requestedEffort, dial);
 
-  // 3b. Session-sticky Cache-Catchup Guard: honor explicit client session IDs (metadata.user_id,
-  // prompt_cache_key, user) and strip <system-reminder> boilerplate to avoid cross-session collisions.
+  // 3b. Session-sticky Cache-Catchup Guard & Lead Diagnosis Ownership: honor explicit client
+  // session IDs (metadata.user_id, prompt_cache_key, user) and strip <system-reminder> boilerplate.
   const metaUserId =
     body.metadata && typeof body.metadata === "object" && typeof (body.metadata as Record<string, unknown>).user_id === "string"
       ? String((body.metadata as Record<string, unknown>).user_id)
@@ -901,6 +1077,7 @@ export async function handleGateway(
     : `${userId}:${pair.id}:${extractText(body.system)}:${stripSystemReminders(extractText(firstUser?.content)).slice(0, 240)}`;
   const sessionKey = await sha256Hex(sessSeed);
   const prevSess = SESSION_CACHE.get(sessionKey);
+  const initial = decideRoute(msgsArr, pair, requestedEffort, dial, prevSess);
   const approxPromptTokens = Math.round(
     (JSON.stringify(msgsArr).length +
       (body.system ? JSON.stringify(body.system).length : 0) +
@@ -1023,13 +1200,24 @@ export async function handleGateway(
   }
   const upstreamRes = attempt.res;
 
-  // Record warm session cache affinity on successful responses (5-min TTL).
+  // Record warm session cache affinity and Lead diagnosis ownership on successful responses (5-min TTL).
   if (upstreamRes.ok) {
+    let nextLeadDiag = 0;
+    if (
+      decision.reason === "stumble_escalation" ||
+      decision.reason === "spin_escalation" ||
+      decision.reason === "stall_escalation"
+    ) {
+      nextLeadDiag = leadDiagnosisBudget(dial);
+    } else if (decision.reason === "lead_diagnosis") {
+      nextLeadDiag = Math.max(0, (prevSess?.leadDiagnosisRemaining ?? 1) - 1);
+    }
     lruSet(SESSION_CACHE, sessionKey, {
       role: decision.role,
       model: decision.model,
       approxTokens: approxPromptTokens,
       warmUntil: Date.now() + SESSION_CACHE_TTL_MS,
+      leadDiagnosisRemaining: nextLeadDiag,
     });
   }
 
@@ -1087,14 +1275,18 @@ export async function runAccountTest(
   const pkRow = await env.DB.prepare(
     `SELECT ciphertext, iv FROM provider_key WHERE userId = ? AND provider = 'openrouter'`,
   ).bind(userId).first<{ ciphertext: string; iv: string }>();
+  const planRow = await env.DB.prepare(
+    `SELECT plan FROM user_plan WHERE userId = ?`,
+  ).bind(userId).first<{ plan: string }>();
 
   const pair = await resolvePairForUser(env, userId, pairId || "albireo/free");
   if (!pair) return json({ error: "bad_pair", message: "Unknown pair." }, 400);
 
   const isFreePair = pair.id === "albireo/free" || pair.id.startsWith("albireo/free-");
+  const hasPaidPlan = PAID_PLANS.has(planRow?.plan || "free");
   const openRouterKey = pkRow
     ? await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${userId}:openrouter`)
-    : isFreePair || env.ALLOW_PLATFORM_KEY_PAID === "1"
+    : isFreePair || hasPaidPlan || env.ALLOW_PLATFORM_KEY_PAID === "1"
       ? env.OPENROUTER_API_KEY || ""
       : "";
   if (!openRouterKey) {

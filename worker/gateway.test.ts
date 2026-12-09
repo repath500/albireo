@@ -143,13 +143,102 @@ test("exploration-phase Lead stickiness keeps Lead through initial reads on hard
   assert.equal(t3.reason, "tool_continuation");
 });
 
-test("spin guard escalates periodically back to Lead after 5 consecutive tool turns on balanced", () => {
+test("spin guard escalates early on zero-edit exploration (4 turns) and periodically (5 turns) on balanced", () => {
   const msgs: unknown[] = [{ role: "user", content: "fix bug" }];
-  for (let i = 1; i <= 5; i++) {
-    msgs.push({ role: "assistant", tool_calls: [{ id: `c${i}`, type: "function", function: { name: "read_file", arguments: "{}" } }] });
-    msgs.push({ role: "tool", tool_call_id: `c${i}`, content: "file content" });
+  for (let i = 1; i <= 4; i++) {
+    msgs.push({
+      role: "assistant",
+      tool_calls: [{ id: `c${i}`, type: "function", function: { name: "read_file", arguments: JSON.stringify({ path: `f${i}.ts` }) } }],
+    });
+    msgs.push({ role: "tool", tool_call_id: `c${i}`, content: `file ${i}` });
   }
   const d = decideRoute(msgs, VEGA, "medium", "balanced");
   assert.equal(d.role, "lead");
   assert.equal(d.reason, "spin_escalation");
+});
+
+test("post-escalation Lead diagnosis ownership keeps Lead on its requested read_file, then hands off after edit", () => {
+  const DENEB = { id: "albireo/deneb", lead: "google/gemini-4-neon", sidekick: "thinkingmachines/inkling-2-small" };
+  // Replay of the historical Requests failure:
+  // Turn 7 failed a test -> Turn 8 escalated to Lead, Lead called read_file -> Turn 9 must stay on Lead (lead_diagnosis).
+  const turn9Msgs = [
+    { role: "user", content: "fix cookie domain matching" },
+    { role: "assistant", tool_calls: [{ id: "c1", type: "function", function: { name: "bash", arguments: "{\"cmd\":\"pytest\"}" } }] },
+    { role: "tool", tool_call_id: "c1", content: "1 failed, exit code 1" },
+    { role: "assistant", tool_calls: [{ id: "c2", type: "function", function: { name: "read_file", arguments: "{\"path\":\"requests/cookies.py\"}" } }] },
+    { role: "tool", tool_call_id: "c2", content: "def merge_cookies(...):" },
+  ];
+  const dStateful = decideRoute(turn9Msgs, DENEB, "medium", "balanced", {
+    role: "lead",
+    model: DENEB.lead,
+    leadDiagnosisRemaining: 2,
+  });
+  assert.equal(dStateful.role, "lead");
+  assert.equal(dStateful.reason, "lead_diagnosis");
+
+  // Even without warm isolate state, stateless fallback detects error -> Lead read -> read_result.
+  const dStateless = decideRoute(turn9Msgs, DENEB, "medium", "balanced");
+  assert.equal(dStateless.role, "lead");
+  assert.equal(dStateless.reason, "lead_diagnosis");
+
+  // Once the Lead calls edit_file, turn 10 hands off to Sidekick cleanly.
+  const turn10Msgs = [
+    ...turn9Msgs,
+    { role: "assistant", tool_calls: [{ id: "c3", type: "function", function: { name: "edit_file", arguments: "{\"path\":\"requests/cookies.py\",\"old_string\":\"a\"}" } }] },
+    { role: "tool", tool_call_id: "c3", content: "Updated requests/cookies.py" },
+  ];
+  const dAfterEdit = decideRoute(turn10Msgs, DENEB, "medium", "balanced", {
+    role: "lead",
+    model: DENEB.lead,
+    leadDiagnosisRemaining: 1,
+  });
+  assert.equal(dAfterEdit.role, "sidekick");
+  assert.equal(dAfterEdit.reason, "tool_continuation");
+});
+
+test("redundant reads trigger stall_escalation while paginated reads do not", () => {
+  const dup = decideRoute(
+    [
+      { role: "user", content: "fix bug" },
+      { role: "assistant", tool_calls: [{ id: "c1", type: "function", function: { name: "read_file", arguments: "{\"path\":\"a.py\",\"start_line\":1}" } }] },
+      { role: "tool", tool_call_id: "c1", content: "line 1" },
+      { role: "assistant", tool_calls: [{ id: "c2", type: "function", function: { name: "read_file", arguments: "{\"path\":\"a.py\",\"start_line\":1}" } }] },
+      { role: "tool", tool_call_id: "c2", content: "line 1" },
+    ],
+    VEGA,
+    "medium",
+    "balanced",
+  );
+  assert.equal(dup.role, "lead");
+  assert.equal(dup.reason, "stall_escalation");
+
+  const paged = decideRoute(
+    [
+      { role: "user", content: "fix bug" },
+      { role: "assistant", tool_calls: [{ id: "c1", type: "function", function: { name: "read_file", arguments: "{\"path\":\"a.py\",\"start_line\":1}" } }] },
+      { role: "tool", tool_call_id: "c1", content: "line 1" },
+      { role: "assistant", tool_calls: [{ id: "c2", type: "function", function: { name: "read_file", arguments: "{\"path\":\"a.py\",\"start_line\":100}" } }] },
+      { role: "tool", tool_call_id: "c2", content: "line 100" },
+    ],
+    VEGA,
+    "medium",
+    "balanced",
+  );
+  assert.equal(paged.role, "sidekick");
+  assert.equal(paged.reason, "tool_continuation");
+});
+
+test("edit loop (3 edits to same file+hunk) triggers stumble_escalation in Worker", () => {
+  const edit = (id: string) => [
+    { role: "assistant", tool_calls: [{ id, type: "function", function: { name: "edit_file", arguments: "{\"path\":\"a.go\",\"old_string\":\"func A() {\"}" } }] },
+    { role: "tool", tool_call_id: id, content: "ok" },
+  ];
+  const d = decideRoute(
+    [{ role: "user", content: "fix a.go" }, ...edit("e1"), ...edit("e2"), ...edit("e3")],
+    VEGA,
+    "medium",
+    "balanced",
+  );
+  assert.equal(d.role, "lead");
+  assert.equal(d.reason, "stumble_escalation");
 });

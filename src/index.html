@@ -66,6 +66,77 @@
     </div></div>
   </section>
 
+  <section class="section used-by" id="used-by" aria-labelledby="used-by-h">
+    <div class="wrap">
+      <div class="used-by__head">
+        <div class="section-head">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Used by</p>
+          <h2 id="used-by-h">Teams shipping with Albireo. <span class="muted">And what they send through it.</span></h2>
+        </div>
+        <div class="used-by__ctl" data-carousel-ctl hidden>
+          <span class="used-by__count" aria-live="polite"><b data-carousel-at>1</b> / <span data-carousel-of>3</span></span>
+          <button class="used-by__btn" type="button" data-carousel-prev aria-label="Previous team"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+          <button class="used-by__btn" type="button" data-carousel-next aria-label="Next team"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+        </div>
+      </div>
+      <ul class="used-by__rail" data-carousel tabindex="0" aria-label="Teams using Albireo">
+        <li class="used-by__card">
+          <a class="used-by__who" href="https://leemergroup.com" target="_blank" rel="noopener">
+            <span class="used-by__logo used-by__logo--light"><img src="img/users/leemer.svg" alt="" width="40" height="23"></span>
+            <span><b>Leemer Group</b><span class="used-by__url">leemergroup.com ↗</span></span>
+          </a>
+          <p class="used-by__what">Independent AI studio in Waterford, Ireland</p>
+          <p class="used-by__how">Runs its client builds through Albireo. The Lead plans each change and reviews the diff; the Sidekick reads the repo, makes the edits and runs the tests across their web and software work.</p>
+          <ul class="used-by__tags"><li>Claude Code</li><li>Client builds</li></ul>
+        </li>
+        <li class="used-by__card">
+          <a class="used-by__who" href="https://critique.sh" target="_blank" rel="noopener">
+            <span class="used-by__logo"><img src="img/users/critique.svg" alt="" width="48" height="48"></span>
+            <span><b>Critique.sh</b><span class="used-by__url">critique.sh ↗</span></span>
+          </a>
+          <p class="used-by__what">Independent code review for agent-written changes</p>
+          <p class="used-by__how">Critique Code, their agentic harness, points at Albireo’s OpenAI-compatible endpoint. The Sidekick drafts the fix, then Critique’s own review checks it before anything is committed.</p>
+          <ul class="used-by__tags"><li>OpenAI-compatible API</li><li>Pre-commit review</li></ul>
+        </li>
+        <li class="used-by__card">
+          <a class="used-by__who" href="https://tryfounder2.com" target="_blank" rel="noopener">
+            <span class="used-by__logo"><img src="img/users/founder2.svg" alt="" width="48" height="48"></span>
+            <span><b>Founder2</b><span class="used-by__url">tryfounder2.com ↗</span></span>
+          </a>
+          <p class="used-by__what">AI co-founder workspace for SaaS founders</p>
+          <p class="used-by__how">Founder2’s agent VM sends its coding tasks through Albireo, so a change the founder approves arrives as one Lead-reviewed diff, with the model and cost of every turn logged.</p>
+          <ul class="used-by__tags"><li>Agent VM</li><li>Per-turn cost log</li></ul>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="overview" aria-labelledby="overview-h">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>What Albireo is</p>
+        <h2 id="overview-h">One API for paired coding models. <span class="muted">Frontier judgment at Sidekick cost.</span></h2>
+      </div>
+      <div class="grid steps">
+        <article class="card span-4">
+          <span class="step-num">01</span>
+          <h3>What Albireo is</h3>
+          <p>A drop-in model router and hosted workspace that pairs a frontier Lead model with a fast Sidekick behind one OpenAI and Anthropic endpoint — ready for Claude Code, Codex CLI, Cursor, and any coding harness.</p>
+        </article>
+        <article class="card span-4">
+          <span class="step-num">02</span>
+          <h3>What we specialize in</h3>
+          <p>Multi-turn repository work: reading codebases, planning changes, applying bounded edits, and running tests. Our router keeps prompt caches warm, catches stalled loops early, and gives the Lead ownership when diagnosis matters.</p>
+        </article>
+        <article class="card span-4">
+          <span class="step-num">03</span>
+          <h3>Why use Albireo</h3>
+          <p>Cut token spend by up to 65% without dropping to a weaker single model. Every turn logs which model ran and what it cost, your own plans and API keys stay yours, and a free tier lets you test live routing at €0.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="workspace" aria-labelledby="workspace-h">
     <div class="wrap">
       <div class="grid">
@@ -236,7 +307,7 @@
         </div>
         <div class="frame frame--split frame--paper frame--observatory span-6 start-7">
           <div class="free-card ui" role="img" aria-label="The current free pairs: Nemotron 3 Ultra with Particle-1, Nemotron 3 Ultra with Recursive Flint 1.1, and Nemotron 3.5 Super VL with Gemma 4 31B">
-            <div class="free-card__head"><span class="free-card__model">model: "albireo/free"</span><span class="free-card__key">{{i:openrouter}} sk-or-v1-••••</span></div>
+            <div class="free-card__head"><span class="free-card__model">{{t:free}}model: "albireo/free"</span><span class="free-card__key">{{i:openrouter}} sk-or-v1-••••</span></div>
             <ul class="free-pairs">
               <li><span class="free-pairs__name">Default</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{p:particle}}Particle-1</span><span class="free-pairs__for">Everyday coding</span></li>
               <li><span class="free-pairs__name">Agent</span><span class="free-pairs__m">{{i:nvidia-color}}Nemotron 3 Ultra</span><span class="free-pairs__plus">+</span><span class="free-pairs__m">{{p:recursive}}Flint 1.1</span><span class="free-pairs__for">Long tool loops</span></li>
@@ -256,12 +327,12 @@
           <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Pricing</p>
           <h2 id="tiers-h">Six paid pairs, priced per token. <span class="muted">Or pick your own.</span></h2>
           <ul class="rows tiers">
-            <li><span class="rows__name">mira</span><p><span class="pair-ic">{{i:minimax-color}}{{p:thinkingmachines}}</span>MiniMax M4 + Inkling-2-Mini</p><span class="save">−65%</span><span class="rows__value">€0.25 / €0.95</span></li>
-            <li><span class="rows__name">altair</span><p><span class="pair-ic">{{i:zai}}{{p:particle}}</span>GLM 5.4 + Particle-1</p><span class="save">−57%</span><span class="rows__value">€0.40 / €1.50</span></li>
-            <li><span class="rows__name">vega</span><p><span class="pair-ic">{{i:claude-color}}{{i:qwen-color}}</span>Sonnet 5.5 + Qwen4 35B</p><span class="save">−64%</span><span class="rows__value">€0.65 / €3.10</span></li>
-            <li><span class="rows__name">deneb</span><p><span class="pair-ic">{{i:gemini-color}}{{p:thinkingmachines}}</span>Gemini 4 Neon + Inkling-2-Small</p><span class="save">−64%</span><span class="rows__value">€1.00 / €4.65</span></li>
-            <li><span class="rows__name">rigel</span><p><span class="pair-ic">{{i:claude-color}}{{i:zai}}</span>Opus 5.5 + GLM 5.4</p><span class="save">−51%</span><span class="rows__value">€1.95 / €8.40</span></li>
-            <li><span class="rows__name">sirius</span><p><span class="pair-ic">{{i:claude-color}}{{i:gemini-color}}</span>Fable 5.2 + Gemini 4 Neon</p><span class="save">−37%</span><span class="rows__value">€4.35 / €21.65</span></li>
+            <li><span class="rows__name">{{t:mira}}mira</span><p><span class="pair-ic">{{i:minimax-color}}{{p:thinkingmachines}}</span>MiniMax M4 + Inkling-2-Mini</p><span class="save">−65%</span><span class="rows__value">€0.25 / €0.95</span></li>
+            <li><span class="rows__name">{{t:altair}}altair</span><p><span class="pair-ic">{{i:zai}}{{p:particle}}</span>GLM 5.4 + Particle-1</p><span class="save">−57%</span><span class="rows__value">€0.40 / €1.50</span></li>
+            <li><span class="rows__name">{{t:vega}}vega</span><p><span class="pair-ic">{{i:claude-color}}{{i:qwen-color}}</span>Sonnet 5.5 + Qwen4 35B</p><span class="save">−64%</span><span class="rows__value">€0.65 / €3.10</span></li>
+            <li><span class="rows__name">{{t:deneb}}deneb</span><p><span class="pair-ic">{{i:gemini-color}}{{p:thinkingmachines}}</span>Gemini 4 Neon + Inkling-2-Small</p><span class="save">−64%</span><span class="rows__value">€1.00 / €4.65</span></li>
+            <li><span class="rows__name">{{t:rigel}}rigel</span><p><span class="pair-ic">{{i:claude-color}}{{i:zai}}</span>Opus 5.5 + GLM 5.4</p><span class="save">−51%</span><span class="rows__value">€1.95 / €8.40</span></li>
+            <li><span class="rows__name">{{t:sirius}}sirius</span><p><span class="pair-ic">{{i:claude-color}}{{i:gemini-color}}</span>Fable 5.2 + Gemini 4 Neon</p><span class="save">−37%</span><span class="rows__value">€4.35 / €21.65</span></li>
           </ul>
           <p class="t-small tiers__note">Euros per million tokens, input / output. Savings against the Lead model alone, at a 70/30 Sidekick split. <a class="link" href="pricing.html">See the plans</a></p>
         </div>
@@ -288,7 +359,7 @@
         </div>
         <div class="frame frame--split frame--chart span-6 start-7">
           <div class="source-card ui" role="img" aria-label="The Lead slot on vega tries your Claude plan first, then your Anthropic key, then Albireo credits">
-            <div class="source-card__head"><span class="pair-ic">{{i:claude-color}}</span><b>Lead slot · Sonnet 5.5</b><span class="ui-chip">vega</span></div>
+            <div class="source-card__head"><span class="pair-ic">{{i:claude-color}}</span><b>Lead slot · Sonnet 5.5</b><span class="ui-chip">{{t:vega}}vega</span></div>
             <ol class="sources">
               <li class="is-on"><span class="sources__n">1</span><span class="sources__ic">{{i:claudecode-color}}</span><span><b>Your Claude plan</b><em>albireo-connect · on this Mac</em></span><span class="sources__st">In use</span></li>
               <li><span class="sources__n">2</span><span class="sources__ic">{{i:anthropic}}</span><span><b>Your Anthropic key</b><em>sk-ant-••••, if the plan caps</em></span><span class="sources__st">Next</span></li>

@@ -21,6 +21,13 @@ def icon(name):
     svg = re.sub(r'\s(width|height|style)="[^"]*"', "", svg, count=3)
     return svg.replace("<svg ", '<svg class="lobe" aria-hidden="true" focusable="false" ', 1)
 
+def tier(name):
+    """Inline a Fusion tier icon from img/tiers/ so currentColor and --tier-* vars apply."""
+    svg = (root / "img/tiers" / f"{name}.svg").read_text().strip()
+    svg = re.sub(r"<title>.*?</title>", "", svg)
+    svg = re.sub(r'\s(role|aria-label)="[^"]*"', "", svg)
+    return svg.replace("<svg ", f'<svg class="tier-ic tier-ic--{name}" aria-hidden="true" focusable="false" ', 1)
+
 def expand(html, page):
     html = html.replace("{{HEAD}}", part["head"]).replace("{{NAV}}", part["nav"])
     m = re.search(r"<!--CLOSE h=\"(.*?)\" p=\"(.*?)\"-->", html)
@@ -32,6 +39,7 @@ def expand(html, page):
     cur = "blog" if page.startswith("blog") else page
     html = re.sub(r"\{\{cur:(\w+)\}\}", lambda k: 'aria-current="page"' if k.group(1) == cur and page != "index" else "", html)
     html = re.sub(r"\{\{i:([\w-]+)\}\}", lambda k: icon(k.group(1)), html)
+    html = re.sub(r"\{\{t:([\w-]+)\}\}", lambda k: tier(k.group(1)), html)
     html = re.sub(r"\{\{p:([\w-]+)\}\}", lambda k: f'<img class="lobe lobe--img" src="assets/lobe/{k.group(1)}.png" alt="" aria-hidden="true">', html)
     html = re.sub(r"\{\{m:(\w)\}\}", lambda k: f'<span class="mono-ic" aria-hidden="true">{k.group(1)}</span>', html)
     html = html.replace("{{CONTACT}}", CONTACT)
@@ -44,7 +52,7 @@ out.mkdir(exist_ok=True)
 for d in ("assets", "img", "benchmark-data"):
     shutil.rmtree(out / d, ignore_errors=True)
     shutil.copytree(root / d, out / d)
-for f in ("favicon.svg", "site.css", "site.js", "account.js"):
+for f in ("favicon.svg", "site.css", "site.js", "account.js", "workspace-app.js"):
     if (root / f).exists():
         shutil.copy2(root / f, out / f)
 for f in sorted(src.glob("*.html")):
