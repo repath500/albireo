@@ -12,7 +12,7 @@ parallel branches can't both create the same `000N_`.
 | 0004 | `0004_usage_detail.sql` | main | applied |
 | 0005 | `0005_cache_metrics.sql` | main | applied |
 | 0006 | `0006_user_plans.sql` | plans/BYOK-gate work (separate session, not yet committed) | **reserved** |
-| 0007 | `0007_orbit.sql` | Orbit control plane (`orbit/control-plane`) | reserved |
+| 0007 | `0007_orbit.sql` | Orbit control plane (`orbit/control-plane`) | committed, not applied |
 | 0008 | `0008_telemetry.sql` | gateway telemetry (`orbit/telemetry`) | committed, not applied |
 
 Rules

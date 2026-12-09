@@ -1,9 +1,11 @@
 // Albireo Fusion Gateway: /v1/models, /v1/chat/completions (OpenAI), and /v1/messages (Anthropic / Claude Code).
-import { EFFORTS, PAIRS, resolvePairKey, sidekickPolicy, supportsExplicitCacheControl } from "./catalog";
+import { EFFORTS, PAIRS, findSkyModel, resolvePairKey, sidekickPolicy, supportsExplicitCacheControl } from "./catalog";
 import {
   absorbSseLine, computeTelemetry, emptyUsage, parseBaselineEnv, routeHeader, TELEMETRY_EXPOSE_HEADERS,
   telemetryHeaders, telemetrySseComment, usageFromRaw, type CallTelemetry, type UpstreamUsage,
 } from "./telemetry";
+import { chargeOrbitUsage, incrementOrbitMira, orbitSpendableBalance } from "./orbit/db";
+import { isMiraPair } from "./orbit/types";
 
 export interface GatewayEnv {
   DB: D1Database;
@@ -36,6 +38,7 @@ interface AuthCacheEntry {
   keyId: string;
   userId: string;
   openRouterKey: string | null;
+  vmId: string | null;
   expiresAt: number;
 }
 interface SessionAffinity {
@@ -368,6 +371,9 @@ async function resolvePairForUser(
 interface UsageEntry {
   userId: string;
   keyId: string | null;
+  orbitVmId?: string | null;
+  orbitHigher?: boolean;
+  orbitEstimateUsd?: number;
   pair: string;
   role: string;
   model: string;
@@ -400,6 +406,22 @@ function telemetryFor(env: GatewayEnv, entry: UsageEntry): CallTelemetry {
 }
 
 async function logUsage(env: GatewayEnv, entry: UsageEntry) {
+  const measuredCost = typeof entry.costUsd === "number" && Number.isFinite(entry.costUsd) ? entry.costUsd : 0;
+  const chargeCost = measuredCost > 0
+    ? measuredCost
+    : entry.orbitHigher && entry.status >= 200 && entry.status < 300
+      ? entry.orbitEstimateUsd ?? 0
+      : 0;
+  if (entry.orbitHigher && chargeCost > 0) {
+    try {
+      const settled = await chargeOrbitUsage(env.DB, entry.userId, chargeCost);
+      if (settled.uncoveredUsd > 0) {
+        console.error("orbit allowance race left uncovered upstream cost", { userId: entry.userId, uncoveredUsd: settled.uncoveredUsd });
+      }
+    } catch (err) {
+      console.error("orbit usage charge failed", err);
+    }
+  }
   try {
     const t = entry.telemetry ?? telemetryFor(env, entry);
     await env.DB.prepare(
@@ -684,6 +706,26 @@ export function handleModels(): Response {
   return json({ object: "list", data });
 }
 
+/* ---------- Orbit VM-key cost estimate ---------- */
+// Conservative upper-bound estimate used only as a preflight gate. Actual upstream cost is
+// settled from the provider response after the call; cached prompts and shorter outputs cost less.
+export function estimateOrbitCostUsd(body: Record<string, unknown>, decision: RouteDecision): number {
+  const price = findSkyModel(decision.model);
+  const inputUsd = price?.inputUsd ?? 10;
+  const outputUsd = price?.outputUsd ?? 40;
+  const promptBytes =
+    JSON.stringify(body.messages ?? []).length +
+    (body.system ? JSON.stringify(body.system).length : 0) +
+    (body.tools ? JSON.stringify(body.tools).length : 0);
+  // Two bytes/token deliberately overestimates prompt tokens (normal prose is closer to four).
+  const promptTokens = Math.ceil(promptBytes / 2);
+  const explicitCap = [body.max_tokens, body.max_completion_tokens]
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b)[0];
+  const outputTokens = explicitCap ?? (decision.role === "sidekick" ? sidekickPolicy(decision.model).maxOutputTokens : 8192);
+  return ((promptTokens * inputUsd + outputTokens * outputUsd) / 1_000_000) * 1.1;
+}
+
 /* ---------- Core Proxy Handler for /v1/chat/completions & /v1/messages ---------- */
 export async function handleGateway(
   req: Request,
@@ -735,23 +777,30 @@ export async function handleGateway(
   let keyId: string;
   let userId: string;
   let userOpenRouterKey: string | null = null;
+  let vmId: string | null = null;
 
   if (cachedAuth) {
     keyId = cachedAuth.keyId;
     userId = cachedAuth.userId;
     userOpenRouterKey = cachedAuth.openRouterKey;
+    vmId = cachedAuth.vmId;
   } else {
     const joined = await env.DB.prepare(
-      `SELECT k.id AS keyId, k.userId AS userId, p.ciphertext AS ciphertext, p.iv AS iv
+      `SELECT k.id AS keyId, k.userId AS userId, k.vmId AS vmId, liveVm.id AS liveVmId, p.ciphertext AS ciphertext, p.iv AS iv
        FROM api_key k
        LEFT JOIN provider_key p ON p.userId = k.userId AND p.provider = 'openrouter'
+       LEFT JOIN orbit_vm liveVm ON liveVm.id = k.vmId AND liveVm.userId = k.userId
        WHERE k.hash = ? AND k.revokedAt IS NULL`,
-    ).bind(keyHash).first<{ keyId: string; userId: string; ciphertext: string | null; iv: string | null }>();
+    ).bind(keyHash).first<{ keyId: string; userId: string; vmId: string | null; liveVmId: string | null; ciphertext: string | null; iv: string | null }>();
     if (!joined) {
       return json({ error: { message: "Invalid or revoked Albireo API key", type: "authentication_error" } }, 401);
     }
+    if (joined.vmId && !joined.liveVmId) {
+      return json({ error: { message: "VM-scoped key belongs to a deleted VM", type: "authentication_error" } }, 401);
+    }
     keyId = joined.keyId;
     userId = joined.userId;
+    vmId = joined.vmId ?? null;
     let userOrKey: string | null = null;
     if (joined.ciphertext && joined.iv) {
       try {
@@ -764,6 +813,7 @@ export async function handleGateway(
       keyId,
       userId,
       openRouterKey: userOrKey,
+      vmId,
       expiresAt: nowMs + AUTH_CACHE_TTL_MS,
     });
     userOpenRouterKey = userOrKey;
@@ -795,9 +845,17 @@ export async function handleGateway(
   // Free pairs (albireo/free*) may use the platform key; paid pairs require the user's BYOK key
   // (or the Postgres credit ledger on the Go gateway).
   const isFreePair = pair.id === "albireo/free" || pair.id.startsWith("albireo/free-");
-  const allowPlatform = isFreePair || env.ALLOW_PLATFORM_KEY_PAID === "1";
-  const openRouterKey = userOpenRouterKey ?? (allowPlatform ? env.OPENROUTER_API_KEY ?? null : null);
+  const isVmScoped = vmId !== null;
+  const allowPlatform = isFreePair || env.ALLOW_PLATFORM_KEY_PAID === "1" || isVmScoped;
+  // VM-scoped keys are managed Orbit credentials: they use the platform upstream key so their
+  // spend can be metered into mira / allowance / credits instead of a user's BYOK OpenRouter key.
+  const openRouterKey = isVmScoped
+    ? env.OPENROUTER_API_KEY ?? null
+    : userOpenRouterKey ?? (allowPlatform ? env.OPENROUTER_API_KEY ?? null : null);
   if (!openRouterKey) {
+    if (isVmScoped) {
+      return json({ error: { message: "Orbit gateway upstream is not configured", type: "server_error" } }, 500);
+    }
     if (!userOpenRouterKey && !allowPlatform) {
       return json(
         {
@@ -912,7 +970,6 @@ export async function handleGateway(
   }
 
   const wantStream = body.stream === true;
-  const baseLog = { userId, keyId, pairLead: pair.lead };
   // A client cap below the Sidekick's minimum would only truncate it and pay twice; use the Lead.
   if (decision.role === "sidekick") {
     const min = sidekickPolicy(decision.model).minOutputTokens;
@@ -921,6 +978,31 @@ export async function handleGateway(
       decision = { ...decision, role: "lead", model: pair.lead, reason: "sidekick_budget", effort: requestedEffort };
     }
   }
+  const orbitHigher = isVmScoped && !isMiraPair(pair);
+  const orbitEstimateUsd = orbitHigher ? estimateOrbitCostUsd(body, decision) : 0;
+  const baseLog = { userId, keyId, pairLead: pair.lead, orbitVmId: vmId, orbitHigher, orbitEstimateUsd };
+  if (isVmScoped) {
+    if (isMiraPair(pair)) {
+      ctx.waitUntil(
+        incrementOrbitMira(env.DB, userId).catch((err) => console.error("orbit mira counter failed", err)),
+      );
+    } else {
+      const estimate = orbitEstimateUsd;
+      const spendable = await orbitSpendableBalance(env.DB, userId);
+      if (spendable + 1e-9 < estimate) {
+        return json(
+          {
+            error: {
+              message: "allowance exhausted",
+              type: "insufficient_credits",
+            },
+          },
+          402,
+        );
+      }
+    }
+  }
+
   let fallback: string | null = null;
   const reqStart = Date.now();
   let built = buildForwardBody(body, decision, isOpenAI);

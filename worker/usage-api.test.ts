@@ -23,12 +23,13 @@ function d1(sqlite: DatabaseSync): D1Database {
   } as unknown as D1Database;
 }
 
-// Applies every committed migration except 0006/0007 (owned by other branches), proving 0008 stands alone.
+// Applies every committed migration except 0006 (user plans, owned by another branch). 0007 (orbit) is
+// required because the gateway's key lookup joins orbit_vm; 0008 itself does not reference 0006/0007.
 function freshDb() {
   const sqlite = new DatabaseSync(":memory:");
   // Resolved from the repo root (npm run test:worker), since the bundled test runs from a scratch dir.
   const dir = new URL("migrations/", `file://${process.cwd()}/`);
-  for (const f of readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f) && !/^000[67]_/.test(f)).sort()) {
+  for (const f of readdirSync(dir).filter((f) => /^\d{4}_.*\.sql$/.test(f) && !/^0006_/.test(f)).sort()) {
     sqlite.exec(readFileSync(new URL(f, dir), "utf8"));
   }
   for (const u of ["u1", "u2"]) {

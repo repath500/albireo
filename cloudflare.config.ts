@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from "cf/config";
+import { bindings, defineConfig, exports } from "cf/config";
 
 export default defineConfig({
   accountId: "9116535aa6e1905a4af2641797e72054",
@@ -14,10 +14,15 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: "albireo-db" }),
+      ORBIT_TUNNEL: bindings.durableObject({ worker: "albireo", exportName: "OrbitTunnel" }),
+      ORBIT_PROVIDER: bindings.text("mock"),
       BETTER_AUTH_URL: bindings.text("https://albireo.founder2app.workers.dev"),
       BETTER_AUTH_SECRET: bindings.secret(),
       ENCRYPTION_KEY: bindings.secret(),
       OPENROUTER_API_KEY: bindings.secret(),
+    },
+    exports: {
+      OrbitTunnel: exports.durableObject({ storage: "sqlite" }),
     },
   },
 });
