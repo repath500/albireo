@@ -68,8 +68,15 @@
 @media (max-width: 1023px) { .usage__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 639px) {
   .usage__head { grid-template-columns: 1fr; }
-  .usage__range { grid-column: 1; grid-row: auto; justify-self: start; }
+  .usage__range { grid-column: 1; grid-row: auto; justify-self: start; flex-wrap: wrap; max-width: 100%; }
+  .usage__range button { min-height: 44px; padding: 10px 14px; }
   .usage__tiles { gap: var(--s-3); }
   .usage__tile, .usage__card { padding: var(--s-4); }
+  .usage__tile b { font-size: clamp(24px, 7vw, 34px); }
+  .usage__chart { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .usage__scroll { margin-inline: calc(var(--s-4) * -1); padding-inline: var(--s-4); }
+  .usage__dl { grid-template-columns: 1fr; }
+}
+@media (max-width: 379px) {
+  .usage__tiles { grid-template-columns: 1fr; }
 }

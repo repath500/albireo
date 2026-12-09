@@ -89,8 +89,11 @@ main > section.osu { padding: calc(var(--nav) + 48px) 0 var(--s-9, 96px) !import
   .osu__cards--harness { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 639px) {
-  main > section.osu { padding-top: calc(var(--nav) + 32px) !important; }
+  main > section.osu { padding-top: calc(var(--nav) + 32px) !important; padding-bottom: max(56px, env(safe-area-inset-bottom)) !important; }
   .osu__cards--harness, .osu__cards--region { grid-template-columns: 1fr; }
   .osu__gate, .osu__prog, .osu__side { padding: var(--s-4); }
   .osu__lead { font-size: 16px; }
+  .osu__price b { font-size: clamp(40px, 11vw, 52px); }
+  .osu__set legend { flex-wrap: wrap; gap: var(--s-2); font-size: 20px; }
+  .osu__facts > div { flex-wrap: wrap; gap: 4px var(--s-3); }
 }

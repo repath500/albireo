@@ -588,41 +588,45 @@ code, kbd, pre, .mono { font-family: var(--font-mono); }
   .scrim { display: block; position: fixed; inset: 0; z-index: 49; background: rgba(5, 9, 20, .5); }
   .side__collapse, .top__expand, .app.is-collapsed .top__expand { display: none; }
   .top__menu { display: inline-grid; }
-  .top { padding: 8px 10px; }
+  .top { padding: max(8px, env(safe-area-inset-top)) 10px 8px; }
+  .side { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
   .tunnel span { display: none; }
   .tunnel { padding: 6px; }
   .modal--settings { width: calc(100vw - 16px); height: calc(100dvh - 16px); }
   .set { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .set__side { padding: 14px 12px 0; border-right: 0; border-bottom: 1px solid var(--line); }
   .set__h { margin-bottom: 10px; font-size: 20px; }
-  .set__tabs { display: flex; overflow-x: auto; gap: 2px; padding-bottom: 8px; scrollbar-width: none; }
-  .set__tabs button { flex: none; padding: 7px 10px; }
-  .set__close { top: 10px; right: 10px; position: fixed; }
-  .set__panel { padding: 20px 16px 28px; }
+  .set__tabs { display: flex; overflow-x: auto; gap: 2px; padding-bottom: 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .set__tabs button { flex: none; padding: 9px 12px; min-height: 40px; }
+  .set__close { top: max(10px, env(safe-area-inset-top)); right: 10px; position: fixed; min-width: 40px; min-height: 40px; }
+  .set__panel { padding: 20px 16px max(28px, env(safe-area-inset-bottom)); }
+  textarea, input[type="text"], input[type="password"], input[type="email"], input[type="search"], select { font-size: 16px; }
 }
 @media (max-width: 560px) {
   body { font-size: 14.5px; }
   .chat { padding: 4px 14px 18px; }
   .dock { padding: 0 10px max(10px, env(safe-area-inset-bottom)); }
   .seg__lbl { display: none; }
-  .seg__btn { padding: 6px 7px; }
+  .seg__btn { padding: 6px 7px; min-height: 36px; }
   .usage__bar { display: none; }
   .composer__bar { padding: 6px 8px 8px; gap: 4px; }
   .composer__left, .composer__right { gap: 2px; }
-  .model-btn { padding: 6px 6px; }
+  .model-btn { padding: 6px 6px; min-height: 36px; }
   .harness-badge { display: none; }
   .tools-row { display: none; }
   .hello { margin-top: 18px; }
   .hello__h { font-size: 30px; }
-  .suggest { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; margin-inline: -10px; padding: 0 10px 4px; scrollbar-width: none; }
-  .suggest__btn { flex: none; }
+  .suggest { justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; margin-inline: -10px; padding: 0 10px 4px; scrollbar-width: none; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }
+  .suggest__btn { flex: none; scroll-snap-align: start; min-height: 40px; }
   .bubble { max-width: 92%; }
-  .md { font-size: 15px; }
+  .md { font-size: 15px; overflow-wrap: anywhere; }
+  .md table { display: block; overflow-x: auto; max-width: 100%; -webkit-overflow-scrolling: touch; }
+  .md pre { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .row2 { grid-template-columns: 1fr; }
   .agents { grid-template-columns: 1fr; }
   .tool__arg { display: none; }
   .tool__name { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
-  .main:not(.is-thread) .dock { padding-bottom: 14px; }
+  .main:not(.is-thread) .dock { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
   .main:not(.is-thread) .chat { margin-top: 0; padding-top: 8vh; }
   .main:not(.is-thread) .dock { margin-bottom: 0; margin-top: auto; }
   .main:not(.is-thread) .suggest { order: -1; margin: 0 -10px 12px; }
@@ -636,7 +640,11 @@ code, kbd, pre, .mono { font-family: var(--font-mono); }
   .model-btn__ic .lobe + .lobe { display: none; }
   .dock__hint { display: none; }
   .md th, .md td { white-space: nowrap; padding: 7px 10px; }
-  .toasts { left: 16px; right: 16px; bottom: calc(var(--dock-h, 140px) + 8px); width: auto; }
+  .toasts { left: 16px; right: 16px; bottom: calc(var(--dock-h, 140px) + env(safe-area-inset-bottom) + 8px); width: auto; }
+}
+@media (pointer: coarse) {
+  .top__menu, .send { min-width: 40px; min-height: 40px; }
+  .menu button { min-height: 42px; }
 }
 
 @media (max-width: 400px) { .usage { display: none; } }
