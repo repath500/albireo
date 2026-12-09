@@ -42,7 +42,7 @@ orbitd on the user's VM (orbitd/)  →  harness  →  Fusion gateway (/v1) + Exa
 | `POST /api/orbit/vm/token` | | `{token}`: one-time VM agent token, shown once, stored hashed |
 
 ```ts
-type Harness = "openclaw" | "hermes" | "goose" | "opencode" | "pi" | "fx";
+type Harness = "native" | "openclaw" | "hermes" | "goose" | "opencode" | "pi" | "fx";
 type Region  = "eu" | "us";
 type Vm = {
   id: string; status: "provisioning" | "running" | "stopped" | "error";

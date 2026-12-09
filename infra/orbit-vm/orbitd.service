@@ -1,0 +1,23 @@
+[Unit]
+Description=Albireo Orbit VM daemon
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=orbit
+Group=orbit
+WorkingDirectory=/workspace
+Environment=ORBIT_WORKSPACE=/workspace
+EnvironmentFile=-/etc/orbit/orbitd.env
+ExecStart=/usr/local/bin/orbitd
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/workspace /etc/orbit
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
