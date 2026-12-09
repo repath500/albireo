@@ -109,3 +109,47 @@ test("platform-key billing gate rejects paid pairs without BYOK key with 402", a
   const body = (await res.json()) as { error: { type: string } };
   assert.equal(body.error.type, "insufficient_credits");
 });
+
+test("exploration-phase Lead stickiness keeps Lead through initial reads on hard issues, then hands off after edit", () => {
+  const hardIssue = "Fix MRO marker inheritance across multiple base classes in pytest. ".repeat(8); // > 300 chars
+  // Turn 2: after Lead's first grep_search, no edit yet -> stays on Lead (exploration_lead)
+  const t2 = decideRoute(
+    [
+      { role: "user", content: hardIssue },
+      { role: "assistant", tool_calls: [{ id: "c1", type: "function", function: { name: "grep_search", arguments: "{}" } }] },
+      { role: "tool", tool_call_id: "c1", content: "src/_pytest/mark/structures.py:350: def get_unpacked_marks" },
+    ],
+    ALTAIR,
+    "medium",
+    "balanced",
+  );
+  assert.equal(t2.role, "lead");
+  assert.equal(t2.reason, "exploration_lead");
+
+  // Once Lead makes an edit_file, subsequent clean tool continuations hand off to Sidekick
+  const t3 = decideRoute(
+    [
+      { role: "user", content: hardIssue },
+      { role: "assistant", tool_calls: [{ id: "c1", type: "function", function: { name: "read_file", arguments: "{}" } }] },
+      { role: "tool", tool_call_id: "c1", content: "def get_unpacked_marks(obj): ..." },
+      { role: "assistant", tool_calls: [{ id: "c2", type: "function", function: { name: "edit_file", arguments: "{}" } }] },
+      { role: "tool", tool_call_id: "c2", content: "Updated structures.py cleanly." },
+    ],
+    ALTAIR,
+    "medium",
+    "balanced",
+  );
+  assert.equal(t3.role, "sidekick");
+  assert.equal(t3.reason, "tool_continuation");
+});
+
+test("spin guard escalates periodically back to Lead after 5 consecutive tool turns on balanced", () => {
+  const msgs: unknown[] = [{ role: "user", content: "fix bug" }];
+  for (let i = 1; i <= 5; i++) {
+    msgs.push({ role: "assistant", tool_calls: [{ id: `c${i}`, type: "function", function: { name: "read_file", arguments: "{}" } }] });
+    msgs.push({ role: "tool", tool_call_id: `c${i}`, content: "file content" });
+  }
+  const d = decideRoute(msgs, VEGA, "medium", "balanced");
+  assert.equal(d.role, "lead");
+  assert.equal(d.reason, "spin_escalation");
+});
