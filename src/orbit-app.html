@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Orbit · Albireo</title>
+<meta name="description" content="Chat with your Albireo Orbit VM: a 24/7 agent running the harness you picked.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0a1226" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4efe6" media="(prefers-color-scheme: light)">
+<script>try{var t=localStorage.getItem("orbit.theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..500;1,6..72,300&family=Inter+Tight:wght@400..600&family=Martian+Mono:wght@400..500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="orbit-app.css">
+</head>
+<body>
+<a class="skip" href="#composer-input">Skip to message box</a>
+<div class="app" data-app>
+
+  <!-- ============ Sidebar ============ -->
+  <aside class="side" id="sidebar" aria-label="Threads, crons and files">
+    <div class="side__head">
+      <a class="brand" href="orbit.html" aria-label="Albireo Orbit home">
+        <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="19.5" r="9" fill="#C88A1E"/><circle cx="25" cy="8" r="5" fill="#1446B8"/></svg>
+        <span>Orbit</span>
+      </a>
+      <button class="icon-btn side__collapse" type="button" data-action="toggle-sidebar" aria-label="Collapse sidebar" aria-controls="sidebar" aria-expanded="true" data-icon="sidebar"></button>
+    </div>
+
+    <button class="new-thread" type="button" data-action="new-thread">
+      <span data-icon="plus"></span>New thread<kbd class="kbd" aria-hidden="true"><span data-mod></span>K</kbd>
+    </button>
+
+    <nav class="side__scroll" aria-label="Workspace">
+      <section class="side__sec" aria-labelledby="sec-threads">
+        <h2 class="side__label" id="sec-threads">Threads</h2>
+        <ul class="side__list" data-thread-list role="list"></ul>
+      </section>
+      <section class="side__sec" aria-labelledby="sec-crons">
+        <h2 class="side__label" id="sec-crons">Crons<button class="side__add" type="button" data-action="new-cron" aria-label="New cron" data-icon="plus"></button></h2>
+        <ul class="side__list" data-cron-list role="list"></ul>
+      </section>
+      <section class="side__sec" aria-labelledby="sec-files">
+        <h2 class="side__label" id="sec-files">Files <span class="side__path">/workspace</span></h2>
+        <ul class="side__list side__files" data-file-list role="list"></ul>
+      </section>
+    </nav>
+
+    <div class="side__foot">
+      <button class="vm-pill" type="button" data-action="open-settings" data-tab="vm" data-vm-pill>
+        <span class="vm-pill__dot" data-vm-dot></span>
+        <span class="vm-pill__text"><b data-vm-host>connecting…</b><em data-vm-sub>Orbit VM</em></span>
+      </button>
+      <button class="icon-btn" type="button" data-action="toggle-theme" aria-label="Switch to light theme" data-theme-btn data-icon="sun"></button>
+      <button class="icon-btn" type="button" data-action="open-settings" aria-label="Settings" data-icon="settings"></button>
+    </div>
+  </aside>
+  <div class="scrim" data-action="close-drawer" hidden></div>
+
+  <!-- ============ Main ============ -->
+  <main class="main" id="main">
+    <header class="top">
+      <button class="icon-btn top__menu" type="button" data-action="open-drawer" aria-label="Open sidebar" aria-controls="sidebar" data-icon="menu"></button>
+      <button class="icon-btn top__expand" type="button" data-action="toggle-sidebar" aria-label="Expand sidebar" aria-controls="sidebar" data-icon="sidebar"></button>
+      <h1 class="top__title" data-thread-title>New thread</h1>
+      <span class="top__sp"></span>
+      <span class="harness-badge" data-harness-badge title="Harness running on your VM"></span>
+      <span class="tunnel" data-tunnel><i aria-hidden="true"></i><span data-tunnel-text>Direct VM tunnel</span></span>
+    </header>
+
+    <div class="banner" data-banner role="status" aria-live="polite" hidden>
+      <span class="banner__dot" aria-hidden="true"></span>
+      <span class="banner__text" data-banner-text></span>
+      <button class="banner__btn" type="button" data-action="reconnect" data-banner-btn>Retry now</button>
+    </div>
+
+    <div class="chat" data-chat-scroll tabindex="-1">
+      <!-- empty state -->
+      <section class="hello" data-hello aria-labelledby="hello-h">
+        <div class="hello__orbit" aria-hidden="true">
+          <svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid meet">
+            <ellipse cx="200" cy="80" rx="190" ry="58" class="hello__ring"/>
+            <ellipse cx="200" cy="80" rx="128" ry="36" class="hello__ring hello__ring--in"/>
+          </svg>
+          <span class="hello__star hello__star--lead"></span>
+          <span class="hello__star hello__star--side"></span>
+        </div>
+        <h2 class="hello__h" id="hello-h"><span data-greeting>Good evening.</span><span class="hello__sub">What should your VM work on?</span></h2>
+      </section>
+
+      <ol class="log" data-log aria-label="Conversation" aria-live="off"></ol>
+      <div class="chat__end" aria-hidden="true"></div>
+    </div>
+
+    <button class="jump" type="button" data-action="jump" data-jump hidden><span data-icon="arrow-down"></span>Jump to latest</button>
+
+    <!-- composer -->
+    <div class="dock" data-dock>
+      <form class="composer" data-composer aria-label="Message your VM" novalidate>
+        <div class="composer__drop" aria-hidden="true"><span data-icon="paperclip"></span>Drop files to attach</div>
+        <ul class="attach" data-attach-list aria-label="Attachments" hidden></ul>
+        <label class="sr-only" for="composer-input">Message</label>
+        <textarea id="composer-input" class="composer__input" data-input rows="1" placeholder="Message your VM, add a /cron, or ask anything…" autocomplete="off" spellcheck="true" aria-describedby="composer-hint" aria-autocomplete="list" aria-controls="slash-menu"></textarea>
+        <div class="slash" id="slash-menu" role="listbox" aria-label="Commands" data-slash hidden></div>
+        <div class="composer__bar">
+          <div class="composer__left">
+            <button class="model-btn" type="button" data-action="open-models" aria-haspopup="dialog" aria-expanded="false" data-model-btn>
+              <span class="model-btn__ic" data-model-ic aria-hidden="true"></span>
+              <span class="model-btn__name" data-model-name>mira</span>
+              <span data-icon="chevron-down" class="model-btn__chev"></span>
+            </button>
+            <button class="usage" type="button" data-action="open-settings" data-tab="usage" data-usage-btn aria-label="Allowance">
+              <span class="usage__bar"><span data-usage-fill></span></span>
+              <span class="usage__txt" data-usage-txt>$— / $15</span>
+            </button>
+          </div>
+          <div class="composer__right">
+            <div class="seg" role="group" aria-label="Tools for this message">
+              <button type="button" class="seg__btn" data-toggle="search" aria-pressed="false" aria-label="Search the web"><span data-icon="globe"></span><span class="seg__lbl">Search</span></button>
+              <button type="button" class="seg__btn" data-toggle="research" aria-pressed="false" aria-label="Deep research"><span data-icon="telescope"></span><span class="seg__lbl">Research</span></button>
+            </div>
+            <button class="icon-btn" type="button" data-action="attach" aria-label="Attach files" data-icon="paperclip"></button>
+            <input type="file" data-file-input multiple hidden accept="image/*,.pdf,.txt,.md,.csv,.json">
+            <button class="send" type="submit" data-send aria-label="Send message" disabled><span data-icon="arrow-up"></span></button>
+            <button class="send send--stop" type="button" data-action="stop" data-stop aria-label="Stop run" hidden><span data-icon="stop"></span></button>
+          </div>
+        </div>
+      </form>
+      <div class="tools-row" data-tools-row>
+        <span class="tools-row__lbl"><span data-icon="wrench"></span>Tools</span>
+        <button type="button" class="chip" data-tool="search">{{i:exa-color}}Exa search</button>
+        <button type="button" class="chip" data-tool="browser"><span data-icon="browser"></span>Chromium</button>
+        <button type="button" class="chip" data-tool="shell"><span data-icon="terminal"></span>Shell</button>
+        <button type="button" class="chip" data-tool="cron"><span data-icon="clock"></span>Cron</button>
+        <button type="button" class="chip" data-tool="skill"><span data-icon="book"></span>Skills</button>
+      </div>
+      <div class="suggest" data-suggest>
+        <button type="button" class="suggest__btn" data-suggest-text="Every morning at 07:00 UTC, brief me on AI and markets news via Exa and send it to Telegram."><span data-icon="sunrise"></span>Morning briefing cron</button>
+        <button type="button" class="suggest__btn" data-suggest-text="Research the cheapest EU GPU cloud vendors for a 2×H100 box, compare live pricing pages, and write a report to /workspace."><span data-icon="telescope"></span>Deep research via Exa</button>
+        <button type="button" class="suggest__btn" data-suggest-text="Watch the Hetzner pricing page and tell me on Telegram when anything changes."><span data-icon="eye"></span>Watch a page</button>
+        <button type="button" class="suggest__btn" data-suggest-text="Help me connect my Telegram so you can message me."><span data-icon="send"></span>Connect Telegram</button>
+      </div>
+      <p class="dock__hint" id="composer-hint"><kbd class="kbd">Enter</kbd> send · <kbd class="kbd">Shift</kbd>+<kbd class="kbd">Enter</kbd> newline · <kbd class="kbd">/</kbd> commands · runs on your VM, not our servers</p>
+    </div>
+  </main>
+</div>
+
+<!-- ============ Model picker ============ -->
+<div class="pop pop--models" data-models-pop role="dialog" aria-label="Choose model" hidden>
+  <div class="pop__search"><span data-icon="search"></span><input type="text" data-model-search placeholder="Search models…" aria-label="Search models" role="combobox" aria-expanded="true" aria-controls="model-list" aria-autocomplete="list"></div>
+  <div class="pop__list" id="model-list" role="listbox" aria-label="Models" data-model-list></div>
+  <div class="pop__foot" data-model-foot></div>
+</div>
+
+<!-- ============ Settings ============ -->
+<dialog class="modal modal--settings" data-settings aria-labelledby="set-h">
+  <div class="set">
+    <div class="set__side">
+      <h2 class="set__h" id="set-h">Settings</h2>
+      <div class="set__tabs" role="tablist" aria-label="Settings sections" aria-orientation="vertical" data-set-tabs>
+        <button role="tab" type="button" id="tab-general" aria-controls="panel-general" data-set-tab="general"><span data-icon="sliders"></span>General</button>
+        <button role="tab" type="button" id="tab-harness" aria-controls="panel-harness" data-set-tab="harness"><span data-icon="cpu"></span>Harness</button>
+        <button role="tab" type="button" id="tab-keys" aria-controls="panel-keys" data-set-tab="keys"><span data-icon="key"></span>Keys &amp; secrets</button>
+        <button role="tab" type="button" id="tab-channels" aria-controls="panel-channels" data-set-tab="channels"><span data-icon="message"></span>Channels</button>
+        <button role="tab" type="button" id="tab-crons" aria-controls="panel-crons" data-set-tab="crons"><span data-icon="clock"></span>Crons</button>
+        <button role="tab" type="button" id="tab-usage" aria-controls="panel-usage" data-set-tab="usage"><span data-icon="gauge"></span>Usage</button>
+        <button role="tab" type="button" id="tab-vm" aria-controls="panel-vm" data-set-tab="vm"><span data-icon="server"></span>VM</button>
+      </div>
+    </div>
+    <div class="set__main">
+      <button class="icon-btn set__close" type="button" data-action="close-modal" aria-label="Close settings" data-icon="x"></button>
+      <div class="set__panel" role="tabpanel" tabindex="0" data-set-panel></div>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ Generic dialog (confirm, cron editor, file preview, lightbox) ============ -->
+<dialog class="modal modal--small" data-dialog aria-labelledby="dlg-h">
+  <div class="dlg" data-dialog-body></div>
+</dialog>
+
+<div class="toasts" data-toasts role="status" aria-live="polite"></div>
+
+<!-- LobeHub icons for JS (cloned by key) -->
+<template id="lobe">
+  <span data-k="anthropic">{{i:anthropic}}</span>
+  <span data-k="openai">{{i:openai}}</span>
+  <span data-k="gemini">{{i:gemini-color}}</span>
+  <span data-k="qwen">{{i:qwen-color}}</span>
+  <span data-k="zai">{{i:zai}}</span>
+  <span data-k="minimax">{{i:minimax-color}}</span>
+  <span data-k="meta">{{i:meta-color}}</span>
+  <span data-k="deepseek">{{i:deepseek-color}}</span>
+  <span data-k="hunyuan">{{i:hunyuan-color}}</span>
+  <span data-k="openrouter">{{i:openrouter}}</span>
+  <span data-k="thinkingmachines">{{p:thinkingmachines}}</span>
+  <span data-k="particle">{{p:particle}}</span>
+  <span data-k="exa">{{i:exa-color}}</span>
+  <span data-k="openclaw">{{i:openclaw-color}}</span>
+  <span data-k="hermes">{{i:hermesagent}}</span>
+  <span data-k="goose">{{i:goose}}</span>
+  <span data-k="opencode">{{i:opencode}}</span>
+  <span data-k="pi">{{i:pi}}</span>
+  <span data-k="fx">{{i:vercel}}</span>
+</template>
+
+<script src="orbit-app.js" defer></script>
+</body>
+</html>

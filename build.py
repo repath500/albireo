@@ -44,7 +44,7 @@ out.mkdir(exist_ok=True)
 for d in ("assets", "img", "benchmark-data"):
     shutil.rmtree(out / d, ignore_errors=True)
     shutil.copytree(root / d, out / d)
-for f in ("favicon.svg", "site.css", "site.js", "account.js"):
+for f in ("favicon.svg", "site.css", "site.js", "account.js", "orbit-app.css", "orbit-app.js"):
     if (root / f).exists():
         shutil.copy2(root / f, out / f)
 for f in sorted(src.glob("*.html")):
