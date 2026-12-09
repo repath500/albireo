@@ -52,3 +52,6 @@ for f in sorted(src.glob("*.html")):
         continue
     (out / f.name).write_text(expand(f.read_text(), f.stem))
     print("built", f.name)
+# Orbit setup wizard assets (kept in their own loop so parallel Orbit work does not collide on the list above)
+for f in ("orbit-setup.js", "orbit-setup.css"):
+    shutil.copy2(root / f, out / f)
