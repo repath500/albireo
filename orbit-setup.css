@@ -1,0 +1,96 @@
+/* Albireo Orbit setup wizard (orbit-setup.html). Uses the site tokens; nothing here leaks to other pages. */
+main > section.osu { padding: calc(var(--nav) + 48px) 0 var(--s-9, 96px) !important; }
+.osu__head { display: grid; gap: var(--s-3); max-width: 760px; margin-bottom: var(--s-7); }
+.osu__head .eyebrow { justify-self: start; margin: 0; }
+.osu__head h1 { margin: 0; font-size: clamp(36px, 3.4vw + 6px, 56px); line-height: 1.06; letter-spacing: -.025em; }
+.osu__lead { margin: 0; color: var(--muted); font-size: 18px; line-height: 1.55; max-width: 62ch; }
+
+/* gate cards: loading, sign in, existing vm, progress */
+.osu__gate, .osu__prog { display: grid; gap: var(--s-4); justify-items: start; max-width: 640px; padding: var(--s-6); background: var(--p-surface); border: 1px solid var(--line); border-radius: 12px; }
+.osu__gate h2, .osu__prog h2 { margin: 0; font-size: 28px; line-height: 1.2; }
+.osu__gate p, .osu__prog p { margin: 0; }
+.osu__gate .eyebrow, .osu__prog .eyebrow { margin: 0; }
+.osu h2:focus, .osu h1:focus { outline: none; }
+
+/* form: two columns, summary sticks */
+.osu__form { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--s-7); align-items: start; }
+.osu__main { display: grid; gap: var(--s-7); min-width: 0; }
+.osu__set { border: 0; margin: 0; padding: 0; display: grid; gap: var(--s-3); min-width: 0; }
+.osu__set legend { display: flex; align-items: center; gap: var(--s-3); padding: 0; margin-bottom: var(--s-2); font: 500 22px/1.2 var(--font-display); letter-spacing: -.01em; }
+.osu__n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #111622; color: #f4efe6; font: 500 13px var(--font-mono); }
+.osu__opt { font: 500 12px var(--font-mono); color: var(--muted); padding: 3px 8px; border: 1px solid var(--line); border-radius: 4px; }
+.osu__hint { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; max-width: 62ch; }
+
+/* radio cards: the real input stays in the card (arrow keys, screen readers); ring shows selection and focus */
+.osu__cards { display: grid; gap: var(--s-3); }
+.osu__cards--harness { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.osu__cards--region { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.osu__card { position: relative; display: block; cursor: pointer; }
+.osu__card input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.osu__card-in { display: grid; grid-template-columns: 28px 1fr; column-gap: var(--s-3); row-gap: 4px; align-items: center; height: 100%; padding: var(--s-4); background: var(--p-surface); border: 1px solid var(--line); border-radius: 10px; transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease; }
+.osu__card-in .lobe { width: 26px; height: 26px; color: #111622; }
+.osu__card-in b { font: 500 17px var(--font-text); color: var(--ink); }
+.osu__card-in em { grid-column: 1 / -1; font-style: normal; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.osu__card-in--plain { grid-template-columns: 1fr; }
+.osu__card:hover .osu__card-in { border-color: color-mix(in oklab, #111622 40%, transparent); }
+.osu__card input:checked + .osu__card-in { border-color: #111622; box-shadow: inset 0 0 0 1px #111622; background: #fff; }
+.osu__card input:focus-visible + .osu__card-in { outline: 2px solid #1446b8; outline-offset: 2px; }
+
+/* optional keys */
+.osu__incl { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: 8px; background: color-mix(in oklab, #1e874b 8%, #fff); border: 1px solid #b8e0c7; font-size: 14px; line-height: 1.5; color: #0f3d24; }
+.osu__incl .lobe { width: 20px; height: 20px; margin-top: 2px; }
+.osu__keys { border: 1px solid var(--line); border-radius: 10px; background: var(--p-surface); }
+.osu__keys summary { cursor: pointer; padding: var(--s-4); font: 500 15px var(--font-text); list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
+.osu__keys summary::-webkit-details-marker { display: none; }
+.osu__keys summary::after { content: "+"; font: 400 20px var(--font-mono); color: var(--muted); }
+.osu__keys[open] summary::after { content: "–"; }
+.osu__keys summary:focus-visible { outline: 2px solid #1446b8; outline-offset: -2px; border-radius: 10px; }
+.osu__keys[open] summary { border-bottom: 1px solid var(--line); }
+.osu__keyrows { display: grid; gap: var(--s-3); padding: var(--s-4); }
+.osu__keys > .osu__hint { padding: 0 var(--s-4) var(--s-4); }
+.osu .field { display: grid; gap: 6px; }
+.osu .field label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.osu .field label .lobe { width: 16px; height: 16px; }
+.osu .field input { height: 48px; padding: 0 14px; border: 1px solid color-mix(in oklab, #111622 18%, transparent); border-radius: 6px; background: #fff; font: 400 16px var(--font-text); color: #111622; width: 100%; }
+.osu .field input:focus { outline: 2px solid #1446b8; outline-offset: 1px; border-color: transparent; }
+
+/* summary */
+.osu__side { position: sticky; top: calc(var(--nav) + 24px); display: grid; gap: var(--s-4); padding: var(--s-6); background: #fbf8f2; border: 1px solid #111622; border-radius: 12px; }
+.osu__side-k { margin: 0; font: 500 12px/1 var(--font-mono); color: #1446b8; }
+.osu__price { margin: 0; display: flex; align-items: baseline; gap: 8px; }
+.osu__price b { font: 300 52px/1 var(--font-display); letter-spacing: -.02em; }
+.osu__price span { color: var(--muted); }
+.osu__facts { margin: 0; display: grid; gap: 0; width: 100%; }
+.osu__facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-3); padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.osu__facts > div:last-child { border-bottom: 0; }
+.osu__facts dt { color: var(--muted); }
+.osu__facts dd { margin: 0; text-align: right; font-weight: 500; }
+.osu__go { width: 100%; justify-content: center; height: 52px; }
+.osu__wl { display: grid; gap: var(--s-3); }
+.osu__soon { margin: 0; font-size: 14px; line-height: 1.5; }
+.osu__status { margin: 0; min-height: 22px; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.osu__fine { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* progress */
+.osu__steps { list-style: none; margin: var(--s-2) 0; padding: 0; display: grid; gap: var(--s-3); width: 100%; }
+.osu__steps li { display: flex; align-items: center; gap: var(--s-3); color: var(--muted); font-size: 16px; }
+.osu__steps li[hidden] { display: none; }
+.osu__dot { flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #c9c3b6; background: transparent; }
+.osu__steps li.is-active { color: var(--ink); font-weight: 500; }
+.osu__steps li.is-active .osu__dot { border-color: #1446b8; background: #1446b8; box-shadow: 0 0 0 4px rgba(20, 70, 184, .18); animation: osu-pulse 1.4s ease-in-out infinite; }
+.osu__steps li.is-done { color: var(--ink); }
+.osu__steps li.is-done .osu__dot { border-color: #1e874b; background: #1e874b; }
+@keyframes osu-pulse { 50% { box-shadow: 0 0 0 7px rgba(20, 70, 184, 0); } }
+@media (prefers-reduced-motion: reduce) { .osu__steps li.is-active .osu__dot { animation: none; } .osu__card-in { transition: none; } }
+
+@media (max-width: 1023px) {
+  .osu__form { grid-template-columns: 1fr; gap: var(--s-6); }
+  .osu__side { position: static; }
+  .osu__cards--harness { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+  main > section.osu { padding-top: calc(var(--nav) + 32px) !important; }
+  .osu__cards--harness, .osu__cards--region { grid-template-columns: 1fr; }
+  .osu__gate, .osu__prog, .osu__side { padding: var(--s-4); }
+  .osu__lead { font-size: 16px; }
+}

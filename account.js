@@ -91,6 +91,312 @@ if (acct) {
   const $ = (s) => acct.querySelector(s);
   const keysList = $('[data-keys]');
 
+  /* ---------- custom dropdowns with icons ---------- */
+  const CHEV_SVG = '<svg class="cselect__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const CHECK_SVG = '<svg class="cselect__check" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  const modelIconHtml = (id, name = '') => {
+    const s = (id || '').toLowerCase();
+    const img = (src, extra = '') => `<img class="lobe${extra ? ' ' + extra : ''}" src="${src}" alt="" aria-hidden="true">`;
+    const mono = (ch) => `<span class="mono-ic" aria-hidden="true">${ch}</span>`;
+    if (s.startsWith('anthropic/')) return img('assets/lobe/claude-color.svg');
+    if (s.startsWith('openai/')) return img('assets/lobe/openai.svg');
+    if (s.startsWith('google/gemini')) return img('assets/lobe/gemini-color.svg');
+    if (s.startsWith('google/gemma')) return img('assets/lobe/gemma-color.svg');
+    if (s.startsWith('qwen/')) return img('assets/lobe/qwen-color.svg');
+    if (s.startsWith('z-ai/')) return img('assets/lobe/zai.svg');
+    if (s.startsWith('deepseek/')) return img('assets/lobe/deepseek-color.svg');
+    if (s.startsWith('minimax/')) return img('assets/lobe/minimax-color.svg');
+    if (s.startsWith('nvidia/')) return img('assets/lobe/nvidia-color.svg');
+    if (s.startsWith('thinkingmachines/')) return img('assets/lobe/thinkingmachines.png', 'lobe--img');
+    if (s.startsWith('particle-ai/')) return img('assets/lobe/particle.png', 'lobe--img');
+    if (s.startsWith('recursive/')) return img('assets/lobe/recursive.png', 'lobe--img');
+    if (s.startsWith('stepfun/')) return mono('S');
+    if (s.startsWith('inception/')) return mono('M');
+    if (s.startsWith('laguna/')) return mono('L');
+    if (s.startsWith('baidu/')) return mono('E');
+    return mono((name || s || '?')[0].toUpperCase());
+  };
+
+  const SOURCE_OPTIONS = [
+    {
+      value: 'credits',
+      label: 'Credits',
+      icon: '<img class="lobe" src="img/albireo-mark.svg" alt="" aria-hidden="true">',
+    },
+    {
+      value: 'byok',
+      label: 'BYOK key',
+      icon: '<svg class="cselect__svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M19 4l2 2"/></svg>',
+    },
+    {
+      value: 'connect',
+      label: 'albireo-connect',
+      meta: 'plan',
+      icon: '<svg class="cselect__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h8a5 5 0 0 1 0 10h-1M16 17H8A5 5 0 0 1 8 7h1"/></svg>',
+    },
+  ];
+
+  const DIAL_OPTIONS = [
+    {
+      value: 'eco',
+      label: 'Eco',
+      meta: 'mostly Sidekick',
+      icon: '<svg class="cselect__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19c2-6 7-11 14-13-1 7-5 12-12 13"/><path d="M5 19l5-5"/></svg>',
+    },
+    {
+      value: 'balanced',
+      label: 'Balanced',
+      icon: '<svg class="cselect__svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 12l4-4M12 7v1M17 12h-1M7 12h1"/></svg>',
+    },
+    {
+      value: 'max',
+      label: 'Max',
+      meta: 'Lead leads',
+      icon: '<svg class="cselect__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 9-11h-6z"/></svg>',
+    },
+  ];
+
+  const EFFORT_OPTIONS = [
+    {
+      value: 'low',
+      label: 'Low',
+      icon: '<svg class="cselect__bars" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="11" width="3.5" height="5" rx="1"/><rect x="7.25" y="7" width="3.5" height="9" rx="1" opacity=".25"/><rect x="12.5" y="3" width="3.5" height="13" rx="1" opacity=".25"/></svg>',
+    },
+    {
+      value: 'medium',
+      label: 'Medium',
+      icon: '<svg class="cselect__bars" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="11" width="3.5" height="5" rx="1"/><rect x="7.25" y="7" width="3.5" height="9" rx="1"/><rect x="12.5" y="3" width="3.5" height="13" rx="1" opacity=".25"/></svg>',
+    },
+    {
+      value: 'high',
+      label: 'High',
+      icon: '<svg class="cselect__bars" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="11" width="3.5" height="5" rx="1"/><rect x="7.25" y="7" width="3.5" height="9" rx="1"/><rect x="12.5" y="3" width="3.5" height="13" rx="1"/></svg>',
+    },
+  ];
+
+  const openSelects = new Set();
+  const closeAllSelects = (except = null) => {
+    openSelects.forEach((ctrl) => { if (ctrl !== except) ctrl.close(); });
+  };
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.cselect')) closeAllSelects();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeAllSelects();
+  });
+
+  const cselects = new Map();
+  const mountSelect = (root, items, initialValue, onChange) => {
+    if (!root) return null;
+    const name = root.dataset.cselect;
+    const id = root.dataset.id || `cs-${name}`;
+    const listId = `${id}-list`;
+
+    const flatOptions = items.filter((it) => !it.group);
+    let current = flatOptions.find((o) => o.value === initialValue) || flatOptions[0];
+    let activeIdx = current ? flatOptions.indexOf(current) : 0;
+
+    root.innerHTML = '';
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = current ? current.value : '';
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.id = id;
+    trigger.className = 'cselect__trigger';
+    trigger.setAttribute('role', 'combobox');
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', listId);
+
+    const trigIc = document.createElement('span');
+    trigIc.className = 'cselect__ic';
+    trigIc.setAttribute('aria-hidden', 'true');
+    const trigVal = document.createElement('span');
+    trigVal.className = 'cselect__val';
+    const trigLabel = document.createElement('span');
+    trigLabel.className = 'cselect__label';
+    const trigMeta = document.createElement('span');
+    trigMeta.className = 'cselect__meta';
+    trigVal.append(trigLabel, trigMeta);
+    trigger.append(trigIc, trigVal);
+    trigger.insertAdjacentHTML('beforeend', CHEV_SVG);
+
+    const menu = document.createElement('ul');
+    menu.id = listId;
+    menu.className = 'cselect__menu';
+    menu.setAttribute('role', 'listbox');
+    menu.tabIndex = -1;
+    menu.hidden = true;
+
+    const optEls = [];
+    items.forEach((it) => {
+      if (it.group) {
+        const g = document.createElement('li');
+        g.className = 'cselect__group';
+        g.setAttribute('role', 'presentation');
+        g.textContent = it.group;
+        menu.append(g);
+        return;
+      }
+      const li = document.createElement('li');
+      li.className = 'cselect__opt';
+      li.setAttribute('role', 'option');
+      li.dataset.value = it.value;
+      li.setAttribute('aria-selected', String(current && it.value === current.value));
+
+      const ic = document.createElement('span');
+      ic.className = 'cselect__ic';
+      ic.setAttribute('aria-hidden', 'true');
+      ic.innerHTML = it.icon || '';
+
+      const txt = document.createElement('span');
+      txt.className = 'cselect__val';
+      const lbl = document.createElement('span');
+      lbl.className = 'cselect__label';
+      lbl.textContent = it.label;
+      txt.append(lbl);
+      if (it.meta) {
+        const m = document.createElement('span');
+        m.className = 'cselect__meta';
+        m.textContent = it.meta;
+        txt.append(m);
+      }
+
+      li.append(ic, txt);
+      li.insertAdjacentHTML('beforeend', CHECK_SVG);
+      const idx = optEls.length;
+      li.addEventListener('mouseenter', () => setActive(idx));
+      li.addEventListener('click', (e) => {
+        e.stopPropagation();
+        select(it.value, true);
+        ctrl.close();
+        trigger.focus();
+      });
+      optEls.push(li);
+      menu.append(li);
+    });
+
+    root.append(input, trigger, menu);
+
+    const syncTrigger = () => {
+      if (!current) return;
+      input.value = current.value;
+      trigIc.innerHTML = current.icon || '';
+      trigLabel.textContent = current.label;
+      trigMeta.textContent = current.meta || '';
+      trigMeta.hidden = !current.meta;
+      optEls.forEach((el, i) => {
+        el.setAttribute('aria-selected', String(flatOptions[i].value === current.value));
+      });
+    };
+
+    const setActive = (idx) => {
+      if (!optEls.length) return;
+      activeIdx = (idx + optEls.length) % optEls.length;
+      optEls.forEach((el, i) => el.classList.toggle('is-active', i === activeIdx));
+      optEls[activeIdx].scrollIntoView({ block: 'nearest' });
+    };
+
+    const select = (val, fire = false) => {
+      const next = flatOptions.find((o) => o.value === val);
+      if (!next) return;
+      const changed = !current || current.value !== next.value;
+      current = next;
+      activeIdx = flatOptions.indexOf(next);
+      syncTrigger();
+      if (fire && changed && onChange) onChange(current.value);
+    };
+
+    const ctrl = {
+      get value() { return input.value; },
+      set value(v) { select(v, false); },
+      open() {
+        closeAllSelects(ctrl);
+        const rect = trigger.getBoundingClientRect();
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const spaceAbove = rect.top;
+        root.classList.toggle('cselect--up', spaceBelow < 260 && spaceAbove > spaceBelow);
+        root.classList.add('is-open');
+        menu.hidden = false;
+        trigger.setAttribute('aria-expanded', 'true');
+        openSelects.add(ctrl);
+        setActive(current ? flatOptions.indexOf(current) : 0);
+      },
+      close() {
+        if (!root.classList.contains('is-open')) return;
+        root.classList.remove('is-open', 'cselect--up');
+        menu.hidden = true;
+        trigger.setAttribute('aria-expanded', 'false');
+        openSelects.delete(ctrl);
+      },
+      toggle() {
+        if (root.classList.contains('is-open')) ctrl.close();
+        else ctrl.open();
+      },
+    };
+
+    trigger.addEventListener('click', (e) => { e.stopPropagation(); ctrl.toggle(); });
+    trigger.addEventListener('keydown', (e) => {
+      const isOpen = root.classList.contains('is-open');
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!isOpen) ctrl.open();
+        else setActive(activeIdx + 1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!isOpen) ctrl.open();
+        else setActive(activeIdx - 1);
+      } else if (e.key === 'Home' && isOpen) {
+        e.preventDefault(); setActive(0);
+      } else if (e.key === 'End' && isOpen) {
+        e.preventDefault(); setActive(optEls.length - 1);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        if (isOpen && flatOptions[activeIdx]) {
+          select(flatOptions[activeIdx].value, true);
+          ctrl.close();
+        } else {
+          ctrl.open();
+        }
+      } else if (e.key === 'Escape' && isOpen) {
+        e.preventDefault(); ctrl.close();
+      } else if (e.key === 'Tab' && isOpen) {
+        ctrl.close();
+      }
+    });
+
+    syncTrigger();
+    cselects.set(name, ctrl);
+    return ctrl;
+  };
+
+  // Mount static Sky dropdowns immediately
+  mountSelect($('[data-cselect="leadSource"]'), SOURCE_OPTIONS, 'credits');
+  mountSelect($('[data-cselect="sidekickSource"]'), SOURCE_OPTIONS, 'credits');
+  mountSelect($('[data-cselect="dial"]'), DIAL_OPTIONS, 'balanced');
+  mountSelect($('[data-cselect="effort"]'), EFFORT_OPTIONS, 'medium');
+
+  let skyCatalog = [];
+  const updateSkyWarn = () => {
+    const wEl = $('[data-sky-warn]');
+    const leadCtrl = cselects.get('leadModel');
+    const sideCtrl = cselects.get('sidekickModel');
+    if (!wEl || !leadCtrl || !sideCtrl) return;
+    const l = skyCatalog.find((m) => m.id === leadCtrl.value);
+    const s = skyCatalog.find((m) => m.id === sideCtrl.value);
+    if (l && s && s.outputUsd >= l.outputUsd && l.outputUsd > 0) {
+      wEl.hidden = false;
+      wEl.textContent = `Warning: ${s.name} ($${s.outputUsd}/M out) costs as much as or more than ${l.name} ($${l.outputUsd}/M out) — this pair will not save money.`;
+    } else {
+      wEl.hidden = true;
+      wEl.textContent = '';
+    }
+  };
+
   const render = (me) => {
     $('[data-me-name]').textContent = me.user.name ? `, ${me.user.name.split(' ')[0]}` : '';
     $('[data-me-email]').textContent = me.user.email;
@@ -113,37 +419,44 @@ if (acct) {
       const b = acct.querySelector(`[data-plan="${w.plan}"]`);
       if (b && !b.disabled) { b.disabled = true; b.textContent += ' · requested'; }
     });
+    const planActive = $('[data-plan-active]');
+    if (planActive && me.plan && me.plan.tier && me.plan.tier !== 'free') {
+      const label = me.plan.tier.charAt(0).toUpperCase() + me.plan.tier.slice(1);
+      planActive.hidden = false;
+      $('[data-plan-badge]').textContent = me.plan.comped ? `${label} · free grant` : `${label} · active`;
+      $('[data-plan-note]').textContent = me.plan.note || 'Active on your account';
+      const copy = $('[data-plans-copy]');
+      if (copy) copy.textContent = `You are on the ${label} tier. You can still request add-ons or another tier below.`;
+      const btn = acct.querySelector(`[data-plan="${me.plan.tier}"]`);
+      if (btn && !btn.dataset.activePlan) {
+        btn.dataset.activePlan = '1';
+        btn.disabled = true;
+        btn.classList.add('is-active-plan');
+        btn.textContent = `${label} · active`;
+      }
+    }
 
     // Populate Sky pair catalog & saved named pairs
-    let catalog = Array.isArray(me.skyCatalog) ? me.skyCatalog : [];
-    const leadSel = $('[name="leadModel"]');
-    const sideSel = $('[name="sidekickModel"]');
-    if (leadSel && sideSel && !leadSel.options.length && catalog.length) {
-      catalog.forEach((m) => {
-        const label = `${m.name} ($${m.inputUsd} / $${m.outputUsd})`;
-        leadSel.add(new Option(label, m.id));
-        sideSel.add(new Option(label, m.id));
+    skyCatalog = Array.isArray(me.skyCatalog) ? me.skyCatalog : [];
+    if (!cselects.has('leadModel') && skyCatalog.length) {
+      const toOpt = (m) => ({
+        value: m.id,
+        label: m.name,
+        meta: `$${m.inputUsd} / $${m.outputUsd}`,
+        icon: modelIconHtml(m.id, m.name),
       });
-      leadSel.value = 'anthropic/claude-opus-5.5';
-      sideSel.value = 'anthropic/claude-haiku-5.5';
-    }
-    const updateSkyWarn = () => {
-      const wEl = $('[data-sky-warn]');
-      if (!wEl || !leadSel || !sideSel) return;
-      const l = catalog.find((m) => m.id === leadSel.value);
-      const s = catalog.find((m) => m.id === sideSel.value);
-      if (l && s && s.outputUsd >= l.outputUsd && l.outputUsd > 0) {
-        wEl.hidden = false;
-        wEl.textContent = `Warning: ${s.name} ($${s.outputUsd}/M out) costs as much as or more than ${l.name} ($${l.outputUsd}/M out) — this pair will not save money.`;
-      } else {
-        wEl.hidden = true;
-        wEl.textContent = '';
-      }
-    };
-    if (leadSel && sideSel && !leadSel.dataset.wired) {
-      leadSel.dataset.wired = '1';
-      leadSel.addEventListener('change', updateSkyWarn);
-      sideSel.addEventListener('change', updateSkyWarn);
+      const leads = skyCatalog.filter((m) => m.roleHint === 'lead').map(toOpt);
+      const sides = skyCatalog.filter((m) => m.roleHint === 'sidekick').map(toOpt);
+      const leadItems = [
+        ...(leads.length ? [{ group: 'Lead models' }, ...leads] : []),
+        ...(sides.length ? [{ group: 'Sidekick models' }, ...sides] : []),
+      ];
+      const sideItems = [
+        ...(sides.length ? [{ group: 'Sidekick models' }, ...sides] : []),
+        ...(leads.length ? [{ group: 'Lead models' }, ...leads] : []),
+      ];
+      mountSelect($('[data-cselect="leadModel"]'), leadItems, 'anthropic/claude-opus-5.5', updateSkyWarn);
+      mountSelect($('[data-cselect="sidekickModel"]'), sideItems, 'anthropic/claude-haiku-5.5', updateSkyWarn);
     }
     updateSkyWarn();
 
@@ -310,6 +623,29 @@ if (acct) {
         status.textContent = msg;
       }
     });
+  }
+
+  // Orbit card: status from GET /api/orbit/vm when the control plane is live; otherwise a plain invitation.
+  const orbitCard = $('[data-orbit-card]');
+  if (orbitCard) {
+    const NAMES = { openclaw: 'OpenClaw', hermes: 'Hermes Agent', goose: 'Goose', opencode: 'OpenCode', fx: 'fx', pi: 'Pi' };
+    const REGIONS = { eu: 'Europe', us: 'United States' };
+    const loadOrbit = async () => {
+      let r;
+      try { r = await api('/api/orbit/vm'); } catch { r = { ok: false, status: 0, data: null }; }
+      if (!r.ok || !r.data || !r.data.id) return; // none, signed out or API not deployed yet: keep the default invitation
+      const vm = r.data;
+      const state = vm.status === 'running' ? (vm.connected ? 'Running' : 'Running, connecting') : vm.status === 'provisioning' ? 'Starting' : vm.status;
+      $('[data-orbit-text]').textContent = `${vm.hostname || 'Your Orbit VM'} is ${state.toLowerCase()}.`;
+      $('[data-orbit-harness]').textContent = NAMES[vm.harness] || vm.harness || '—';
+      $('[data-orbit-region]').textContent = REGIONS[vm.region] || vm.region || '—';
+      $('[data-orbit-status]').textContent = state;
+      $('[data-orbit-facts]').hidden = false;
+      const main = $('[data-orbit-main]');
+      if (vm.status === 'running') { main.textContent = 'Open Orbit'; main.href = 'orbit-app.html'; }
+      else { main.textContent = 'See launch progress'; main.href = 'orbit-setup.html'; }
+    };
+    loadOrbit();
   }
 
   $('[data-signout]').addEventListener('click', async () => { await api('/api/auth/sign-out', { method: 'POST', body: {} }); location.href = 'index.html'; });

@@ -1,0 +1,75 @@
+/* ---------- Usage page (src/usage.html). Builds on the .acct page shell in site.css. ---------- */
+.usage { --good: #1d6b40; --bad: #a3361f; --paid: #1446b8; --base: color-mix(in oklab, var(--ink) 34%, transparent); }
+.usage__head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--s-3) var(--s-4); margin-bottom: var(--s-6); }
+.usage__head .eyebrow { grid-column: 1 / -1; justify-self: start; margin: 0; }
+.usage__head h1 { margin: 0; font-size: clamp(36px, 3.4vw + 6px, 56px); line-height: 1.06; letter-spacing: -.025em; }
+.usage__lede { grid-column: 1; margin: 0; max-width: 60ch; color: var(--muted); }
+.usage__range { grid-column: 2; grid-row: 2 / span 2; display: inline-flex; border: 1px solid var(--line); border-radius: 6px; background: var(--p-surface); overflow: hidden; align-self: center; }
+.usage__range button { all: unset; cursor: pointer; padding: 10px 14px; font: 500 13px var(--font-mono); color: var(--muted); }
+.usage__range button + button { border-left: 1px solid var(--line); }
+.usage__range button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.usage__range button:focus-visible { outline: 2px solid var(--paid); outline-offset: -2px; }
+.usage__back { grid-column: 1; justify-self: start; font-size: 14px; }
+
+.usage__tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); margin-bottom: var(--s-5); }
+.usage__tile { display: grid; gap: 4px; align-content: start; padding: var(--s-5); background: var(--p-surface); border: 1px solid var(--line); border-radius: 12px; }
+.usage__tile span { font-size: 13px; color: var(--muted); }
+.usage__tile b { font-family: var(--font-display); font-weight: 400; font-size: clamp(30px, 2vw + 12px, 40px); line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.usage__tile em { font-style: normal; font-size: 13px; color: var(--muted); }
+.usage__tile.is-good b { color: var(--good); }
+.usage__tile.is-bad b { color: var(--bad); }
+
+.usage__card { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding: var(--s-6); margin-bottom: var(--s-5); background: var(--p-surface); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.usage__card h2 { margin: 0; font-size: 28px; line-height: 1.2; }
+.usage__card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-2) var(--s-4); }
+.usage__card-head p { margin: 0; }
+.usage__card > .btn { justify-self: start; }
+.usage__legend { list-style: none; display: flex; gap: var(--s-4); margin: 0; padding: 0; font-size: 13px; color: var(--muted); }
+.usage__legend li { display: inline-flex; align-items: center; gap: 6px; }
+.usage__legend .k { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+.usage__legend .k--paid { background: var(--paid); }
+.usage__legend .k--base { background: transparent; border: 1.5px dashed var(--base); }
+
+.usage__chart { position: relative; min-height: 220px; }
+.usage__chart svg { display: block; width: 100%; height: 240px; overflow: visible; }
+.usage__chart .grid line { stroke: var(--line); }
+.usage__chart .axis text { font: 400 11px var(--font-mono); fill: var(--muted); }
+.usage__chart .bar { fill: var(--paid); }
+.usage__chart .base { fill: none; stroke: var(--base); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.usage__chart .hit { fill: transparent; cursor: default; }
+.usage__chart .hit:hover + .bar, .usage__chart .col:hover .bar { fill: color-mix(in oklab, var(--paid) 80%, #000); }
+.usage__tip { position: absolute; pointer-events: none; z-index: 2; padding: 8px 10px; border-radius: 6px; background: #0b162e; color: #f4efe6; font: 400 12px/1.5 var(--font-mono); white-space: nowrap; transform: translate(-50%, calc(-100% - 8px)); }
+.usage__empty { display: grid; place-items: center; min-height: 200px; color: var(--muted); font-size: 14px; text-align: center; }
+
+/* Tables: nowrap cells with horizontal scroll on narrow screens (site convention). */
+.usage__scroll { min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; margin-inline: calc(var(--s-6) * -1); padding-inline: var(--s-6); }
+.usage__table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.usage__table th, .usage__table td { padding: 10px 16px 10px 0; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.usage__table th { font: 400 12px var(--font-mono); color: var(--muted); }
+.usage__table .n { text-align: right; }
+.usage__table .id, .usage__table code { font: 500 13px var(--font-mono); }
+.usage__table .good { color: var(--good); }
+.usage__table .bad { color: var(--bad); }
+.usage__table .muted { color: var(--muted); }
+.usage__table tr.is-loss td:first-child { box-shadow: inset 3px 0 0 var(--bad); padding-left: 10px; }
+.usage__role { display: inline-block; padding: 2px 8px; border-radius: 999px; font: 500 11px var(--font-mono); background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.usage__role--sidekick { background: color-mix(in oklab, var(--paid) 14%, transparent); color: var(--paid); }
+.usage__role--fallback { background: color-mix(in oklab, var(--bad) 14%, transparent); color: var(--bad); }
+.usage__table--calls tbody tr.row { cursor: pointer; }
+.usage__table--calls tbody tr.row:hover td { background: color-mix(in oklab, var(--ink) 3%, transparent); }
+.usage__table--calls tbody tr.row:focus-visible { outline: 2px solid var(--paid); outline-offset: -2px; }
+.usage__detail td { white-space: normal; background: color-mix(in oklab, var(--ink) 3%, transparent); }
+.usage__dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s-2) var(--s-5); margin: 0; padding: var(--s-2) 0; }
+.usage__dl div { display: grid; gap: 2px; }
+.usage__dl dt { font-size: 12px; color: var(--muted); }
+.usage__dl dd { margin: 0; font: 400 13px var(--font-mono); word-break: break-all; }
+.usage__foot { max-width: 80ch; }
+
+@media (max-width: 1023px) { .usage__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) {
+  .usage__head { grid-template-columns: 1fr; }
+  .usage__range { grid-column: 1; grid-row: auto; justify-self: start; }
+  .usage__tiles { gap: var(--s-3); }
+  .usage__tile, .usage__card { padding: var(--s-4); }
+  .usage__scroll { margin-inline: calc(var(--s-4) * -1); padding-inline: var(--s-4); }
+}

@@ -5,6 +5,7 @@ node_modules/
 .wrangler/
 .cloudflare/
 dist/
+.test-dist/
 output
 public/
 .dev.vars

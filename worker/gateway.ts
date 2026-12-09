@@ -1,5 +1,11 @@
 // Albireo Fusion Gateway: /v1/models, /v1/chat/completions (OpenAI), and /v1/messages (Anthropic / Claude Code).
-import { EFFORTS, PAIRS, resolvePairKey, sidekickPolicy, supportsExplicitCacheControl } from "./catalog";
+import { EFFORTS, PAIRS, findSkyModel, resolvePairKey, sidekickPolicy, supportsExplicitCacheControl } from "./catalog";
+import {
+  absorbSseLine, computeTelemetry, emptyUsage, parseBaselineEnv, routeHeader, TELEMETRY_EXPOSE_HEADERS,
+  telemetryHeaders, telemetrySseComment, usageFromRaw, type CallTelemetry, type UpstreamUsage,
+} from "./telemetry";
+import { chargeOrbitUsage, incrementOrbitMira, orbitSpendableBalance } from "./orbit/db";
+import { isMiraPair } from "./orbit/types";
 
 export interface GatewayEnv {
   DB: D1Database;
@@ -7,6 +13,7 @@ export interface GatewayEnv {
   BETTER_AUTH_URL: string;
   OPENROUTER_API_KEY?: string;
   ALLOW_PLATFORM_KEY_PAID?: string; // only set in local benchmark harness
+  TELEMETRY_BASELINES?: string; // JSON {pairId: modelId}; see worker/telemetry.ts
 }
 
 export interface RouteDecision {
@@ -33,8 +40,11 @@ interface AuthCacheEntry {
   keyId: string;
   userId: string;
   openRouterKey: string | null;
+  vmId: string | null;
+  plan: string;
   expiresAt: number;
 }
+const PAID_PLANS = new Set(["starter", "pro", "ultra"]);
 interface SessionAffinity {
   role: "lead" | "sidekick";
   model: string;
@@ -485,7 +495,7 @@ function extractApiKey(req: Request): string | null {
   return xKey ? xKey.trim() : null;
 }
 
-async function resolvePairForUser(
+export async function resolvePairForUser(
   env: GatewayEnv,
   userId: string,
   requestedModel: string,
@@ -533,6 +543,9 @@ async function resolvePairForUser(
 interface UsageEntry {
   userId: string;
   keyId: string | null;
+  orbitVmId?: string | null;
+  orbitHigher?: boolean;
+  orbitEstimateUsd?: number;
   pair: string;
   role: string;
   model: string;
@@ -540,9 +553,12 @@ interface UsageEntry {
   promptTokens: number;
   completionTokens: number;
   cachedTokens?: number;
+  cacheWriteTokens?: number;
   reasoningTokens?: number;
   ttftMs?: number | null;
   status: number;
+  pairLead?: string | null;
+  telemetry?: CallTelemetry;
   provider?: string | null;
   generationId?: string | null;
   costUsd?: number | null;
@@ -551,13 +567,42 @@ interface UsageEntry {
   fallback?: string | null;
 }
 
+function telemetryFor(env: GatewayEnv, entry: UsageEntry): CallTelemetry {
+  return computeTelemetry({
+    model: entry.model, pairId: entry.pair, pairLead: entry.pairLead,
+    promptTokens: entry.promptTokens, completionTokens: entry.completionTokens,
+    cachedTokens: entry.cachedTokens, cacheWriteTokens: entry.cacheWriteTokens,
+    reasoningTokens: entry.reasoningTokens, upstreamCostUsd: entry.costUsd,
+    baselineOverrides: parseBaselineEnv(env.TELEMETRY_BASELINES),
+  });
+}
+
 async function logUsage(env: GatewayEnv, entry: UsageEntry) {
+  const measuredCost = typeof entry.costUsd === "number" && Number.isFinite(entry.costUsd) ? entry.costUsd : 0;
+  const chargeCost = measuredCost > 0
+    ? measuredCost
+    : entry.orbitHigher && entry.status >= 200 && entry.status < 300
+      ? entry.orbitEstimateUsd ?? 0
+      : 0;
+  if (entry.orbitHigher && chargeCost > 0) {
+    try {
+      const settled = await chargeOrbitUsage(env.DB, entry.userId, chargeCost);
+      if (settled.uncoveredUsd > 0) {
+        console.error("orbit allowance race left uncovered upstream cost", { userId: entry.userId, uncoveredUsd: settled.uncoveredUsd });
+      }
+    } catch (err) {
+      console.error("orbit usage charge failed", err);
+    }
+  }
   try {
+    const t = entry.telemetry ?? telemetryFor(env, entry);
     await env.DB.prepare(
       `INSERT INTO usage_log (id, userId, keyId, pair, role, model, reason, promptTokens, completionTokens,
          cachedTokens, reasoningTokens, ttftMs, status,
-         provider, generationId, costUsd, latencyMs, finishReason, fallback, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         provider, generationId, costUsd, latencyMs, finishReason, fallback, createdAt,
+         cacheWriteTokens, uncachedInputTokens, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd,
+         baselineModel, baselineUsd, cacheSavedUsd, routeSavedUsd, savedUsd)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         crypto.randomUUID(),
@@ -567,19 +612,30 @@ async function logUsage(env: GatewayEnv, entry: UsageEntry) {
         entry.role,
         entry.model,
         entry.reason,
-        entry.promptTokens,
-        entry.completionTokens,
-        entry.cachedTokens ?? 0,
+        t.inputTokens,
+        t.outputTokens,
+        t.cacheReadTokens,
         entry.reasoningTokens ?? 0,
         entry.ttftMs ?? null,
         entry.status,
         entry.provider ?? null,
         entry.generationId ?? null,
-        entry.costUsd ?? null,
+        t.costUsd,
         entry.latencyMs ?? null,
         entry.finishReason ?? null,
         entry.fallback ?? null,
         new Date().toISOString(),
+        t.cacheWriteTokens,
+        t.uncachedInputTokens,
+        t.inputUsd,
+        t.outputUsd,
+        t.cacheReadUsd,
+        t.cacheWriteUsd,
+        t.baselineModel,
+        t.baselineUsd,
+        t.cacheSavedUsd,
+        t.routeSavedUsd,
+        t.savedUsd,
       )
       .run();
   } catch (err) {
@@ -587,81 +643,16 @@ async function logUsage(env: GatewayEnv, entry: UsageEntry) {
   }
 }
 
-/* ---------- Upstream usage parsing ---------- */
-interface UpstreamUsage {
-  promptTokens: number;
-  completionTokens: number;
-  cachedTokens: number;
-  reasoningTokens: number;
-  ttftMs: number | null;
-  costUsd: number | null;
-  provider: string | null;
-  generationId: string | null;
-  finishReason: string | null;
-}
-
-const emptyUsage = (): UpstreamUsage => ({
-  promptTokens: 0,
-  completionTokens: 0,
-  cachedTokens: 0,
-  reasoningTokens: 0,
-  ttftMs: null,
-  costUsd: null,
-  provider: null,
-  generationId: null,
-  finishReason: null,
-});
-
-// Reads one JSON object from either wire format (a full response, or one SSE event) into `u`.
-function absorbUsage(u: UpstreamUsage, j: Record<string, unknown>) {
-  if (typeof j.provider === "string") u.provider = j.provider;
-  if (typeof j.id === "string" && !u.generationId) u.generationId = j.id;
-  const msg = j.message as Record<string, unknown> | undefined; // Anthropic message_start
-  if (msg && typeof msg === "object") {
-    if (typeof msg.id === "string") u.generationId = msg.id;
-    const mu = msg.usage as Record<string, unknown> | undefined;
-    if (mu) {
-      u.promptTokens = Number(mu.input_tokens ?? u.promptTokens) || u.promptTokens;
-      const cr = Number(mu.cache_read_input_tokens ?? 0);
-      if (Number.isFinite(cr) && cr > 0) u.cachedTokens = cr;
-    }
-  }
-  const usage = j.usage as Record<string, unknown> | undefined;
-  if (usage && typeof usage === "object") {
-    const p = Number(usage.prompt_tokens ?? usage.input_tokens);
-    const c = Number(usage.completion_tokens ?? usage.output_tokens);
-    if (Number.isFinite(p) && p > 0) u.promptTokens = p;
-    if (Number.isFinite(c) && c > 0) u.completionTokens = c;
-    const pDet = usage.prompt_tokens_details as Record<string, unknown> | undefined;
-    const cDet = usage.completion_tokens_details as Record<string, unknown> | undefined;
-    const cached = Number(pDet?.cached_tokens ?? usage.cache_read_input_tokens ?? 0);
-    if (Number.isFinite(cached) && cached > 0) u.cachedTokens = cached;
-    const reas = Number(cDet?.reasoning_tokens ?? 0);
-    if (Number.isFinite(reas) && reas > 0) u.reasoningTokens = reas;
-    if (usage.cost !== undefined && usage.cost !== null) u.costUsd = Number(usage.cost);
-  }
-  const choices = j.choices as Record<string, unknown>[] | undefined;
-  const fr = Array.isArray(choices) && choices[0] ? choices[0].finish_reason : undefined;
-  if (typeof fr === "string") u.finishReason = fr;
-  if (typeof j.stop_reason === "string") u.finishReason = j.stop_reason;
-  const delta = j.delta as Record<string, unknown> | undefined;
-  if (delta && typeof delta.stop_reason === "string") u.finishReason = delta.stop_reason;
-}
-
+/* ---------- Upstream usage parsing (see telemetry.ts) ---------- */
 // Passes SSE bytes through untouched, measures TTFT on first chunk, and records usage when stream ends.
-function usageSniffer(startedAt: number, onDone: (u: UpstreamUsage) => void): TransformStream<Uint8Array, Uint8Array> {
+// Whatever `onDone` returns (the usage SSE comment) is written after the upstream's last byte.
+function usageSniffer(
+  startedAt: number,
+  onDone: (u: UpstreamUsage) => string | void,
+): TransformStream<Uint8Array, Uint8Array> {
   const dec = new TextDecoder();
   const u = emptyUsage();
   let buf = "";
-  const scan = (line: string) => {
-    if (!line.startsWith("data:")) return;
-    const data = line.slice(5).trim();
-    if (!data || data === "[DONE]") return;
-    if (!/"usage"|"finish_reason":"|"stop_reason":"|"message_start"|"provider"/.test(data)) return;
-    try {
-      absorbUsage(u, JSON.parse(data) as Record<string, unknown>);
-    } catch { /* partial or non-JSON event */ }
-  };
   return new TransformStream({
     transform(chunk, ctrl) {
       if (u.ttftMs === null && chunk.byteLength > 0) u.ttftMs = Date.now() - startedAt;
@@ -669,13 +660,14 @@ function usageSniffer(startedAt: number, onDone: (u: UpstreamUsage) => void): Tr
       buf += dec.decode(chunk, { stream: true });
       let i: number;
       while ((i = buf.indexOf("\n")) >= 0) {
-        scan(buf.slice(0, i).trim());
+        absorbSseLine(u, buf.slice(0, i).trim());
         buf = buf.slice(i + 1);
       }
     },
-    flush() {
-      if (buf) scan(buf.trim());
-      onDone(u);
+    flush(ctrl) {
+      if (buf) absorbSseLine(u, buf.trim());
+      const tail = onDone(u);
+      if (tail) ctrl.enqueue(new TextEncoder().encode(tail));
     },
   });
 }
@@ -864,15 +856,6 @@ async function callUpstream(
   }
 }
 
-function usageFromRaw(raw: string | null): UpstreamUsage {
-  const u = emptyUsage();
-  if (!raw) return u;
-  try {
-    absorbUsage(u, JSON.parse(raw) as Record<string, unknown>);
-  } catch { /* non-JSON upstream */ }
-  return u;
-}
-
 /* ---------- Public /v1/models ---------- */
 export function handleModels(): Response {
   const created = Math.floor(Date.now() / 1000);
@@ -895,6 +878,26 @@ export function handleModels(): Response {
   return json({ object: "list", data });
 }
 
+/* ---------- Orbit VM-key cost estimate ---------- */
+// Conservative upper-bound estimate used only as a preflight gate. Actual upstream cost is
+// settled from the provider response after the call; cached prompts and shorter outputs cost less.
+export function estimateOrbitCostUsd(body: Record<string, unknown>, decision: RouteDecision): number {
+  const price = findSkyModel(decision.model);
+  const inputUsd = price?.inputUsd ?? 10;
+  const outputUsd = price?.outputUsd ?? 40;
+  const promptBytes =
+    JSON.stringify(body.messages ?? []).length +
+    (body.system ? JSON.stringify(body.system).length : 0) +
+    (body.tools ? JSON.stringify(body.tools).length : 0);
+  // Two bytes/token deliberately overestimates prompt tokens (normal prose is closer to four).
+  const promptTokens = Math.ceil(promptBytes / 2);
+  const explicitCap = [body.max_tokens, body.max_completion_tokens]
+    .filter((v): v is number => typeof v === "number" && Number.isFinite(v) && v > 0)
+    .sort((a, b) => a - b)[0];
+  const outputTokens = explicitCap ?? (decision.role === "sidekick" ? sidekickPolicy(decision.model).maxOutputTokens : 8192);
+  return ((promptTokens * inputUsd + outputTokens * outputUsd) / 1_000_000) * 1.1;
+}
+
 /* ---------- Core Proxy Handler for /v1/chat/completions & /v1/messages ---------- */
 export async function handleGateway(
   req: Request,
@@ -909,9 +912,9 @@ export async function handleGateway(
         "access-control-allow-origin": "*",
         "access-control-allow-methods": "GET, POST, OPTIONS",
         "access-control-allow-headers":
-          "authorization, content-type, x-api-key, anthropic-version, anthropic-beta, x-albireo-effort, x-albireo-dial, x-albireo-session",
+          "authorization, content-type, x-api-key, anthropic-version, anthropic-beta, x-albireo-effort, x-albireo-dial, x-albireo-session, x-albireo-usage-trailer",
         "access-control-expose-headers":
-          "x-albireo-pair, x-albireo-role, x-albireo-model, x-albireo-reason, x-albireo-effort, x-albireo-dial, x-albireo-cache-injected, x-albireo-cache-tokens, x-albireo-provider, x-albireo-ttft-ms, x-albireo-fallback, x-albireo-retry",
+          "x-albireo-pair, x-albireo-role, x-albireo-model, x-albireo-reason, x-albireo-effort, x-albireo-dial, x-albireo-cache-injected, x-albireo-cache-tokens, x-albireo-provider, x-albireo-ttft-ms, x-albireo-fallback, x-albireo-retry, " + TELEMETRY_EXPOSE_HEADERS,
         "access-control-max-age": "86400",
       },
     });
@@ -946,23 +949,35 @@ export async function handleGateway(
   let keyId: string;
   let userId: string;
   let userOpenRouterKey: string | null = null;
+  let vmId: string | null = null;
+  let userPlan = "free";
 
   if (cachedAuth) {
     keyId = cachedAuth.keyId;
     userId = cachedAuth.userId;
     userOpenRouterKey = cachedAuth.openRouterKey;
+    vmId = cachedAuth.vmId;
+    userPlan = cachedAuth.plan;
   } else {
+    // user_plan (0006) and orbit_vm (0008) are both LEFT JOINs, so a missing plan row means "free".
     const joined = await env.DB.prepare(
-      `SELECT k.id AS keyId, k.userId AS userId, p.ciphertext AS ciphertext, p.iv AS iv
+      `SELECT k.id AS keyId, k.userId AS userId, k.vmId AS vmId, liveVm.id AS liveVmId, p.ciphertext AS ciphertext, p.iv AS iv, up.plan AS plan
        FROM api_key k
        LEFT JOIN provider_key p ON p.userId = k.userId AND p.provider = 'openrouter'
+       LEFT JOIN orbit_vm liveVm ON liveVm.id = k.vmId AND liveVm.userId = k.userId
+       LEFT JOIN user_plan up ON up.userId = k.userId
        WHERE k.hash = ? AND k.revokedAt IS NULL`,
-    ).bind(keyHash).first<{ keyId: string; userId: string; ciphertext: string | null; iv: string | null }>();
+    ).bind(keyHash).first<{ keyId: string; userId: string; vmId: string | null; liveVmId: string | null; ciphertext: string | null; iv: string | null; plan?: string | null }>();
     if (!joined) {
       return json({ error: { message: "Invalid or revoked Albireo API key", type: "authentication_error" } }, 401);
     }
+    if (joined.vmId && !joined.liveVmId) {
+      return json({ error: { message: "VM-scoped key belongs to a deleted VM", type: "authentication_error" } }, 401);
+    }
     keyId = joined.keyId;
     userId = joined.userId;
+    vmId = joined.vmId ?? null;
+    userPlan = joined.plan || "free";
     let userOrKey: string | null = null;
     if (joined.ciphertext && joined.iv) {
       try {
@@ -975,6 +990,8 @@ export async function handleGateway(
       keyId,
       userId,
       openRouterKey: userOrKey,
+      vmId,
+      plan: userPlan,
       expiresAt: nowMs + AUTH_CACHE_TTL_MS,
     });
     userOpenRouterKey = userOrKey;
@@ -1006,9 +1023,17 @@ export async function handleGateway(
   // Free pairs (albireo/free*) may use the platform key; paid pairs require the user's BYOK key
   // (or the Postgres credit ledger on the Go gateway).
   const isFreePair = pair.id === "albireo/free" || pair.id.startsWith("albireo/free-");
-  const allowPlatform = isFreePair || env.ALLOW_PLATFORM_KEY_PAID === "1";
-  const openRouterKey = userOpenRouterKey ?? (allowPlatform ? env.OPENROUTER_API_KEY ?? null : null);
+  const isVmScoped = vmId !== null;
+  const allowPlatform = isFreePair || PAID_PLANS.has(userPlan) || env.ALLOW_PLATFORM_KEY_PAID === "1" || isVmScoped;
+  // VM-scoped keys are managed Orbit credentials: they use the platform upstream key so their
+  // spend can be metered into mira / allowance / credits instead of a user's BYOK OpenRouter key.
+  const openRouterKey = isVmScoped
+    ? env.OPENROUTER_API_KEY ?? null
+    : userOpenRouterKey ?? (allowPlatform ? env.OPENROUTER_API_KEY ?? null : null);
   if (!openRouterKey) {
+    if (isVmScoped) {
+      return json({ error: { message: "Orbit gateway upstream is not configured", type: "server_error" } }, 500);
+    }
     if (!userOpenRouterKey && !allowPlatform) {
       return json(
         {
@@ -1123,7 +1148,6 @@ export async function handleGateway(
   }
 
   const wantStream = body.stream === true;
-  const baseLog = { userId, keyId };
   // A client cap below the Sidekick's minimum would only truncate it and pay twice; use the Lead.
   if (decision.role === "sidekick") {
     const min = sidekickPolicy(decision.model).minOutputTokens;
@@ -1132,6 +1156,31 @@ export async function handleGateway(
       decision = { ...decision, role: "lead", model: pair.lead, reason: "sidekick_budget", effort: requestedEffort };
     }
   }
+  const orbitHigher = isVmScoped && !isMiraPair(pair);
+  const orbitEstimateUsd = orbitHigher ? estimateOrbitCostUsd(body, decision) : 0;
+  const baseLog = { userId, keyId, pairLead: pair.lead, orbitVmId: vmId, orbitHigher, orbitEstimateUsd };
+  if (isVmScoped) {
+    if (isMiraPair(pair)) {
+      ctx.waitUntil(
+        incrementOrbitMira(env.DB, userId).catch((err) => console.error("orbit mira counter failed", err)),
+      );
+    } else {
+      const estimate = orbitEstimateUsd;
+      const spendable = await orbitSpendableBalance(env.DB, userId);
+      if (spendable + 1e-9 < estimate) {
+        return json(
+          {
+            error: {
+              message: "allowance exhausted",
+              type: "insufficient_credits",
+            },
+          },
+          402,
+        );
+      }
+    }
+  }
+
   let fallback: string | null = null;
   const reqStart = Date.now();
   let built = buildForwardBody(body, decision, isOpenAI);
@@ -1154,7 +1203,7 @@ export async function handleGateway(
         logUsage(env, {
           ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
           promptTokens: failed.promptTokens, completionTokens: failed.completionTokens,
-          cachedTokens: failed.cachedTokens, reasoningTokens: failed.reasoningTokens, ttftMs: attempt.ms,
+          cachedTokens: failed.cachedTokens, cacheWriteTokens: failed.cacheWriteTokens, reasoningTokens: failed.reasoningTokens, ttftMs: attempt.ms,
           status: attempt.res?.status ?? 504, provider: failed.provider, generationId: failed.generationId,
           costUsd: failed.costUsd, latencyMs: attempt.ms, finishReason: failed.finishReason, fallback: why,
         }),
@@ -1178,7 +1227,7 @@ export async function handleGateway(
       logUsage(env, {
         ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
         promptTokens: empty.promptTokens, completionTokens: empty.completionTokens,
-        cachedTokens: empty.cachedTokens, reasoningTokens: empty.reasoningTokens, ttftMs: attempt.ms,
+        cachedTokens: empty.cachedTokens, cacheWriteTokens: empty.cacheWriteTokens, reasoningTokens: empty.reasoningTokens, ttftMs: attempt.ms,
         status: attempt.res.status, provider: empty.provider, generationId: empty.generationId,
         costUsd: empty.costUsd, latencyMs: attempt.ms, finishReason: empty.finishReason, fallback: "lead_empty_output",
       }),
@@ -1220,8 +1269,10 @@ export async function handleGateway(
   outHeaders.set("access-control-allow-origin", "*");
   outHeaders.set(
     "access-control-expose-headers",
-    "x-albireo-pair, x-albireo-role, x-albireo-model, x-albireo-reason, x-albireo-effort, x-albireo-dial, x-albireo-cache-injected, x-albireo-cache-tokens, x-albireo-provider, x-albireo-ttft-ms, x-albireo-fallback, x-albireo-retry",
+    "x-albireo-pair, x-albireo-role, x-albireo-model, x-albireo-reason, x-albireo-effort, x-albireo-dial, x-albireo-cache-injected, x-albireo-cache-tokens, x-albireo-provider, x-albireo-ttft-ms, x-albireo-fallback, x-albireo-retry, " +
+      TELEMETRY_EXPOSE_HEADERS,
   );
+  outHeaders.set("x-albireo-route", routeHeader(decision.role, decision.model));
   outHeaders.set("x-albireo-pair", decision.pairId);
   outHeaders.set("x-albireo-role", decision.role);
   outHeaders.set("x-albireo-model", decision.model);
@@ -1232,20 +1283,28 @@ export async function handleGateway(
   if (fallback) outHeaders.set("x-albireo-fallback", fallback);
   if (retried) outHeaders.set("x-albireo-retry", retried);
 
-  const logFinal = (u: UpstreamUsage) =>
-    logUsage(env, {
-      ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
-      promptTokens: u.promptTokens, completionTokens: u.completionTokens,
-      cachedTokens: u.cachedTokens, reasoningTokens: u.reasoningTokens,
-      ttftMs: u.ttftMs ?? attempt.ms,
-      status: upstreamRes.status, provider: u.provider, generationId: u.generationId,
-      costUsd: u.costUsd, latencyMs: Date.now() - reqStart, finishReason: u.finishReason, fallback,
-    });
+  const finalEntry = (u: UpstreamUsage): UsageEntry => ({
+    ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
+    promptTokens: u.promptTokens, completionTokens: u.completionTokens,
+    cachedTokens: u.cachedTokens, cacheWriteTokens: u.cacheWriteTokens, reasoningTokens: u.reasoningTokens,
+    ttftMs: u.ttftMs ?? attempt.ms,
+    status: upstreamRes.status, provider: u.provider, generationId: u.generationId,
+    costUsd: u.costUsd, latencyMs: Date.now() - reqStart, finishReason: u.finishReason, fallback,
+  });
 
   const isStream = wantStream || (upstreamRes.headers.get("content-type") || "").includes("text/event-stream");
   if (isStream && upstreamRes.ok && upstreamRes.body) {
-    // Usage & TTFT are read from the stream as it passes through, and logged when it ends.
-    const sniffed = upstreamRes.body.pipeThrough(usageSniffer(reqStart, (u) => ctx.waitUntil(logFinal(u))));
+    // Usage & TTFT are read from the stream as it passes through, and logged when it ends. Headers are
+    // already sent by then, so the telemetry numbers follow the last event as one SSE comment line.
+    const trailer = req.headers.get("x-albireo-usage-trailer") !== "0";
+    const sniffed = upstreamRes.body.pipeThrough(
+      usageSniffer(reqStart, (u) => {
+        const entry = finalEntry(u);
+        const t = telemetryFor(env, entry);
+        ctx.waitUntil(logUsage(env, { ...entry, telemetry: t }));
+        return trailer ? telemetrySseComment(decision.role, decision.model, t) : undefined;
+      }),
+    );
     return new Response(sniffed, { status: upstreamRes.status, headers: outHeaders });
   }
 
@@ -1254,7 +1313,10 @@ export async function handleGateway(
   if (parsed.cachedTokens > 0) outHeaders.set("x-albireo-cache-tokens", String(parsed.cachedTokens));
   if (parsed.provider) outHeaders.set("x-albireo-provider", parsed.provider);
   outHeaders.set("x-albireo-ttft-ms", String(attempt.ms));
-  ctx.waitUntil(logFinal(parsed));
+  const entry = finalEntry(parsed);
+  const t = telemetryFor(env, entry);
+  for (const [k, v] of Object.entries(telemetryHeaders(t))) outHeaders.set(k, v);
+  ctx.waitUntil(logUsage(env, { ...entry, telemetry: t }));
   return new Response(rawText, { status: upstreamRes.status, headers: outHeaders });
 }
 
@@ -1268,14 +1330,18 @@ export async function runAccountTest(
   const pkRow = await env.DB.prepare(
     `SELECT ciphertext, iv FROM provider_key WHERE userId = ? AND provider = 'openrouter'`,
   ).bind(userId).first<{ ciphertext: string; iv: string }>();
+  const planRow = await env.DB.prepare(
+    `SELECT plan FROM user_plan WHERE userId = ?`,
+  ).bind(userId).first<{ plan: string }>();
 
   const pair = await resolvePairForUser(env, userId, pairId || "albireo/free");
   if (!pair) return json({ error: "bad_pair", message: "Unknown pair." }, 400);
 
   const isFreePair = pair.id === "albireo/free" || pair.id.startsWith("albireo/free-");
+  const hasPaidPlan = PAID_PLANS.has(planRow?.plan || "free");
   const openRouterKey = pkRow
     ? await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${userId}:openrouter`)
-    : isFreePair || env.ALLOW_PLATFORM_KEY_PAID === "1"
+    : isFreePair || hasPaidPlan || env.ALLOW_PLATFORM_KEY_PAID === "1"
       ? env.OPENROUTER_API_KEY || ""
       : "";
   if (!openRouterKey) {
@@ -1320,6 +1386,8 @@ export async function runAccountTest(
       reason: decision.reason,
       promptTokens: Number(u.prompt_tokens ?? 0) || 0,
       completionTokens: Number(u.completion_tokens ?? 0) || 0,
+      costUsd: u.cost != null && Number.isFinite(Number(u.cost)) ? Number(u.cost) : null,
+      pairLead: pair.lead,
       status: res.status,
     }),
   );

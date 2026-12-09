@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"><defs><linearGradient id="paint"><stop stop-color="#FBF7F0"/></linearGradient></defs><rect width="1000" height="1000" rx="220" fill="#C8704F"/><g transform="translate(0 75)"><g fill="url(#paint)"><path d="M100 472 A400 400 0 0 1 900 472 L900 498 L100 498 Z"/>
+<path d="M100 542 H827 Q852 542 834 562 L776 621 H100 Z"/>
+<path d="M100 665 H635 L560 740 H100 Z"/>
+<path d="M714 665 H792 L900 557 V777 H520 L577 720 H843 V662 L807 700 H680 Z"/></g></g></svg>

@@ -36,7 +36,7 @@ An **agent harness** is the runtime shell wrapped around an LLM—its tool loop,
 |---|---|---|---|---|---|---|---|
 | **OpenClaw** | OpenClaw Community (Open Source) | Multi-channel proactive personal operator ("the Gateway") | Workspace markdown (`SOUL.md`, `AGENTS.md`, `HEARTBEAT.md`), transcripts | **Dual-mode:** Rigid Cron (`cron/jobs.json`) + adaptive cognitive **Heartbeats** (silent if nothing needs action) | Native Gateway for Telegram, WhatsApp, Slack, Discord, iMessage, Email + WebSocket Web UI | Main, Isolated, and spawned Sub-agent sessions + modular `skills/` (`SKILL.md`) + MCP | Everyday life/work operator living in chat apps + 24/7 proactive monitoring |
 | **Hermes Agent** | Nous Research (MIT) | Self-improving, persistent-memory general assistant | Structured `MEMORY.md`, `USER.md`, **SQLite FTS5** full-text session search + self-authored `SKILL.md` loop | Natural-language & cron background tasks | CLI/TUI, Web/Desktop, Telegram, Discord, Slack, WhatsApp, Email | Concurrent child sub-agents reporting summaries back to main thread + native **MCP** | Researchers, operators, and power users who want an agent that learns workflows over time |
-| **`fx`** | Vercel Labs (Open Source, Zig) | Ultra-minimal, Unix-native harness (6–8 MiB native binary, µs cold start) | Lightweight scrollback/session files, JSON scripting (`fx ask`) | Systemd timers / cron + scriptable pipelines | CLI, JSON/pipe output, **ACP** (Agent Client Protocol), `libfx` / WASM | Embeddable sub-invocations, MCP & AI SDK (`@ai-sdk/harness-fx`) | Developers & automation builders wanting blazing-fast, low-RAM cron pipelines and Unix ergonomics |
+| **`fx`** | Vercel Labs (Open Source, Zig) | Minimal, Unix-native harness (single small native binary; vendor-stated ~6 MiB and near-instant start; experimental) | Lightweight scrollback/session files, JSON scripting (`fx ask`) | Systemd timers / cron + scriptable pipelines | CLI, JSON/pipe output, **ACP** (Agent Client Protocol), `libfx` / WASM | Embeddable sub-invocations, MCP & AI SDK (`@ai-sdk/harness-fx`) | Developers & automation builders wanting blazing-fast, low-RAM cron pipelines and Unix ergonomics |
 | **Goose** | Linux Foundation / Block (Apache 2.0, Rust) | Portable single-binary, MCP-first extensible automation | Local session store & declarative recipes | Recipe-driven scheduled runs | CLI, Desktop, Web bridge | First-class **MCP** extension ecosystem + sub-agent recipes | Users plugging in dozens of third-party MCP tools (Notion, Linear, GitHub, Postgres, Slack) |
 | **OpenCode** | OpenCode (Open Source) | Multi-client engineering & workspace powerhouse | SQLite session store, shared daemon server | Server-managed background tasks | Terminal, Web, IDE clients via shared HTTP/WS server | Plan/Build modes, Code Mode tool chaining, sub-agents, MCP | Developers whose 24/7 general agent also ships code and manages repos |
 | **Pi (`pi`)** | Mario Zechner (MIT) | Minimal, hackable foundational agent SDK | Clean file/SDK state | Custom triggers / cron | Minimal CLI + embeddable SDK | Composable agent loop (used as building block inside OpenClaw and custom agents) | Tinkerers building custom harnesses from scratch on their Orbit VM |
@@ -221,10 +221,10 @@ For users who already run Hermes, OpenClaw, Goose, OpenCode, Pi or `fx` on their
 
 | Harness | Where it goes |
 |---|---|
-| Hermes Agent | `~/.hermes/config.yaml` → `model.provider: custom`, `base_url: …/v1`; key in `~/.hermes/.env` |
+| Hermes Agent | `~/.hermes/config.yaml` → `model.provider: custom`, `base_url: …/v1`, `api_key: ${ALBIREO_KEY}`; the key itself in `~/.hermes/.env` |
 | OpenClaw | `~/.openclaw/openclaw.json` → `models.providers.albireo { baseUrl, apiKey, api: "openai-completions" }`, primary `albireo/vega` |
-| Goose | `GOOSE_PROVIDER=openai`, `OPENAI_HOST`, `OPENAI_API_KEY`, `GOOSE_MODEL` |
-| OpenCode | `opencode.json` provider via `@ai-sdk/openai-compatible` |
+| Goose | `GOOSE_PROVIDER=openai`, `OPENAI_HOST` (bare host, no `/v1`), `OPENAI_BASE_PATH=v1/chat/completions`, `OPENAI_API_KEY`, `GOOSE_MODEL` |
+| OpenCode | `opencode.json` provider via `@ai-sdk/openai-compatible` (V1 keys, still read by V2; V2-native form uses `providers` / `package` / `settings`) |
 | Anything else | `OPENAI_BASE_URL` / `ANTHROPIC_BASE_URL` + key, model = pair ID |
 
 - **Pricing:** no new SKU. Usage draws from the user's existing plan (Free `albireo/free`, credits, Pro, Ultra).

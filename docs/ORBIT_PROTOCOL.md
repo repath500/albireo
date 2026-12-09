@@ -42,7 +42,7 @@ orbitd on the user's VM (orbitd/)  →  harness  →  Fusion gateway (/v1) + Exa
 | `POST /api/orbit/vm/token` | | `{token}`: one-time VM agent token, shown once, stored hashed |
 
 ```ts
-type Harness = "openclaw" | "hermes" | "goose" | "opencode" | "pi" | "fx";
+type Harness = "native" | "openclaw" | "hermes" | "goose" | "opencode" | "pi" | "fx";
 type Region  = "eu" | "us";
 type Vm = {
   id: string; status: "provisioning" | "running" | "stopped" | "error";
@@ -63,6 +63,11 @@ type Model = { id: string; label: string; tier: "mira" | "higher" | "byok"; incl
 
 Everything else (threads, crons, skills, channels, tool keys, settings) lives on
 the VM and goes over the tunnel as RPC (below), never through REST.
+
+`orbitd` also reports bundled Exa counters with `POST /api/orbit/usage/exa` using
+the VM agent token (`Authorization: Bearer <vm token>`), not a browser session.
+Body: `{searches?: number, crawls?: number}` (non-negative integer increments,
+at least one nonzero). Returns `{ok:true}`.
 
 ## Tunnel (WebSocket, JSON frames)
 
@@ -89,15 +94,55 @@ RPC methods (all implemented by `orbitd`):
 `settings.set {defaultModel?, cronModel?, heartbeatMinutes?, persona?}`,
 `harness.info` (`{harness, version, capabilities[]}`).
 
+### RPC result shapes (v0.1, fixed by the chat UI in PR #2)
+
+```ts
+// List methods return a bare array (the UI reads result.length / result.sort).
+// threads.list  → { id, title, createdAt, updatedAt, kind?: "cron", running: boolean }[]
+// threads.get  → { messages: (
+//     { role: "user", text, attachments?, at, via?: "cron" }
+//   | { role: "assistant", runId, model, startedAt, events: RunEvent[], end?: { status, usage } }
+//   )[] }
+// crons.list    → { id, name, schedule, prompt, model, channel?, enabled, lastRun?: { at, status } }[]
+// files.list    → { name, type: "dir" | "file", size, modTime, note?, path }[]
+// secrets.list  → { name, last4, updatedAt }[]   // values are never returned
+// channels.list → { kind, connected, account?, config? }[]   // one row per kind; config is redacted
+// skills.list   → { name, path, description? }[]
+// files.read    → { content: string }
+```
+
+`run.start` may also carry `via: "cron"` and `userText`, so a cron-started run
+appears in its thread with the prompt that triggered it.
+
 ### Frames from VM → browser
 
 ```ts
 { id, type: "rpc.result", ok: boolean, result?: any, error?: string }
 { type: "vm.status", connected: boolean, harness, cpu?: number, ramMb?: number }
-{ type: "run.start",  runId, threadId, model, startedAt }
+{ type: "run.start",  runId, threadId, model, startedAt, via?: "cron", userText?: string }
 { type: "run.event",  runId, event: RunEvent }
-{ type: "run.end",    runId, status: "done" | "stopped" | "error", usage: { inputTokens, outputTokens, costUsd, billedTo: "mira" | "allowance" | "credits" | "byok" } }
+{ type: "run.end",    runId, status: "done" | "stopped" | "error", usage: RunUsage }
 ```
+
+```ts
+// Totals over every gateway call in the run. Fields after billedTo were added in v0.2 (telemetry);
+// they are optional, so a v0.1 client ignores them and a v0.1 daemon may omit them.
+type RunUsage = {
+  inputTokens: number;          // total input, including cache reads and writes
+  outputTokens: number;         // includes reasoning tokens
+  costUsd: number;
+  billedTo: "mira" | "allowance" | "credits" | "byok";
+  cacheReadTokens?: number;     // input served from the provider's prompt cache
+  cacheWriteTokens?: number;    // input written to the prompt cache
+  reasoningTokens?: number;
+  baselineModel?: string;       // single model the run is compared with, e.g. "anthropic/claude-sonnet-5.5"
+  baselineUsd?: number;         // same tokens on baselineModel at list price, no cache discount
+  savedUsd?: number;            // baselineUsd - costUsd; negative when the run cost more than the baseline
+}
+```
+
+orbitd sums these from the gateway's `x-albireo-*` response headers (non-streaming) or the trailing
+`: x-albireo-usage {json}` SSE comment (streaming); see `worker/telemetry.ts`.
 
 ```ts
 type RunEvent =

@@ -178,16 +178,16 @@ const ORBIT_HARNESSES = {
   },
   fx: {
     files: [
-      ['fx.toml', '7 MiB Zig'],
+      ['fx.toml', 'config'],
       ['timers/brief.timer', 'systemd'],
       ['scripts/diff.sh', 'Unix pipe'],
       ['mcp.json', 'Exa + Chrome'],
     ],
-    step1: '<code>fx ask --json</code> forked 2 parallel workers on <code>mira</code> (0.4 ms start)',
+    step1: '<code>fx ask --json</code> ran 2 parallel workers on <code>mira</code>',
     step4: 'Enabled <code>brief.timer</code> (07:00 UTC) piping JSON diff to Telegram webhook',
     lead: 'Lead · vega (Sonnet 5.5 + Qwen4)',
     reply: 'Pipeline verified and committed under <code>/workspace/scripts/diff.sh</code>. Runs headless via <code>fx ask</code> every morning on unlimited <code>mira</code>, escalating to <code>vega</code> only when the JSON diff is non-empty.',
-    badge: 'fx (Zig) · mira + vega',
+    badge: 'fx · mira + vega',
   },
 };
 document.querySelectorAll('[data-orbit-demo]').forEach((win) => {
@@ -198,10 +198,16 @@ document.querySelectorAll('[data-orbit-demo]').forEach((win) => {
   const leadEl = win.querySelector('[data-orbit-lead]');
   const replyEl = win.querySelector('[data-orbit-reply]');
   const badgeEl = win.querySelector('[data-orbit-badge]');
+  const panelEl = win.querySelector('[role="tabpanel"]');
   const select = (key) => {
     const d = ORBIT_HARNESSES[key];
     if (!d) return;
-    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.harnessTab === key)));
+    tabs.forEach((t) => {
+      const on = t.dataset.harnessTab === key;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+    });
+    if (panelEl) panelEl.setAttribute('aria-labelledby', `otab-${key}`);
     if (filesEl) filesEl.innerHTML = d.files.map(([f, m]) => `<div class="orbit-file"><code>${f}</code><em>${m}</em></div>`).join('');
     if (step1El) step1El.innerHTML = d.step1;
     if (step4El) step4El.innerHTML = d.step4;
@@ -209,7 +215,16 @@ document.querySelectorAll('[data-orbit-demo]').forEach((win) => {
     if (replyEl) replyEl.innerHTML = d.reply;
     if (badgeEl) badgeEl.textContent = d.badge;
   };
-  tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.harnessTab)));
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(t.dataset.harnessTab));
+    t.addEventListener('keydown', (e) => {
+      const last = tabs.length - 1;
+      const to = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i + last) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
+      if (to < 0) return;
+      e.preventDefault();
+      select(tabs[to].dataset.harnessTab); tabs[to].focus();
+    });
+  });
 });
 
 /* ---------- orbit: harness config tabs (bring your own harness) ---------- */
@@ -227,11 +242,42 @@ document.querySelectorAll('[data-orbit-connect]').forEach((box) => {
   tabs.forEach((t, i) => {
     t.addEventListener('click', () => select(t));
     t.addEventListener('keydown', (e) => {
-      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (!d) return;
+      const last = tabs.length - 1;
+      const to = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i + last) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
+      if (to < 0) return;
       e.preventDefault();
-      const next = tabs[(i + d + tabs.length) % tabs.length];
-      select(next); next.focus();
+      select(tabs[to]); tabs[to].focus();
     });
   });
+});
+
+/* ---------- used by: prev/next and a counter for the snap carousel (the rail scrolls without this) ---------- */
+document.querySelectorAll('[data-carousel]').forEach((rail) => {
+  const ctl = rail.closest('section')?.querySelector('[data-carousel-ctl]');
+  if (!ctl) return;
+  const cards = [...rail.children];
+  const prev = ctl.querySelector('[data-carousel-prev]');
+  const next = ctl.querySelector('[data-carousel-next]');
+  const at = ctl.querySelector('[data-carousel-at]');
+  ctl.querySelector('[data-carousel-of]').textContent = cards.length;
+  const step = () => cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : rail.clientWidth;
+  const sync = () => {
+    const max = rail.scrollWidth - rail.clientWidth;
+    ctl.hidden = max < 4;
+    const i = Math.round(rail.scrollLeft / step());
+    at.textContent = rail.scrollLeft >= max - 4 ? cards.length : Math.min(i + 1, cards.length);
+    prev.disabled = rail.scrollLeft <= 4;
+    next.disabled = rail.scrollLeft >= max - 4;
+  };
+  prev.addEventListener('click', () => rail.scrollBy({ left: -step(), behavior: reduced ? 'auto' : 'smooth' }));
+  next.addEventListener('click', () => rail.scrollBy({ left: step(), behavior: reduced ? 'auto' : 'smooth' }));
+  rail.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    rail.scrollBy({ left: d * step(), behavior: reduced ? 'auto' : 'smooth' });
+  });
+  rail.addEventListener('scroll', () => requestAnimationFrame(sync), { passive: true });
+  addEventListener('resize', sync);
+  sync();
 });

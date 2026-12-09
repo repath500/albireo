@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Launch your Albireo Orbit VM</title>
+<meta name="description" content="Pick a harness and a region, and launch your dedicated 24/7 Albireo Orbit agent VM in one step.">
+<meta property="og:title" content="Launch your Albireo Orbit VM">
+<meta property="og:description" content="Pick a harness and a region, and launch your dedicated 24/7 Albireo Orbit agent VM in one step.">
+<meta name="robots" content="noindex">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="orbit-setup.css">
+</head>
+<body class="is-article is-app">
+{{NAV}}
+<main id="top">
+  <section class="osu" data-setup>
+    <div class="wrap">
+      <header class="osu__head">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>albireo orbit · 1-step setup</p>
+        <h1>Launch your Orbit VM</h1>
+        <p class="osu__lead">Pick a harness and a region. Your dedicated 24/7 VM boots in about 30 seconds with unlimited <code class="inline-code">mira</code>, +$15 a month on higher tiers and Exa.ai search already wired in.</p>
+      </header>
+
+      <div class="osu__gate" data-screen="loading" role="status" aria-live="polite">
+        <p>Checking your session…</p>
+      </div>
+
+      <div class="osu__gate" data-screen="signin" hidden>
+        <h2>Sign in to launch</h2>
+        <p>Your VM belongs to your Albireo account. Create one or sign in, then come back here.</p>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="signin.html#signup">Create an account</a>
+          <a class="btn btn--outline" href="signin.html">Sign in</a>
+        </div>
+      </div>
+
+      <div class="osu__gate" data-screen="existing" hidden>
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>you already have a vm</p>
+        <h2 data-ex-host>Your Orbit VM</h2>
+        <dl class="osu__facts">
+          <div><dt>Status</dt><dd data-ex-status>—</dd></div>
+          <div><dt>Harness</dt><dd data-ex-harness>—</dd></div>
+          <div><dt>Region</dt><dd data-ex-region>—</dd></div>
+        </dl>
+        <div class="btn-row">
+          <a class="btn btn--primary" href="orbit-app.html">Open Orbit</a>
+          <a class="btn btn--outline" href="account.html#orbit">Manage in your account</a>
+        </div>
+      </div>
+
+      <form class="osu__form" data-screen="form" hidden novalidate>
+        <div class="osu__main">
+          <fieldset class="osu__set">
+            <legend><span class="osu__n">1</span>Choose your harness</legend>
+            <p class="osu__hint">The open-source agent that runs on your VM. You can switch later; every harness shares the same <code class="inline-code">/workspace</code>.</p>
+            <div class="osu__cards osu__cards--harness">
+              <label class="osu__card"><input type="radio" name="harness" value="openclaw" checked><span class="osu__card-in">{{i:openclaw-color}}<b>OpenClaw</b><em>Always-on assistant. Chat apps, crons and silent heartbeats.</em></span></label>
+              <label class="osu__card"><input type="radio" name="harness" value="hermes"><span class="osu__card-in">{{i:hermesagent}}<b>Hermes Agent</b><em>Self-improving researcher with persistent memory.</em></span></label>
+              <label class="osu__card"><input type="radio" name="harness" value="goose"><span class="osu__card-in">{{i:goose}}<b>Goose</b><em>MCP powerhouse for plugging in dozens of tools.</em></span></label>
+              <label class="osu__card"><input type="radio" name="harness" value="opencode"><span class="osu__card-in">{{i:opencode}}<b>OpenCode</b><em>Coding agent for repos, with Plan and Build modes.</em></span></label>
+              <label class="osu__card"><input type="radio" name="harness" value="fx"><span class="osu__card-in">{{i:vercel}}<b>fx</b><em>Tiny native Zig agent for fast scripts. Experimental.</em></span></label>
+              <label class="osu__card"><input type="radio" name="harness" value="pi"><span class="osu__card-in">{{i:pi}}<b>Pi</b><em>Minimal, hackable base for building your own loop.</em></span></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="osu__set">
+            <legend><span class="osu__n">2</span>Choose a region</legend>
+            <p class="osu__hint">Pick the one closer to you, or the one that fits your data residency needs.</p>
+            <div class="osu__cards osu__cards--region">
+              <label class="osu__card"><input type="radio" name="region" value="eu" checked><span class="osu__card-in osu__card-in--plain"><b>Europe</b><em>Falkenstein / Helsinki</em></span></label>
+              <label class="osu__card"><input type="radio" name="region" value="us"><span class="osu__card-in osu__card-in--plain"><b>United States</b><em>Ashburn / Hillsboro</em></span></label>
+            </div>
+          </fieldset>
+
+          <fieldset class="osu__set" data-keys-set>
+            <legend><span class="osu__n">3</span>Your own keys <span class="osu__opt">optional</span></legend>
+            <p class="osu__hint">Use Anthropic, OpenAI or OpenRouter at 0% markup, alongside the models that come with Orbit. Skip this and add keys later from Settings.</p>
+            <div class="osu__incl">{{i:exa-color}}<span><b>Exa.ai search is already included.</b> 1,000 searches and 1,000 page extractions a month, no key needed.</span></div>
+            <details class="osu__keys">
+              <summary>Add provider keys</summary>
+              <div class="osu__keyrows">
+                <div class="field"><label for="k-anthropic">{{i:anthropic}}Anthropic</label><input id="k-anthropic" name="ANTHROPIC_API_KEY" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></div>
+                <div class="field"><label for="k-openai">{{i:openai}}OpenAI</label><input id="k-openai" name="OPENAI_API_KEY" type="password" autocomplete="off" spellcheck="false" placeholder="sk-…"></div>
+                <div class="field"><label for="k-openrouter">{{i:openrouter}}OpenRouter</label><input id="k-openrouter" name="OPENROUTER_API_KEY" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"></div>
+              </div>
+              <p class="osu__hint">Keys go straight from this page to your VM's encrypted vault once it is online. They never touch Albireo's servers and are not saved in your browser.</p>
+            </details>
+          </fieldset>
+        </div>
+
+        <aside class="osu__side" aria-label="Order summary">
+          <p class="osu__side-k">Your Orbit VM</p>
+          <p class="osu__price"><b>$30</b> <span>a month</span></p>
+          <dl class="osu__facts">
+            <div><dt>Harness</dt><dd data-sum-harness>OpenClaw</dd></div>
+            <div><dt>Region</dt><dd data-sum-region>Europe</dd></div>
+            <div><dt>Compute</dt><dd>2 vCPU · 4 GB · 40 GB</dd></div>
+            <div><dt>Models</dt><dd>Unlimited <code class="inline-code">mira</code> + $15</dd></div>
+          </dl>
+          <div data-launch-only>
+            <button class="btn btn--primary osu__go" type="submit" data-launch>Launch my VM</button>
+          </div>
+          <div class="osu__wl" data-waitlist-only hidden>
+            <p class="osu__soon"><b>Orbit is opening soon.</b> Leave your email and we will write when your VM can launch.</p>
+            <div class="field"><label for="wl-email">Email</label><input id="wl-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>
+            <button class="btn btn--primary osu__go" type="submit" data-waitlist>Join the waitlist</button>
+          </div>
+          <p class="osu__status" role="status" aria-live="polite" data-status></p>
+          <p class="osu__fine">No chats, memory or keys are stored on Albireo servers. Everything lives on your VM.</p>
+        </aside>
+      </form>
+
+      <div class="osu__prog" data-screen="progress" hidden>
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>launching</p>
+        <h2 data-prog-title>Starting your VM…</h2>
+        <p class="osu__lead" data-prog-sub>This usually takes about 30 seconds. You can leave this page open.</p>
+        <ol class="osu__steps" data-steps>
+          <li data-step="provision"><span class="osu__dot" aria-hidden="true"></span><span>Provisioning your VM<span data-region-label></span></span></li>
+          <li data-step="boot"><span class="osu__dot" aria-hidden="true"></span><span>Booting <code class="inline-code">orbitd</code> and starting <span data-harness-label>your harness</span></span></li>
+          <li data-step="connect"><span class="osu__dot" aria-hidden="true"></span><span>Connecting the encrypted tunnel</span></li>
+          <li data-step="keys" hidden><span class="osu__dot" aria-hidden="true"></span><span>Saving your keys to the VM vault</span></li>
+        </ol>
+        <p class="osu__status" role="status" aria-live="polite" data-prog-status></p>
+        <div class="btn-row" data-prog-actions hidden>
+          <a class="btn btn--primary" href="orbit-app.html">Open Orbit</a>
+        </div>
+        <div class="btn-row" data-prog-retry hidden>
+          <button class="btn btn--primary" type="button" data-retry>Check again</button>
+          <a class="btn btn--outline" href="mailto:{{CONTACT}}?subject=Orbit%20VM%20help">Email the team</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="orbit-setup.js"></script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Your Albireo usage</title>
+<meta name="description" content="Tokens, prompt-cache hits, spend and savings against a single model for your Albireo gateway calls.">
+<meta property="og:title" content="Your Albireo usage">
+<meta property="og:description" content="Tokens, prompt-cache hits, spend and savings against a single model.">
+<meta name="robots" content="noindex">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="usage.css">
+</head>
+<body class="is-article is-app">
+{{NAV}}
+<main id="top">
+  <section class="acct usage" data-usage-page>
+    <div class="wrap">
+      <div class="acct__gate" data-gate role="status" aria-live="polite">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>usage</p>
+        <h1 data-gate-title>Loading your usage…</h1>
+        <p data-gate-text>One moment.</p>
+        <div class="btn-row" data-gate-actions hidden>
+          <a class="btn btn--primary" href="signin.html">Sign in</a>
+        </div>
+      </div>
+
+      <div data-body hidden>
+        <header class="usage__head">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>usage</p>
+          <h1>Usage and savings.</h1>
+          <p class="usage__lede">What your gateway calls cost, how much the prompt cache served, and what the same tokens would have cost on one model. If a pair cost more than that model, it shows here as a loss.</p>
+          <div class="usage__range" role="group" aria-label="Time range">
+            <button type="button" data-range="24h" aria-pressed="false">24 hours</button>
+            <button type="button" data-range="7d" aria-pressed="true">7 days</button>
+            <button type="button" data-range="30d" aria-pressed="false">30 days</button>
+          </div>
+          <a class="link usage__back" href="account.html">Back to account</a>
+        </header>
+
+        <div class="usage__tiles" data-tiles aria-live="polite">
+          <div class="usage__tile"><span>Spend</span><b data-t-spend>—</b><em data-t-spend-sub></em></div>
+          <div class="usage__tile" data-t-saved-tile><span data-t-saved-label>Saved vs single model</span><b data-t-saved>—</b><em data-t-saved-sub></em></div>
+          <div class="usage__tile"><span>Cache hit rate</span><b data-t-cache>—</b><em data-t-cache-sub></em></div>
+          <div class="usage__tile"><span>Tokens</span><b data-t-tokens>—</b><em data-t-tokens-sub></em></div>
+        </div>
+
+        <article class="usage__card">
+          <div class="usage__card-head">
+            <h2>Daily spend</h2>
+            <ul class="usage__legend" aria-hidden="true">
+              <li><i class="k k--paid"></i>Paid</li>
+              <li><i class="k k--base"></i>Single-model baseline</li>
+            </ul>
+          </div>
+          <div class="usage__chart" data-chart></div>
+        </article>
+
+        <article class="usage__card">
+          <div class="usage__card-head">
+            <h2>By pair</h2>
+            <p class="t-small muted">Baseline is the pair's Lead at list price with no cache discount, unless noted.</p>
+          </div>
+          <div class="usage__scroll">
+            <table class="usage__table" data-pairs>
+              <thead><tr>
+                <th scope="col">Pair</th><th scope="col" class="n">Calls</th><th scope="col" class="n">Sidekick tokens</th>
+                <th scope="col" class="n">Cache hit</th><th scope="col" class="n">Spend</th><th scope="col">Compared with</th>
+                <th scope="col" class="n">Baseline</th><th scope="col" class="n">Saved</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="usage__card">
+          <div class="usage__card-head">
+            <h2>Recent calls</h2>
+            <p class="t-small muted">Select a row for the token and price breakdown.</p>
+          </div>
+          <div class="usage__scroll">
+            <table class="usage__table usage__table--calls" data-calls>
+              <thead><tr>
+                <th scope="col">Time</th><th scope="col">Pair</th><th scope="col">Route</th><th scope="col">Model</th>
+                <th scope="col" class="n">In</th><th scope="col" class="n">Cached</th><th scope="col" class="n">Out</th>
+                <th scope="col" class="n">Cost</th><th scope="col" class="n">Saved</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <button class="btn btn--outline" type="button" data-more hidden>Load more</button>
+        </article>
+
+        <p class="t-small muted usage__foot">Spend is the cost OpenRouter reported for each call; where it did not, it is priced from list prices and the provider's published cache multipliers. Models without a known list price show "—" rather than a guess.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="usage.js"></script>
+</body>
+</html>
