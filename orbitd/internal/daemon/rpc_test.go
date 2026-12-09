@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/repath500/albireo/orbitd/internal/harness"
+	"github.com/repath500/albireo/orbitd/internal/protocol"
 	"github.com/repath500/albireo/orbitd/internal/store"
 	"github.com/repath500/albireo/orbitd/internal/vault"
 )
@@ -123,8 +124,8 @@ func TestCronsRPCValidationAndRoundTrip(t *testing.T) {
 	if res.err != nil {
 		t.Fatal(res.err)
 	}
-	jobs := res.value.(map[string]any)["crons"].([]store.CronJob)
-	if len(jobs) != 1 {
+	jobs := res.value.([]map[string]any)
+	if len(jobs) != 1 || jobs[0]["id"] != job.ID {
 		t.Fatalf("bad jobs %#v", jobs)
 	}
 	if res := callRPC(t, d, "crons.delete", `{"id":"`+job.ID+`"}`); res.err != nil {
@@ -168,6 +169,41 @@ func TestCronRunJobRecordsThreadRun(t *testing.T) {
 	}
 	if !sawTrigger || !sawEnd {
 		t.Fatalf("missing cron events trigger=%v end=%v events=%#v", sawTrigger, sawEnd, events)
+	}
+	// threads.list tags it as a cron thread; threads.get marks the prompt via:"cron".
+	list := callRPC(t, d, "threads.list", "").value.([]map[string]any)
+	if len(list) != 1 || list[0]["kind"] != "cron" {
+		t.Fatalf("cron thread not tagged %#v", list)
+	}
+	msgs := messagesFromRecords(events)
+	if len(msgs) < 2 || msgs[0]["role"] != "user" || msgs[0]["via"] != "cron" || msgs[1]["role"] != "assistant" {
+		t.Fatalf("bad cron messages %#v", msgs)
+	}
+	var start protocol.Frame
+	for _, ev := range events {
+		if ev.Type == protocol.FrameRunStart {
+			_ = json.Unmarshal(ev.Payload, &start)
+		}
+	}
+	if start.Via != "cron" || start.UserText != "hello cron" {
+		t.Fatalf("run.start missing via/userText %#v", start)
+	}
+}
+
+func TestListRPCsReturnBareArrays(t *testing.T) {
+	d := newTestDaemon(t)
+	if err := os.MkdirAll(filepath.Join(d.Workspace(), "notes"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range []string{"threads.list", "crons.list", "skills.list", "secrets.list", "channels.list"} {
+		b, _ := json.Marshal(callRPC(t, d, m, "").value)
+		if len(b) == 0 || b[0] != '[' {
+			t.Fatalf("%s must return a JSON array, got %s", m, b)
+		}
+	}
+	b, _ := json.Marshal(callRPC(t, d, "files.list", `{"path":"/"}`).value)
+	if !strings.Contains(string(b), `"type":"dir"`) {
+		t.Fatalf("files.list items need type dir|file: %s", b)
 	}
 }
 

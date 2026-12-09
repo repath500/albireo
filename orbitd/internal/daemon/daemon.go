@@ -43,9 +43,10 @@ type Daemon struct {
 	harness   harness.Harness
 	log       *log.Logger
 
-	mu    sync.RWMutex
-	conns map[*wsConn]struct{}
-	runs  map[string]context.CancelFunc
+	mu         sync.RWMutex
+	conns      map[*wsConn]struct{}
+	runs       map[string]context.CancelFunc
+	runThreads map[string]string // runID → threadID, for threads.list "running"
 
 	cron *CronEngine
 }
@@ -67,7 +68,7 @@ func New(cfg Config) (*Daemon, error) {
 	}
 	d := &Daemon{
 		workspace: cfg.Workspace, store: cfg.Store, vault: cfg.Vault, harness: cfg.Harness,
-		log: cfg.Logger, conns: map[*wsConn]struct{}{}, runs: map[string]context.CancelFunc{},
+		log: cfg.Logger, conns: map[*wsConn]struct{}{}, runs: map[string]context.CancelFunc{}, runThreads: map[string]string{},
 	}
 	if cfg.HeartbeatMinutes > 0 {
 		s, _ := d.GetSettings(context.Background())
@@ -316,10 +317,10 @@ func (d *Daemon) startChat(in protocol.Frame) {
 		settings, _ := d.GetSettings(context.Background())
 		model = settings.DefaultModel
 	}
-	d.runPrompt(threadID, text, model, in.Attachments, in.Tools, history)
+	d.runPrompt(threadID, text, model, in.Attachments, in.Tools, history, "")
 }
 
-func (d *Daemon) runPrompt(threadID, text, model string, attachments []protocol.Attachment, tools *protocol.ToolOptions, history []harness.ChatTurn) string {
+func (d *Daemon) runPrompt(threadID, text, model string, attachments []protocol.Attachment, tools *protocol.ToolOptions, history []harness.ChatTurn, via string) string {
 	if model == "" {
 		model = "mira"
 	}
@@ -327,9 +328,14 @@ func (d *Daemon) runPrompt(threadID, text, model string, attachments []protocol.
 	ctx, cancel := context.WithCancel(context.Background())
 	d.mu.Lock()
 	d.runs[runID] = cancel
+	d.runThreads[runID] = threadID
 	d.mu.Unlock()
 	started := time.Now()
-	d.emitRunFrame(threadID, runID, protocol.NewRunStart(runID, threadID, model, started))
+	startFrame := protocol.NewRunStart(runID, threadID, model, started)
+	if via != "" {
+		startFrame.Via, startFrame.UserText = via, text
+	}
+	d.emitRunFrame(threadID, runID, startFrame)
 
 	var usageMu sync.Mutex
 	usage := protocol.Usage{BilledTo: harness.BilledTo(model)}
@@ -358,6 +364,7 @@ func (d *Daemon) runPrompt(threadID, text, model string, attachments []protocol.
 	err := d.harness.Run(ctx, req, emit)
 	d.mu.Lock()
 	delete(d.runs, runID)
+	delete(d.runThreads, runID)
 	d.mu.Unlock()
 	cancel()
 	status := "done"

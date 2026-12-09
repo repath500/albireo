@@ -120,6 +120,8 @@ type Frame struct {
 	StartedAt   int64           `json:"startedAt,omitempty"`
 	CronID      string          `json:"cronId,omitempty"`
 	Name        string          `json:"name,omitempty"`
+	Via         string          `json:"via,omitempty"`      // run.start: "cron" for cron-started runs
+	UserText    string          `json:"userText,omitempty"` // run.start: prompt that started a cron run
 }
 
 // MarshalJSON keeps optional false-valued booleans out of ordinary frames while

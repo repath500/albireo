@@ -109,30 +109,33 @@ done:
 		t.Fatalf("threads.get failed: %#v", res)
 	}
 	var body struct {
-		Thread struct {
-			ID string `json:"id"`
-		} `json:"thread"`
-		Events []struct {
-			Type string `json:"type"`
-		} `json:"events"`
+		ID       string `json:"id"`
+		Messages []struct {
+			Role   string            `json:"role"`
+			Text   string            `json:"text"`
+			Events []json.RawMessage `json:"events"`
+			End    *struct {
+				Status string `json:"status"`
+			} `json:"end"`
+		} `json:"messages"`
 	}
 	if err := json.Unmarshal(res.Result, &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Thread.ID != threadID {
-		t.Fatalf("wrong thread %#v", body.Thread)
+	if body.ID != threadID {
+		t.Fatalf("wrong thread %q", body.ID)
 	}
 	var sawUser, sawEnd bool
-	for _, ev := range body.Events {
-		if ev.Type == protocol.FrameChatSend {
+	for _, m := range body.Messages {
+		if m.Role == "user" && m.Text != "" {
 			sawUser = true
 		}
-		if ev.Type == protocol.FrameRunEnd {
+		if m.Role == "assistant" && m.End != nil && len(m.Events) > 0 {
 			sawEnd = true
 		}
 	}
 	if !sawUser || !sawEnd {
-		t.Fatalf("stored log incomplete user=%v end=%v events=%#v", sawUser, sawEnd, body.Events)
+		t.Fatalf("stored log incomplete user=%v end=%v messages=%#v", sawUser, sawEnd, body.Messages)
 	}
 	history := d.threadHistory(threadID)
 	if len(history) != 2 || history[0].Role != "user" || history[1].Role != "assistant" {

@@ -59,7 +59,7 @@ func (d *Daemon) HandleRPC(ctx context.Context, method string, params json.RawMe
 	case "files.read":
 		return d.rpcFilesRead(params)
 	case "secrets.list":
-		return rpcOK(map[string]any{"secrets": d.vault.List()})
+		return rpcOK(d.vault.List()) // protocol v0.1: list RPCs return bare arrays
 	case "secrets.set":
 		return d.rpcSecretsSet(params)
 	case "secrets.delete":
@@ -94,7 +94,15 @@ func (d *Daemon) rpcThreadsList(ctx context.Context) rpcResult {
 	if threads == nil {
 		threads = []store.Thread{}
 	}
-	return rpcOK(map[string]any{"threads": threads})
+	out := make([]map[string]any, 0, len(threads))
+	for _, t := range threads {
+		item := map[string]any{"id": t.ID, "title": t.Title, "createdAt": t.CreatedAt, "updatedAt": t.UpdatedAt, "running": d.threadRunning(t.ID)}
+		if strings.HasPrefix(t.Title, "Cron: ") {
+			item["kind"] = "cron"
+		}
+		out = append(out, item)
+	}
+	return rpcOK(out)
 }
 
 func idParam(params json.RawMessage, keys ...string) (string, error) {
@@ -123,11 +131,7 @@ func (d *Daemon) rpcThreadsGet(ctx context.Context, params json.RawMessage) rpcR
 	if err != nil {
 		return rpcErr(err)
 	}
-	events := make([]json.RawMessage, 0, len(recs))
-	for _, r := range recs {
-		events = append(events, r.Payload)
-	}
-	return rpcOK(map[string]any{"thread": thread, "events": events})
+	return rpcOK(map[string]any{"id": thread.ID, "title": thread.Title, "messages": messagesFromRecords(recs)})
 }
 
 func (d *Daemon) rpcThreadsDelete(ctx context.Context, params json.RawMessage) rpcResult {
@@ -170,7 +174,22 @@ func (d *Daemon) rpcCronsList(ctx context.Context) rpcResult {
 	if jobs == nil {
 		jobs = []store.CronJob{}
 	}
-	return rpcOK(map[string]any{"crons": jobs})
+	out := make([]map[string]any, 0, len(jobs))
+	for _, j := range jobs {
+		item := map[string]any{"id": j.ID, "name": j.Name, "schedule": j.Schedule, "prompt": j.Prompt, "model": j.Model, "enabled": j.Enabled, "createdAt": j.CreatedAt, "updatedAt": j.UpdatedAt}
+		if j.Channel != "" {
+			item["channel"] = j.Channel
+		}
+		if j.NextRunAt > 0 {
+			item["nextRunAt"] = j.NextRunAt
+		}
+		if j.LastRunAt > 0 {
+			// Run outcome isn't tracked per job yet; the run itself is in its thread.
+			item["lastRun"] = map[string]any{"at": j.LastRunAt, "status": "ok"}
+		}
+		out = append(out, item)
+	}
+	return rpcOK(out)
 }
 
 func (d *Daemon) CreateCron(ctx context.Context, req harness.CronCreateRequest) (string, error) {
@@ -291,7 +310,7 @@ func (d *Daemon) rpcSkillsList() rpcResult {
 		return nil
 	})
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return rpcOK(map[string]any{"skills": out})
+	return rpcOK(out)
 }
 
 func (d *Daemon) securePath(p string) (string, error) {
@@ -375,7 +394,16 @@ func (d *Daemon) rpcFilesList(params json.RawMessage) rpcResult {
 	if displayPath == "" {
 		displayPath = "/"
 	}
-	return rpcOK(map[string]any{"path": displayPath, "entries": out})
+	_ = displayPath
+	items := make([]map[string]any, 0, len(out))
+	for _, fe := range out {
+		typ := "file"
+		if fe.Dir {
+			typ = "dir"
+		}
+		items = append(items, map[string]any{"name": fe.Name, "path": fe.Path, "type": typ, "size": fe.Size, "modTime": fe.ModTime})
+	}
+	return rpcOK(items)
 }
 
 func (d *Daemon) rpcFilesRead(params json.RawMessage) rpcResult {
@@ -458,10 +486,21 @@ func (d *Daemon) rpcChannelsList(ctx context.Context) rpcResult {
 	for i := range channels {
 		channels[i].Config = redactChannelConfig(channels[i].Config)
 	}
-	return rpcOK(map[string]any{
-		"channels":  channels,
-		"available": []string{"telegram", "slack", "discord", "whatsapp", "email"},
-	})
+	// One row per known kind (web is this chat), so the UI can offer "Connect" for the rest.
+	byKind := map[string]store.Channel{}
+	for _, c := range channels {
+		byKind[c.Kind] = c
+	}
+	out := []map[string]any{{"kind": "web", "connected": true, "account": "This chat"}}
+	for _, k := range []string{"telegram", "slack", "discord", "whatsapp", "email"} {
+		c, ok := byKind[k]
+		item := map[string]any{"kind": k, "connected": ok && c.Connected}
+		if ok && len(c.Config) > 0 {
+			item["config"] = c.Config // already redacted: secrets are vault refs
+		}
+		out = append(out, item)
+	}
+	return rpcOK(out)
 }
 
 func (d *Daemon) rpcChannelsConnect(ctx context.Context, params json.RawMessage) rpcResult {

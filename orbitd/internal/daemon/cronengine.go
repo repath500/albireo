@@ -120,7 +120,7 @@ func (e *CronEngine) RunJob(job store.CronJob) string {
 	e.d.persistFrame(thread.ID, "", cronTriggerFrame(job))
 	user := protocol.Frame{Type: protocol.FrameChatSend, ThreadID: thread.ID, Text: job.Prompt, Model: model}
 	e.d.persistFrame(thread.ID, "", user)
-	runID := e.d.runPrompt(thread.ID, job.Prompt, model, nil, nil, nil)
+	runID := e.d.runPrompt(thread.ID, job.Prompt, model, nil, nil, nil, "cron")
 	if job.Channel != "" {
 		if err := e.deliverer.Deliver(context.Background(), job.Channel, thread.ID, job.Prompt); err != nil && e.d.log != nil {
 			e.d.log.Printf("deliver cron %s to %s: %v", job.ID, job.Channel, err)
