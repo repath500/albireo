@@ -92,15 +92,18 @@ RPC methods (all implemented by `orbitd`):
 ### RPC result shapes (v0.1, fixed by the chat UI in PR #2)
 
 ```ts
-// threads.list → { threads: { id, title, updatedAt, via?: "cron" }[] }
+// List methods return a bare array (the UI reads result.length / result.sort).
+// threads.list  → { id, title, updatedAt, via?: "cron" }[]
 // threads.get  → { messages: (
 //     { role: "user", text, attachments?, at, via?: "cron" }
 //   | { role: "assistant", runId, model, startedAt, events: RunEvent[], end?: { status, usage } }
 //   )[] }
-// crons.list    → { crons: { id, name, schedule, prompt, model, channel?, enabled, lastRun?: { at, status } }[] }
-// files.list    → { files: { name, type: "dir" | "file", size, note?, path }[] }
-// secrets.list  → { secrets: { name, last4, updatedAt }[] }   // values are never returned
-// channels.list → { channels: { kind, connected, account? }[] }
+// crons.list    → { id, name, schedule, prompt, model, channel?, enabled, lastRun?: { at, status } }[]
+// files.list    → { name, type: "dir" | "file", size, note?, path }[]
+// secrets.list  → { name, last4, updatedAt }[]   // values are never returned
+// channels.list → { kind, connected, account? }[]
+// skills.list   → { name, description? }[]
+// files.read    → { content: string }
 ```
 
 `run.start` may also carry `via: "cron"` and `userText`, so a cron-started run
