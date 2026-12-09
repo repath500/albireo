@@ -14,11 +14,21 @@
 <main id="top">
   <section class="acct" data-account>
     <div class="wrap">
+      <div class="acct__gate" data-acct-gate role="status" aria-live="polite">
+        <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>account</p>
+        <h1 data-gate-title>Checking your session…</h1>
+        <p data-gate-text>One moment.</p>
+        <div class="btn-row" data-gate-actions hidden>
+          <button class="btn btn--primary" type="button" data-gate-retry>Try again</button>
+          <a class="btn btn--outline" href="signin.html">Sign in</a>
+        </div>
+      </div>
+      <div class="acct__body" data-acct-body hidden>
       <header class="acct__head">
         <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>account</p>
         <h1>Hello<span data-me-name></span>.</h1>
         <p class="acct__email" data-me-email></p>
-        <button class="btn btn--secondary acct__out" type="button" data-signout>Sign out</button>
+        <button class="btn btn--outline acct__out" type="button" data-signout>Sign out</button>
       </header>
 
       <div class="acct__grid">
@@ -54,10 +64,10 @@
           <h2>Plans</h2>
           <p>Billing opens soon. Ask for a plan and we will email you when it is ready.</p>
           <div class="acct__plans">
-            <button class="btn btn--secondary" type="button" data-plan="credits">Credits from €5</button>
-            <button class="btn btn--secondary" type="button" data-plan="starter">Starter, €15 a month</button>
-            <button class="btn btn--secondary" type="button" data-plan="pro">Pro, €35 a month</button>
-            <button class="btn btn--secondary" type="button" data-plan="ultra">Ultra, €75 a month</button>
+            <button class="btn btn--outline" type="button" data-plan="credits">Credits from €5</button>
+            <button class="btn btn--outline" type="button" data-plan="starter">Starter, €15 a month</button>
+            <button class="btn btn--outline" type="button" data-plan="pro">Pro, €35 a month</button>
+            <button class="btn btn--outline" type="button" data-plan="ultra">Ultra, €75 a month</button>
           </div>
           <p class="t-small muted" data-plans-status role="status"></p>
         </article>
@@ -146,6 +156,7 @@ export OPENAI_API_KEY=<span class="k">"alb_…"</span>
             <p class="t-small muted" data-test-status role="status"></p>
           </div>
         </article>
+      </div>
       </div>
     </div>
   </section>

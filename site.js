@@ -12,7 +12,9 @@ function splitWords(el) {
   for (const node of nodes) {
     const parts = node.textContent.split(/(\s+)/);
     const frag = document.createDocumentFragment();
-    for (const part of parts) {
+    // a long dash joins two words with no space ("breakthroughs—without"): split after it so the
+    // pair can wrap on a phone instead of running past the edge
+    for (const part of parts.flatMap((x) => (/^\s+$/.test(x) ? [x] : x.split(/(?<=[—–])/)))) {
       if (!part) continue;
       if (/^\s+$/.test(part)) { frag.append(document.createTextNode(part)); continue; }
       const outer = document.createElement('span');
@@ -30,7 +32,7 @@ function splitWords(el) {
 }
 
 if (!reduced && 'IntersectionObserver' in window) {
-  const heads = [...document.querySelectorAll('main section:not(.hero) h2, footer.closing h2')];
+  const heads = [...document.querySelectorAll('main section:not(.hero) h2:not(.eyebrow):not(.sr-only), footer.closing h2')];
   const follows = [...document.querySelectorAll('main section:not(.hero) .eyebrow, main section:not(.hero) .t-lead, main section:not(.hero) .section-head > p, footer.closing .section-head > p')];
   heads.forEach((h) => { h.setAttribute('aria-label', h.textContent.trim()); const n = splitWords(h); h.style.setProperty('--n', n); h.classList.add('rv'); });
   follows.forEach((p) => p.classList.add('rv-line'));
@@ -97,4 +99,51 @@ document.querySelectorAll('[data-calc]').forEach((form) => {
   };
   form.addEventListener('input', run);
   run();
+});
+
+/* ---------- mobile menu: a section with a submenu is one row that opens it ---------- */
+// system.js adds a chevron button next to the section's link; in the phone sheet the link is hidden
+// (site.css) and the button carries the section's name, so there is one control per row.
+document.querySelectorAll('.nav__item > .nav__expand').forEach((btn) => {
+  const link = btn.parentElement.querySelector('.nav__link');
+  if (!link || btn.querySelector('.nav__expand-text')) return;
+  const text = document.createElement('span');
+  text.className = 'nav__expand-text';
+  text.textContent = link.textContent.trim();
+  btn.prepend(text);
+  btn.removeAttribute('aria-label');
+});
+
+/* ---------- blog: topic filters ---------- */
+document.querySelectorAll('[data-topics]').forEach((bar) => {
+  const items = [...document.querySelectorAll('[data-topic]')];
+  const buttons = [...bar.querySelectorAll('button[data-filter]')];
+  const status = document.querySelector('[data-topic-status]');
+  const pick = (topic) => {
+    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.filter === topic)));
+    let shown = 0;
+    items.forEach((el) => { const on = topic === 'all' || el.dataset.topic.split(' ').includes(topic); el.hidden = !on; if (on) shown++; });
+    if (status) status.textContent = topic === 'all' ? '' : `${shown} ${shown === 1 ? 'post' : 'posts'}`;
+  };
+  buttons.forEach((b) => b.addEventListener('click', () => pick(b.dataset.filter)));
+});
+
+/* ---------- benchmark: wide tables announce that they scroll sideways ---------- */
+document.querySelectorAll('.bm-table-wrap').forEach((wrap) => {
+  const hint = document.createElement('p');
+  hint.className = 'bm-scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = 'Scroll the table sideways →';
+  wrap.before(hint);
+  if (!wrap.hasAttribute('tabindex')) { wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', 'Scrollable table'); }
+  const update = () => {
+    const scrollable = wrap.scrollWidth > wrap.clientWidth + 2;
+    wrap.classList.toggle('is-scrollable', scrollable);
+    wrap.classList.toggle('is-end', wrap.scrollLeft + wrap.clientWidth >= wrap.scrollWidth - 4);
+    hint.classList.toggle('is-on', scrollable);
+  };
+  wrap.addEventListener('scroll', update, { passive: true });
+  addEventListener('resize', update, { passive: true });
+  wrap.closest('details')?.addEventListener('toggle', update);
+  update();
 });

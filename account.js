@@ -41,6 +41,21 @@ if (forms.length) {
 
   getSession().then((s) => { if (s) location.replace('account.html'); }).catch(() => {});
 
+  document.querySelectorAll('[data-pw-toggle]').forEach((b) => b.addEventListener('click', () => {
+    const input = document.getElementById(b.getAttribute('aria-controls'));
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    b.textContent = show ? 'Hide' : 'Show';
+    b.setAttribute('aria-pressed', String(show));
+    input.focus();
+  }));
+  const forgot = document.querySelector('[data-forgot]');
+  if (forgot) forgot.addEventListener('click', () => {
+    const note = document.getElementById(forgot.getAttribute('aria-controls'));
+    note.hidden = !note.hidden;
+    forgot.setAttribute('aria-expanded', String(!note.hidden));
+  });
+
   const MESSAGES = {
     USER_ALREADY_EXISTS: 'An account with this email already exists. Sign in instead.',
     INVALID_EMAIL_OR_PASSWORD: 'That email and password do not match.',
@@ -209,10 +224,28 @@ if (acct) {
     }
   };
 
+  const gate = document.querySelector('[data-acct-gate]');
+  const body = document.querySelector('[data-acct-body]');
+  const showGate = (title, text) => {
+    body.hidden = true; gate.hidden = false;
+    gate.querySelector('[data-gate-title]').textContent = title;
+    gate.querySelector('[data-gate-text]').textContent = text;
+    gate.querySelector('[data-gate-actions]').hidden = false;
+  };
+  gate.querySelector('[data-gate-retry]').addEventListener('click', () => load());
+
+  // The account UI stays hidden until /api/me answers with a signed-in user: signed out goes to
+  // sign in, and an unreachable API shows a retry instead of an empty "Hello." page.
   const load = async () => {
-    const r = await api('/api/me');
+    let r;
+    try { r = await api('/api/me'); } catch { r = { ok: false, status: 0, data: null }; }
     if (r.status === 401) { location.replace('signin.html'); return; }
-    if (r.ok) render(r.data);
+    if (!r.ok || !r.data || !r.data.user) {
+      showGate('We could not load your account', 'The account service did not answer. Check your connection and try again, or sign in again.');
+      return;
+    }
+    render(r.data);
+    gate.hidden = true; body.hidden = false;
   };
 
   $('[data-newkey]').addEventListener('submit', async (e) => {

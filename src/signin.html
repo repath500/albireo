@@ -23,14 +23,14 @@
         </div>
         <form class="auth__form" id="form-signin" role="tabpanel" aria-labelledby="tab-signin" data-auth="signin" novalidate>
           <div class="field"><label for="si-email">Email</label><input id="si-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
-          <div class="field"><label for="si-pass">Password</label><input id="si-pass" name="password" type="password" autocomplete="current-password" required minlength="10"></div>
+          <div class="field"><div class="field__row"><label for="si-pass">Password</label><button class="field__aside" type="button" data-forgot aria-controls="si-forgot" aria-expanded="false">Forgot password?</button></div><div class="pw"><input id="si-pass" name="password" type="password" autocomplete="current-password" required minlength="10"><button class="pw__toggle" type="button" data-pw-toggle aria-controls="si-pass" aria-pressed="false">Show</button></div><p class="field__hint" id="si-forgot" hidden>Email <a href="mailto:{{CONTACT}}?subject=Reset%20my%20Albireo%20password">{{CONTACT}}</a> from the address on your account and we will send you a reset link.</p></div>
           <button class="btn btn--primary" type="submit">Sign in</button>
           <p class="auth__status" role="status" data-status></p>
         </form>
         <form class="auth__form" id="form-signup" role="tabpanel" aria-labelledby="tab-signup" data-auth="signup" novalidate hidden>
           <div class="field"><label for="su-name">Name</label><input id="su-name" name="name" type="text" autocomplete="name" required></div>
           <div class="field"><label for="su-email">Email</label><input id="su-email" name="email" type="email" autocomplete="email" inputmode="email" required></div>
-          <div class="field"><label for="su-pass">Password</label><input id="su-pass" name="password" type="password" autocomplete="new-password" required minlength="10"><p class="field__hint">At least 10 characters.</p></div>
+          <div class="field"><label for="su-pass">Password</label><div class="pw"><input id="su-pass" name="password" type="password" autocomplete="new-password" required minlength="10" aria-describedby="su-pass-hint"><button class="pw__toggle" type="button" data-pw-toggle aria-controls="su-pass" aria-pressed="false">Show</button></div><p class="field__hint" id="su-pass-hint">At least 10 characters.</p></div>
           <button class="btn btn--primary" type="submit">Create account</button>
           <p class="auth__status" role="status" data-status></p>
         </form>

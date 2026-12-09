@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Assemble site pages from src/: shared head, nav, footer; inline LobeHub icons."""
-import re, pathlib
+import os, re, pathlib
 root = pathlib.Path(__file__).parent
+# The one public contact address (footer Contact, "Email the team", password help). Override with
+# ALBIREO_CONTACT_EMAIL; the build refuses a reserved placeholder domain so a dead address never ships.
+CONTACT = os.environ.get("ALBIREO_CONTACT_EMAIL", "hello@albireo.example")
+if re.search(r"@[^@]*\.(example|invalid|test|localhost)$", CONTACT):
+    print(f"warning: contact address {CONTACT} is a placeholder; set ALBIREO_CONTACT_EMAIL before deploying")
 src = root / "src"
 part = {n: (src / f"_{n}.html").read_text() for n in ("head", "nav", "footer")}
 
@@ -29,6 +34,7 @@ def expand(html, page):
     html = re.sub(r"\{\{i:([\w-]+)\}\}", lambda k: icon(k.group(1)), html)
     html = re.sub(r"\{\{p:([\w-]+)\}\}", lambda k: f'<img class="lobe lobe--img" src="assets/lobe/{k.group(1)}.png" alt="" aria-hidden="true">', html)
     html = re.sub(r"\{\{m:(\w)\}\}", lambda k: f'<span class="mono-ic" aria-hidden="true">{k.group(1)}</span>', html)
+    html = html.replace("{{CONTACT}}", CONTACT)
     html = re.sub(r' >', '>', html)
     return html
 
