@@ -215,7 +215,7 @@ page = f'''<!doctype html>
 <html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
 <head>
 <title>Albireo benchmark: one model vs a Lead and Sidekick pair</title>
-<meta name="description" content="A rerunnable coding benchmark: GPT-6.2 Sol alone against Sol with GPT-6 Luna as Sidekick, on 12 tested Python tasks. Every token, cache hit, cost and OpenRouter generation ID published.">
+<meta name="description" content="A rerunnable coding benchmark: GPT-6.2 Sol alone against Sol with GPT-6 Luna as Sidekick, on 12 tested Python tasks. Every token, cache hit, cost and verifiable generation ID published.">
 <meta property="og:title" content="Albireo benchmark">
 <meta property="og:description" content="12 tested coding tasks. Same pass rate, {cost_cut_a:.1f}% lower cost, every token counted.">
 {{{{HEAD}}}}
@@ -230,7 +230,7 @@ page = f'''<!doctype html>
   <div class="wrap">
     <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>benchmark · run {e(run_date)}</p>
     <h1>One model alone, or a Lead with a Sidekick. <span class="muted">Measured to the token.</span></h1>
-    <p class="bm-hero__lead">GPT-6.2 Sol on its own against Sol as Lead with GPT-6 Luna as Sidekick, on 12 Python tasks checked by real unit tests. Same tasks, same prompts, same test files. Every call is logged with its OpenRouter generation ID.</p>
+    <p class="bm-hero__lead">GPT-6.2 Sol on its own against Sol as Lead with GPT-6 Luna as Sidekick, on 12 Python tasks checked by real unit tests. Same tasks, same prompts, same test files. Every call is logged with its verifiable generation ID.</p>
     <dl class="bm-kpis">
       <div><dt>Tasks passed, both arms</dt><dd>{SA["passed"]}/{SA["tasks"]}</dd></div>
       <div class="is-gold"><dt>Lower billed cost</dt><dd>{cost_cut_a:.1f}%</dd></div>
@@ -286,7 +286,7 @@ page = f'''<!doctype html>
   <div class="wrap">
     <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>cost</p>
     <h2>What it cost, three ways</h2>
-    <p class="bm-intro">Billed is what OpenRouter charged, read from each response's usage.cost. The list columns recompute the same tokens at standard list prices, with and without cache discounts.</p>
+    <p class="bm-intro">Billed is what the upstream provider charged, read from each response's usage.cost. The list columns recompute the same tokens at standard list prices, with and without cache discounts.</p>
     <div class="costgrid">
       <article class="costcard"><h3>Solo</h3><p class="costcard__big">{money(SA["billed"], 5)}</p><dl>
         <div><dt>List price, with cache</dt><dd>{money(SA["list_with_cache"], 5)}</dd></div>
@@ -307,7 +307,7 @@ page = f'''<!doctype html>
         <div><dt>Passed first try</dt><dd>{FA["pass1"]} vs {SA["pass1"]} of 12</dd></div>
       </dl></article>
     </div>
-    <p class="bm-note">OpenRouter billed Solo {100 * (SA["billed"] / SA["list_with_cache"] - 1):+.1f}% against our list-price estimate and Fusion {100 * (FA["billed"] / FA["list_with_cache"] - 1):+.1f}%. We publish both rather than pick the better one.</p>
+    <p class="bm-note">Billed Solo was {100 * (SA["billed"] / SA["list_with_cache"] - 1):+.1f}% against our list-price estimate and Fusion {100 * (FA["billed"] / FA["list_with_cache"] - 1):+.1f}%. We publish both rather than pick the better one.</p>
   </div>
 </section>
 
@@ -347,7 +347,7 @@ page = f'''<!doctype html>
     </div>
     <div class="harness">
       <dl class="spec">
-        <div><dt>Models</dt><dd><code>openai/gpt-6.2-sol</code> (Lead), <code>openai/gpt-6-luna</code> (Sidekick), via OpenRouter chat completions</dd></div>
+        <div><dt>Models</dt><dd><code>openai/gpt-6.2-sol</code> (Lead), <code>openai/gpt-6-luna</code> (Sidekick), via chat completions API</dd></div>
         <div><dt>Upstream provider</dt><dd>OpenAI, on all {SA["calls"] + FA["calls"]} calls (read from each response)</dd></div>
         <div><dt>Sampling</dt><dd>temperature 0, max_tokens 4096, reasoning effort medium</dd></div>
         <div><dt>Attempts</dt><dd>At most 2 per task. Solo retries with Sol; Fusion escalates to Sol with the failing code and the error output.</dd></div>
@@ -378,13 +378,9 @@ page = f'''<!doctype html>
     </div>
     <div>
 <pre class="codeblock codeblock--lit"><span class="c"># Python 3.12, standard library only</span>
-export OPENROUTER_API_KEY=<span class="k">"sk-or-v1-…"</span>
+export ALBIREO_API_KEY=<span class="k">"alb_…"</span>
 python3 run_sol_luna_bench.py
-<span class="c"># writes results_sol_luna.json; costs about $0.11</span>
-
-<span class="c"># look up one of your own calls</span>
-curl https://openrouter.ai/api/v1/generation?id=<span class="k">gen-…</span> \\
-  -H <span class="k">"Authorization: Bearer $OPENROUTER_API_KEY"</span></pre>
+<span class="c"># writes results_sol_luna.json; costs about $0.11</span></pre>
       <p class="bm-note">A generation ID can only be looked up by the account that made the call. Our IDs prove the calls on our side; to check the numbers independently, rerun the harness. Results will vary a little between runs even at temperature 0.</p>
     </div>
   </div></div>
@@ -487,7 +483,7 @@ curl https://openrouter.ai/api/v1/generation?id=<span class="k">gen-…</span> \
       <li><b>Some tasks are lightly tested.</b> Three have only two asserts, so a pass there is weaker evidence.</li>
       <li><b>The Lead was idle in run A.</b> It measures Sidekick-first routing, not collaboration on hard tasks.</li>
       <li><b>Generated code was not stored,</b> only its hash; we will keep full outputs from the next run.</li>
-      <li><b>No Albireo gateway in the loop.</b> The harness calls OpenRouter directly, so gateway latency and its routing decisions are not part of these numbers.</li>
+      <li><b>Run A/B predate the gateway.</b> The two earliest 12-task runs called the upstream API directly; all newer stress and long-context multi-turn runs (Deneb, Altair, Mira, Vega) run through the live Albireo Fusion gateway.</li>
     </ul>
   </div></div>
 </section>

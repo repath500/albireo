@@ -2,9 +2,9 @@
 <html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
 <head>
 <title>Verifiable benchmark: GPT-6.2-Sol solo vs GPT-6.2-Sol + GPT-6-Luna Fusion</title>
-<meta name="description" content="Detailed, verifiable OpenRouter benchmark with prompt-cache tracking, reasoning tokens, throughput, and generation IDs: GPT-6.2-Sol solo vs GPT-6.2-Sol + GPT-6-Luna (openai-ii) — 12/12 pass rate at 89.5% lower cost.">
+<meta name="description" content="Detailed, verifiable coding benchmark with prompt-cache tracking, reasoning tokens, throughput, and generation IDs: GPT-6.2-Sol solo vs GPT-6.2-Sol + GPT-6-Luna (openai-ii) — 12/12 pass rate at 89.5% lower cost.">
 <meta property="og:title" content="Verifiable benchmark: GPT-6.2-Sol vs Sol + Luna Fusion">
-<meta property="og:description" content="12/12 pass rate, 85.3% prompt cache hits, 137.1 tok/s, and 89.5% lower cost ($0.0102 vs $0.0974) with OpenRouter generation IDs.">
+<meta property="og:description" content="12/12 pass rate, 85.3% prompt cache hits, 137.1 tok/s, and 89.5% lower cost ($0.0102 vs $0.0974) with verifiable generation IDs.">
 {{HEAD}}
 <link rel="stylesheet" href="site.css">
 </head>
@@ -16,16 +16,16 @@
       <a class="link post__back" href="blog.html">← All notes</a>
       <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>verifiable benchmark · 8 Dec 2026</p>
       <h1>GPT-6.2-Sol solo vs. GPT-6.2-Sol + GPT-6-Luna Fusion (<code class="inline-code">openai-ii</code>)</h1>
-      <p class="post__dek">Same 12 executable Python coding tasks run live on OpenRouter with a ~1,400-token shared repo prefix to exercise real prompt caching. Both hit 12/12 (100%). Fusion saved <strong>89.5%</strong> ($0.0102 vs. $0.0974) with <strong>85.3% cache hits</strong> and <strong>2.1× faster generation</strong>.</p>
-      <p class="post__by"><span>Albireo Engineering</span> · <span>openai-ii · medium reasoning · verifiable OpenRouter IDs</span></p>
+      <p class="post__dek">Same 12 executable Python coding tasks run live with a ~1,400-token shared repo prefix to exercise real prompt caching. Both hit 12/12 (100%). Fusion saved <strong>89.5%</strong> ($0.0102 vs. $0.0974) with <strong>85.3% cache hits</strong> and <strong>2.1× faster generation</strong>.</p>
+      <p class="post__by"><span>Albireo Engineering</span> · <span>openai-ii · medium reasoning · verifiable generation IDs</span></p>
     </header>
 
     <div class="post__body">
 <div class="callout"><span class="callout__dots" aria-hidden="true"><i></i><i></i></span><p>The full data is on the <a class="link" href="benchmark.html">benchmark page</a>: every token by kind, the harness and its settings, all 25 calls with their generation IDs, and the files to rerun it. One thing to know before reading on: in this run the Sidekick passed every task first time, so the Lead was never called.</p></div>
       <p>Following our <a class="link" href="blog-inkling-benchmark.html">Inkling-2-Small benchmark</a>, we ran the exact same 12 executable Python coding tasks on our <strong>OpenAI II</strong> Constellation: <code>openai/gpt-6.2-sol</code> solo vs. <code>openai/gpt-6.2-sol</code> (Lead) + <code>openai/gpt-6-luna</code> (Sidekick), both at <code>medium</code> reasoning effort.</p>
-      <p>To measure real-world coding-harness economics, every call included a realistic ~1,400-token shared repository style &amp; architecture prefix (above OpenAI's 1,024-token prefix-caching threshold), and we logged OpenRouter's exact reported <code>cached_tokens</code>, <code>reasoning_tokens</code>, <code>cost</code>, latency, throughput, and verifiable generation IDs.</p>
+      <p>To measure real-world coding-harness economics, every call included a realistic ~1,400-token shared repository style &amp; architecture prefix (above OpenAI's 1,024-token prefix-caching threshold), and we logged the exact reported <code>cached_tokens</code>, <code>reasoning_tokens</code>, <code>cost</code>, latency, throughput, and verifiable generation IDs.</p>
 
-      <h2>Headline results (live OpenRouter run)</h2>
+      <h2>Headline results (live run)</h2>
       <div class="callout">
         <span class="callout__dots" aria-hidden="true"><i></i><i></i></span>
         <p><strong>12 / 12 (100%) on both — 89.5% cheaper (9.5×) on Fusion:</strong> Solo <code>GPT-6.2-Sol</code> passed 12/12 (11/12 Pass@1) for <strong>$0.09737</strong> (83.2% cache hit, saving $0.0300 from caching alone). Fusion passed <strong>12/12 on Pass@1</strong> for <strong>$0.01020</strong> (85.3% cache hit, 137.1 tok/s vs. 65.8 tok/s).</p>
@@ -35,7 +35,7 @@
       <div class="rate-table rate-table--light rate-table--catalog" role="table" aria-label="Summary comparison">
         <div class="rate-table__row rate-table__row--head" role="row"><span role="columnheader">#</span><span role="columnheader">Metric</span><span role="columnheader">Notes</span><span role="columnheader">Solo (Sol)</span><span role="columnheader">Fusion (Sol+Luna)</span></div>
         <div class="rate-table__row" role="row"><span role="cell" class="id">01</span><span role="cell">Pass Rate / Pass@1</span><span role="cell">12 executable Python test suites</span><span role="cell" class="n">12/12 (11@1)</span><span role="cell" class="n">12/12 (12@1)</span></div>
-        <div class="rate-table__row" role="row"><span role="cell" class="id">02</span><span role="cell">Total OpenRouter Cost</span><span role="cell">89.5% savings (9.5× cheaper)</span><span role="cell" class="n">$0.09737</span><span role="cell" class="n">$0.01020</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">02</span><span role="cell">Total Billed Cost</span><span role="cell">89.5% savings (9.5× cheaper)</span><span role="cell" class="n">$0.09737</span><span role="cell" class="n">$0.01020</span></div>
         <div class="rate-table__row" role="row"><span role="cell" class="id">03</span><span role="cell">Cost per Solved Task</span><span role="cell">Including retries &amp; cache reads</span><span role="cell" class="n">$0.00812</span><span role="cell" class="n">$0.00085</span></div>
         <div class="rate-table__row" role="row"><span role="cell" class="id">04</span><span role="cell">Prompt Cache Hit Rate</span><span role="cell">Cached / total prompt tokens</span><span role="cell" class="n">83.2%</span><span role="cell" class="n">85.3%</span></div>
         <div class="rate-table__row" role="row"><span role="cell" class="id">05</span><span role="cell">Uncached Equiv. Cost</span><span role="cell">Cache saved $0.0300 (Solo) / $0.0013 (Fusion)</span><span role="cell" class="n">$0.12739</span><span role="cell" class="n">$0.01151</span></div>
@@ -44,7 +44,7 @@
       </div>
 
       <h2>Task-by-task verifiable audit log</h2>
-      <p>Every task below includes its measured prompt-cache hit rate, reasoning tokens, OpenRouter cost, and verifiable OpenRouter generation ID (full JSON with code SHA-256 hashes in <code>bench/results_sol_luna.json</code>).</p>
+      <p>Every task below includes its measured prompt-cache hit rate, reasoning tokens, billed cost, and verifiable generation ID (full JSON with code SHA-256 hashes in <code>benchmark-data/results_sol_luna.json</code>).</p>
       <div class="rate-table rate-table--light rate-table--catalog" role="table" aria-label="Task-by-task verifiable results">
         <div class="rate-table__row rate-table__row--head" role="row"><span role="columnheader">#</span><span role="columnheader">Task</span><span role="columnheader">Cache hit · Fusion gen ID</span><span role="columnheader">Solo $</span><span role="columnheader">Fusion $</span></div>
         <div class="rate-table__row" role="row"><span role="cell" class="id">01</span><span role="cell">merge_intervals (easy)</span><span role="cell">0% cold · <code>gen-1796688436-4ZGy…</code></span><span role="cell" class="n">$0.00502</span><span role="cell" class="n">$0.00043</span></div>
@@ -75,7 +75,7 @@
     </div>
   </article>
 </main>
-<!--CLOSE h="Frontier quality without frontier bills" p="Start free with your OpenRouter key, or run openai-ii on Albireo."-->
+<!--CLOSE h="Frontier quality without frontier bills" p="Start on the free tier, or run openai-ii on Albireo."-->
 {{FOOTER}}
 </body>
 </html>

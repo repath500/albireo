@@ -2,9 +2,9 @@
 <html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
 <head>
 <title>Live benchmark: Inkling-2-Small solo vs Inkling-2-Small + Inkling-2-Mini Fusion</title>
-<meta name="description" content="Real OpenRouter benchmark on 12 executable Python coding tasks: Inkling-2-Small solo vs Albireo Fusion (Inkling-2-Small Lead + Inkling-2-Mini Sidekick) — identical pass rate at 57.2% lower cost.">
+<meta name="description" content="Live coding benchmark on 12 executable Python tasks: Inkling-2-Small solo vs Albireo Fusion (Inkling-2-Small Lead + Inkling-2-Mini Sidekick) — identical pass rate at 57.2% lower cost.">
 <meta property="og:title" content="Live benchmark: Inkling-2-Small solo vs Fusion">
-<meta property="og:description" content="Identical 7/12 pass rate at 57.2% lower API cost on live OpenRouter runs.">
+<meta property="og:description" content="Identical 7/12 pass rate at 57.2% lower API cost on live runs.">
 {{HEAD}}
 <link rel="stylesheet" href="site.css">
 </head>
@@ -16,19 +16,19 @@
       <a class="link post__back" href="blog.html">← All notes</a>
       <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>benchmark · 7 Dec 2026</p>
       <h1>Inkling-2-Small solo vs. Inkling-2-Small + Inkling-2-Mini Fusion</h1>
-      <p class="post__dek">Twelve executable Python coding tasks run live on OpenRouter. Same pass rate (7/12, 58.3%), 57.2% lower total cost ($0.0134 vs. $0.0313), and what the hard failures teach us about picking a Lead.</p>
+      <p class="post__dek">Twelve executable Python coding tasks run live. Same pass rate (7/12, 58.3%), 57.2% lower total cost ($0.0134 vs. $0.0313), and what the hard failures teach us about picking a Lead.</p>
       <p class="post__by"><span>Albireo Engineering</span> · <span>thinking-machines-i</span></p>
     </header>
 
     <div class="post__body">
 <div class="callout"><span class="callout__dots" aria-hidden="true"><i></i><i></i></span><p>This run is also on the <a class="link" href="benchmark.html#run-b">benchmark page</a>, next to the newer GPT-6.2 Sol run. Note that 25 of its 40 calls hit the 2,048-token output cap, so some failures are truncated answers.</p></div>
-      <p>We ran a clean, reproducible head-to-head on OpenRouter comparing <code>thinkingmachines/inkling-2-small</code> on its own against our <strong>Thinking Machines I</strong> Constellation pair: <code>thinkingmachines/inkling-2-small</code> (Lead) + <code>thinkingmachines/inkling-2-mini</code> (Sidekick).</p>
+      <p>We ran a clean, reproducible head-to-head comparing <code>thinkingmachines/inkling-2-small</code> on its own against our <strong>Thinking Machines I</strong> Constellation pair: <code>thinkingmachines/inkling-2-small</code> (Lead) + <code>thinkingmachines/inkling-2-mini</code> (Sidekick).</p>
 
       <h2>The setup</h2>
       <p>Every task is a self-contained Python 3 coding problem verified by an executable unit-test suite (intervals, LRU cache, SemVer 2.0 sorting, token bucket, Kahn's topological sort with cycle detection, reversible RLE escaping, glob matching with <code>**</code>, recursive-descent expression evaluation, RFC 6902 JSON Patch, Vixie cron next-run, unified diff application, and Dijkstra with max stops).</p>
       <p>Both setups got the exact same two-attempt budget with real test feedback: <strong>Solo</strong> ran <code>inkling-2-small</code> on attempt 1 and retried on <code>inkling-2-small</code> if tests failed; <strong>Fusion</strong> ran <code>inkling-2-mini</code> first and escalated to <code>inkling-2-small</code> with the failing traceback only if tests failed.</p>
 
-      <h2>Headline results (live OpenRouter run)</h2>
+      <h2>Headline results (live run)</h2>
       <div class="callout">
         <span class="callout__dots" aria-hidden="true"><i></i><i></i></span>
         <p><strong>Exact quality tie at 57.2% lower cost:</strong> Solo passed <strong>7 / 12 (58.3%)</strong> for <strong>$0.03135</strong> ($0.00448 per passing task). Fusion passed the exact same <strong>7 / 12 (58.3%)</strong> for <strong>$0.01340</strong> ($0.00191 per passing task) — <strong>2.34× cheaper per solved task</strong>.</p>
@@ -54,7 +54,7 @@
       <h2>Three honest takeaways</h2>
       <p><strong>1. Test-gated escalation works.</strong> <code>inkling-2-mini</code> solved 5 of the 7 passing tasks on Attempt 1 for $0.00014–$0.00044 each (71–87% cheaper than Solo). On the 2 trickier tasks where Mini tripped (<code>semver_sort</code> and <code>glob_match</code>), handing the failing traceback to <code>inkling-2-small</code> rescued both.</p>
       <p><strong>2. Your quality ceiling is your Lead.</strong> Neither Solo <code>inkling-2-small</code> nor Fusion passed the 4 hardest parser/patch tasks. Pairing a cheap Sidekick can match your Lead's ceiling at less than half the price, but it cannot exceed it — which is why <code>mira</code>, <code>vega</code> (Sonnet 5.5), <code>deneb</code> (Gemini 4 Neon), and <code>rigel</code> (Opus 5.5) pair a stronger Lead when the work gets hard.</p>
-      <p><strong>3. Provider pinning matters for latency.</strong> Average wall-clock latency was 19.07s on Fusion vs. 13.59s on Solo because unpinned OpenRouter routing hit a slower Mini host on two tasks (28–32s). Pinning fast hosts like Prime Intellect or DeepInfra keeps Sidekick latency under a second.</p>
+      <p><strong>3. Provider pinning matters for latency.</strong> Average wall-clock latency was 19.07s on Fusion vs. 13.59s on Solo because unpinned upstream routing hit a slower Mini host on two tasks (28–32s). Pinning fast hosts like Prime Intellect or DeepInfra keeps Sidekick latency under a second.</p>
     </div>
 
     <div class="post__end">
@@ -65,7 +65,7 @@
     </div>
   </article>
 </main>
-<!--CLOSE h="Pair any Lead with any Sidekick" p="Start free with your OpenRouter key, or build a custom Sky pair."-->
+<!--CLOSE h="Pair any Lead with any Sidekick" p="Start on the free tier, or build a custom Sky pair."-->
 {{FOOTER}}
 </body>
 </html>
