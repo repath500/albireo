@@ -250,3 +250,34 @@ document.querySelectorAll('[data-orbit-connect]').forEach((box) => {
     });
   });
 });
+
+/* ---------- used by: prev/next and a counter for the snap carousel (the rail scrolls without this) ---------- */
+document.querySelectorAll('[data-carousel]').forEach((rail) => {
+  const ctl = rail.closest('section')?.querySelector('[data-carousel-ctl]');
+  if (!ctl) return;
+  const cards = [...rail.children];
+  const prev = ctl.querySelector('[data-carousel-prev]');
+  const next = ctl.querySelector('[data-carousel-next]');
+  const at = ctl.querySelector('[data-carousel-at]');
+  ctl.querySelector('[data-carousel-of]').textContent = cards.length;
+  const step = () => cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : rail.clientWidth;
+  const sync = () => {
+    const max = rail.scrollWidth - rail.clientWidth;
+    ctl.hidden = max < 4;
+    const i = Math.round(rail.scrollLeft / step());
+    at.textContent = rail.scrollLeft >= max - 4 ? cards.length : Math.min(i + 1, cards.length);
+    prev.disabled = rail.scrollLeft <= 4;
+    next.disabled = rail.scrollLeft >= max - 4;
+  };
+  prev.addEventListener('click', () => rail.scrollBy({ left: -step(), behavior: reduced ? 'auto' : 'smooth' }));
+  next.addEventListener('click', () => rail.scrollBy({ left: step(), behavior: reduced ? 'auto' : 'smooth' }));
+  rail.addEventListener('keydown', (e) => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    rail.scrollBy({ left: d * step(), behavior: reduced ? 'auto' : 'smooth' });
+  });
+  rail.addEventListener('scroll', () => requestAnimationFrame(sync), { passive: true });
+  addEventListener('resize', sync);
+  sync();
+});

@@ -5,6 +5,7 @@ import { handleGateway, invalidateAuthCacheForUser, runAccountTest } from "./gat
 import { isAdmin, opsTelemetry, usageCalls, usageSummary } from "./usage-api";
 import { handleOrbitApi, type OrbitEnv } from "./orbit/routes";
 export { OrbitTunnel } from "./orbit/tunnel-do";
+import { handleWorkspace } from "./workspace";
 
 interface Env extends OrbitEnv {
   ASSETS: Fetcher;
@@ -18,7 +19,7 @@ interface Env extends OrbitEnv {
 }
 
 const PLANS = new Set(["starter", "pro", "ultra", "credits", "orbit"]);
-const PROVIDERS = new Set(["openrouter"]);
+const PROVIDERS = new Set(["openrouter", "github", "e2b", "daytona", "vm_url"]);
 
 function makeAuth(env: Env) {
   return betterAuth({
@@ -104,6 +105,10 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
   const userId = session.user.id;
   if (req.method !== "GET" && !sameOrigin(req, env)) return json({ error: "bad_origin" }, 403);
 
+  if (path.startsWith("/api/workspace/")) {
+    return handleWorkspace(req, env, ctx, url, userId);
+  }
+
   if (path === "/api/me" && req.method === "GET") {
     const keys = await env.DB.prepare(
       `SELECT id, name, prefix, createdAt, lastUsedAt FROM api_key WHERE userId = ? AND revokedAt IS NULL ORDER BY createdAt DESC`,
@@ -112,6 +117,9 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
       `SELECT provider, last4, updatedAt FROM provider_key WHERE userId = ?`,
     ).bind(userId).all();
     const waitlist = await env.DB.prepare(`SELECT plan, createdAt FROM waitlist WHERE userId = ?`).bind(userId).all();
+    const userPlan = await env.DB.prepare(
+      `SELECT plan, comped, note, grantedAt FROM user_plan WHERE userId = ?`,
+    ).bind(userId).first<{ plan: string; comped: number; note: string | null; grantedAt: string }>();
     const sky = await env.DB.prepare(
       `SELECT leadModel, sidekickModel, effort, updatedAt FROM custom_pair WHERE userId = ?`,
     ).bind(userId).first();
@@ -133,6 +141,9 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
       keys: keys.results,
       providerKeys: providers.results,
       waitlist: waitlist.results,
+      plan: userPlan
+        ? { tier: userPlan.plan, comped: Boolean(userPlan.comped), note: userPlan.note, grantedAt: userPlan.grantedAt }
+        : { tier: "free", comped: false, note: null, grantedAt: null },
       sky: sky || { leadModel: "anthropic/claude-sonnet-5.5", sidekickModel: "qwen/qwen4-35b-a3b", effort: "medium" },
       skyPairs: skyPairs.results,
       skyCatalog: SKY_CATALOG.filter((m) => !m.freeOnly),
@@ -248,13 +259,14 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     return json({ ok: true });
   }
 
-  const pk = path.match(/^\/api\/provider-keys\/([a-z]+)$/);
+  const pk = path.match(/^\/api\/provider-keys\/([a-z_]+)$/);
   if (pk && PROVIDERS.has(pk[1])) {
     const provider = pk[1];
     if (req.method === "PUT") {
       const body = await readJson(req);
       const key = String(body.key || "").trim();
-      if (key.length < 20 || key.length > 300 || /\s/.test(key)) return json({ error: "key" }, 400);
+      const minLen = provider === "vm_url" ? 8 : 12;
+      if (key.length < minLen || key.length > 300 || /\s/.test(key)) return json({ error: "key", message: "Enter a valid token or URL." }, 400);
       const { ciphertext, iv } = await encrypt(env, key, `${userId}:${provider}`);
       const t = now();
       await env.DB.prepare(

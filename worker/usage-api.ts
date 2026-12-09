@@ -1,5 +1,5 @@
 // Usage telemetry APIs: /api/usage/summary, /api/usage/calls (session auth) and /api/ops/telemetry (admins).
-// All reads hit usage_log only (migrations 0002, 0004, 0005, 0008), so they work with or without 0006/0007.
+// All reads hit usage_log only (migrations 0002, 0004, 0005, 0009), so they don't depend on 0006-0008.
 import {
   chargedUsd,
   decodeCursor,

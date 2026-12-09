@@ -1,5 +1,5 @@
 -- Gateway telemetry: cache writes, priced cost components, and a single-model baseline per call.
--- Additive only (see migrations/README.md). Does not reference 0006/0007 tables.
+-- Additive only (see migrations/README.md). Does not reference the 0006-0008 tables.
 -- Token semantics from this migration on: promptTokens = total input (incl. cache reads and writes);
 -- cachedTokens = cache reads; cacheWriteTokens = cache writes; uncachedInputTokens = the rest.
 -- Money columns are USD and NULL when the model has no known list price.

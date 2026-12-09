@@ -28,7 +28,10 @@
         <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>account</p>
         <h1>Hello<span data-me-name></span>.</h1>
         <p class="acct__email" data-me-email></p>
-        <button class="btn btn--outline acct__out" type="button" data-signout>Sign out</button>
+        <div class="acct__out btn-row">
+          <a class="btn btn--primary" href="app.html">Open Workspace →</a>
+          <button class="btn btn--outline" type="button" data-signout>Sign out</button>
+        </div>
       </header>
 
       <div class="acct__grid">
@@ -62,7 +65,11 @@
 
         <article class="acct__card" id="plans">
           <h2>Plans</h2>
-          <p>Billing opens soon. Ask for a plan and we will email you when it is ready.</p>
+          <div class="acct__plan-active" data-plan-active hidden>
+            <span class="sky-badge sky-badge--ok" data-plan-badge>Pro · active</span>
+            <span class="t-small muted" data-plan-note></span>
+          </div>
+          <p data-plans-copy>Billing opens soon. Ask for a plan and we will email you when it is ready.</p>
           <div class="acct__plans">
             <button class="btn btn--outline" type="button" data-plan="credits">Credits from €5</button>
             <button class="btn btn--outline" type="button" data-plan="starter">Starter, €15 a month</button>
@@ -99,43 +106,27 @@
             <div class="acct__sky-grid">
               <div class="field">
                 <label for="sky-lead">Lead model</label>
-                <select id="sky-lead" name="leadModel"></select>
+                <div class="cselect" data-cselect="leadModel" data-id="sky-lead"></div>
               </div>
               <div class="field">
                 <label for="sky-lead-src">Lead source</label>
-                <select id="sky-lead-src" name="leadSource">
-                  <option value="credits">Credits</option>
-                  <option value="byok">BYOK key</option>
-                  <option value="connect">albireo-connect (plan)</option>
-                </select>
+                <div class="cselect" data-cselect="leadSource" data-id="sky-lead-src"></div>
               </div>
               <div class="field">
                 <label for="sky-side">Sidekick model</label>
-                <select id="sky-side" name="sidekickModel"></select>
+                <div class="cselect" data-cselect="sidekickModel" data-id="sky-side"></div>
               </div>
               <div class="field">
                 <label for="sky-side-src">Sidekick source</label>
-                <select id="sky-side-src" name="sidekickSource">
-                  <option value="credits">Credits</option>
-                  <option value="byok">BYOK key</option>
-                  <option value="connect">albireo-connect (plan)</option>
-                </select>
+                <div class="cselect" data-cselect="sidekickSource" data-id="sky-side-src"></div>
               </div>
               <div class="field">
                 <label for="sky-dial">Escalation dial</label>
-                <select id="sky-dial" name="dial">
-                  <option value="eco">Eco (mostly Sidekick)</option>
-                  <option value="balanced" selected>Balanced</option>
-                  <option value="max">Max (Lead leads)</option>
-                </select>
+                <div class="cselect" data-cselect="dial" data-id="sky-dial"></div>
               </div>
               <div class="field">
                 <label for="sky-effort">Reasoning effort</label>
-                <select id="sky-effort" name="effort">
-                  <option value="low">Low</option>
-                  <option value="medium" selected>Medium</option>
-                  <option value="high">High</option>
-                </select>
+                <div class="cselect" data-cselect="effort" data-id="sky-effort"></div>
               </div>
             </div>
             <p class="sky-warn" data-sky-warn hidden></p>

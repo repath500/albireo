@@ -4,21 +4,31 @@ Migrations apply in filename order and are never edited once applied anywhere.
 Before adding one, claim the next number **here first** (in the same PR), so
 parallel branches can't both create the same `000N_`.
 
-| # | File | Owner / branch | Status |
+| # | File | Owner | Remote D1 (albireo-db) |
 |---|---|---|---|
-| 0001 | `0001_init.sql` | main | applied |
-| 0002 | `0002_gateway.sql` | main | applied |
-| 0003 | `0003_sky.sql` | main | applied |
-| 0004 | `0004_usage_detail.sql` | main | applied |
-| 0005 | `0005_cache_metrics.sql` | main | applied |
-| 0006 | `0006_user_plans.sql` | plans/BYOK-gate work (separate session, not yet committed) | **reserved** |
-| 0007 | `0007_orbit.sql` | Orbit control plane (`orbit/control-plane`) | committed, not applied |
-| 0008 | `0008_telemetry.sql` | gateway telemetry (`orbit/telemetry`) | committed, not applied |
+| 0001 | `0001_init.sql` | main | applied 2026-12-07 |
+| 0002 | `0002_gateway.sql` | main | applied 2026-12-07 |
+| 0003 | `0003_sky.sql` | main | applied 2026-12-07 |
+| 0004 | `0004_usage_detail.sql` | main | applied 2026-12-08 |
+| 0005 | `0005_cache_metrics.sql` | main | applied 2026-12-08 |
+| 0006 | `0006_user_plans.sql` | plans / paid-plan gateway gate | applied 2026-12-09 20:31 UTC |
+| 0007 | `0007_workspace.sql` | live coding workspace | applied 2026-12-09 21:22 UTC |
+| 0008 | `0008_orbit.sql` | Orbit control plane | **not applied** |
+| 0009 | `0009_telemetry.sql` | gateway telemetry | **not applied** |
+| 0010 | next free number | claim it here first | — |
+
+History: Orbit and telemetry were drafted as 0007/0008, but another session's
+`0007_workspace.sql` reached remote D1 first, so they were renumbered to 0008/0009
+before either was applied anywhere. **Never rename a migration that appears in
+`d1_migrations` on any database** (wrangler tracks them by filename).
+
+Check what's applied before claiming a number:
+`npx wrangler d1 execute albireo-db --remote --command "SELECT name FROM d1_migrations ORDER BY id"`
 
 Rules
 - **Additive only**: `CREATE TABLE IF NOT EXISTS`, `ALTER TABLE … ADD COLUMN` with a default,
   `CREATE INDEX IF NOT EXISTS`. No drops or renames without a separate, reviewed plan.
-- A migration must not depend on a reserved number that hasn't merged yet (0007 and 0008 must not
-  reference `user_plan`; join to it at query time with `LEFT JOIN` so they work with or without 0006).
+- A migration must not depend on a number that hasn't merged yet. Code that reads optional tables
+  should `LEFT JOIN` them so a missing row degrades safely (the gateway treats no `user_plan` row as free).
 - Apply locally with `npx wrangler d1 migrations apply <db> --local`. Remote applies happen only at
   deploy time, from a clean copy of main, in ledger order.
