@@ -2,11 +2,11 @@
 import { betterAuth } from "better-auth";
 import { checkSkyGuardrails, DIALS, EFFORTS, SKY_CATALOG, SKY_MODELS, SOURCES } from "./catalog";
 import { handleGateway, invalidateAuthCacheForUser, runAccountTest } from "./gateway";
+import { handleOrbitApi, type OrbitEnv } from "./orbit/routes";
+export { OrbitTunnel } from "./orbit/tunnel-do";
 
-interface Env {
-  DB: D1Database;
+interface Env extends OrbitEnv {
   ASSETS: Fetcher;
-  BETTER_AUTH_URL: string;
   BETTER_AUTH_SECRET: string;
   ENCRYPTION_KEY: string; // base64, 32 bytes
   OPENROUTER_API_KEY?: string;
@@ -269,6 +269,17 @@ export default {
       } catch (err) {
         console.error("gateway error", err);
         return json({ error: { message: "Gateway error", type: "server_error" } }, 500);
+      }
+    }
+    if (url.pathname.startsWith("/api/orbit/")) {
+      try {
+        return await handleOrbitApi(req, env, ctx, url, async (headers) => {
+          const session = await makeAuth(env).api.getSession({ headers });
+          return session ? { user: { id: session.user.id } } : null;
+        });
+      } catch (err) {
+        console.error("orbit api error", err);
+        return json({ error: "server" }, 500);
       }
     }
     if (url.pathname.startsWith("/api/auth/")) {

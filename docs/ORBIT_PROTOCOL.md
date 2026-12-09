@@ -64,6 +64,11 @@ type Model = { id: string; label: string; tier: "mira" | "higher" | "byok"; incl
 Everything else (threads, crons, skills, channels, tool keys, settings) lives on
 the VM and goes over the tunnel as RPC (below), never through REST.
 
+`orbitd` also reports bundled Exa counters with `POST /api/orbit/usage/exa` using
+the VM agent token (`Authorization: Bearer <vm token>`), not a browser session.
+Body: `{searches?: number, crawls?: number}` (non-negative integer increments,
+at least one nonzero). Returns `{ok:true}`.
+
 ## Tunnel (WebSocket, JSON frames)
 
 Browser opens `wss://…/api/orbit/tunnel` (session cookie). `orbitd` opens
