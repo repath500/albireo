@@ -89,12 +89,29 @@ RPC methods (all implemented by `orbitd`):
 `settings.set {defaultModel?, cronModel?, heartbeatMinutes?, persona?}`,
 `harness.info` (`{harness, version, capabilities[]}`).
 
+### RPC result shapes (v0.1, fixed by the chat UI in PR #2)
+
+```ts
+// threads.list → { threads: { id, title, updatedAt, via?: "cron" }[] }
+// threads.get  → { messages: (
+//     { role: "user", text, attachments?, at, via?: "cron" }
+//   | { role: "assistant", runId, model, startedAt, events: RunEvent[], end?: { status, usage } }
+//   )[] }
+// crons.list    → { crons: { id, name, schedule, prompt, model, channel?, enabled, lastRun?: { at, status } }[] }
+// files.list    → { files: { name, type: "dir" | "file", size, note?, path }[] }
+// secrets.list  → { secrets: { name, last4, updatedAt }[] }   // values are never returned
+// channels.list → { channels: { kind, connected, account? }[] }
+```
+
+`run.start` may also carry `via: "cron"` and `userText`, so a cron-started run
+appears in its thread with the prompt that triggered it.
+
 ### Frames from VM → browser
 
 ```ts
 { id, type: "rpc.result", ok: boolean, result?: any, error?: string }
 { type: "vm.status", connected: boolean, harness, cpu?: number, ramMb?: number }
-{ type: "run.start",  runId, threadId, model, startedAt }
+{ type: "run.start",  runId, threadId, model, startedAt, via?: "cron", userText?: string }
 { type: "run.event",  runId, event: RunEvent }
 { type: "run.end",    runId, status: "done" | "stopped" | "error", usage: { inputTokens, outputTokens, costUsd, billedTo: "mira" | "allowance" | "credits" | "byok" } }
 ```
