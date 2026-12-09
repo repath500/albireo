@@ -98,16 +98,16 @@ RPC methods (all implemented by `orbitd`):
 
 ```ts
 // List methods return a bare array (the UI reads result.length / result.sort).
-// threads.list  → { id, title, updatedAt, via?: "cron" }[]
+// threads.list  → { id, title, createdAt, updatedAt, kind?: "cron", running: boolean }[]
 // threads.get  → { messages: (
 //     { role: "user", text, attachments?, at, via?: "cron" }
 //   | { role: "assistant", runId, model, startedAt, events: RunEvent[], end?: { status, usage } }
 //   )[] }
 // crons.list    → { id, name, schedule, prompt, model, channel?, enabled, lastRun?: { at, status } }[]
-// files.list    → { name, type: "dir" | "file", size, note?, path }[]
+// files.list    → { name, type: "dir" | "file", size, modTime, note?, path }[]
 // secrets.list  → { name, last4, updatedAt }[]   // values are never returned
-// channels.list → { kind, connected, account? }[]
-// skills.list   → { name, description? }[]
+// channels.list → { kind, connected, account?, config? }[]   // one row per kind; config is redacted
+// skills.list   → { name, path, description? }[]
 // files.read    → { content: string }
 ```
 
