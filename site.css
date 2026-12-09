@@ -949,3 +949,15 @@ main > .hero--plans:not(:has(.plans)) > .wrap { height: auto; }
   :where(main > :is(section, .section):not(.hero, .section--hero), footer.closing) { display: flex; flex-direction: column; }
   main > :is(section, .section):not(.hero, .section--hero) > :is(.wrap, .container), footer.closing > .wrap { flex: 1 0 auto; height: auto; min-height: 0; }
 }
+
+.footer--art .closing__cta.close--type > .btn--xl {
+  align-self: start;
+  width: fit-content;
+  min-width: min(100%, 320px);
+  height: 64px;
+  padding-inline: var(--s-6);
+  justify-content: center;
+}
+@media (max-width: 639px) {
+  .footer--art .closing__cta.close--type > .btn--xl { width: 100%; min-width: 0; height: 52px; padding-inline: var(--s-5); }
+}
