@@ -1,0 +1,105 @@
+#cloud-config
+# Albireo Orbit golden-image sketch. This file is infrastructure documentation,
+# not a provisioner: orbitd must be injected as /opt/orbit/orbitd during image
+# build, and the control plane writes /etc/orbit/orbitd.env at first boot with:
+#   ORBIT_CONTROL_URL=https://albireo.example-control-plane
+#   ORBIT_VM_TOKEN=alb_vm_...
+#   ORBIT_HARNESS=native|openclaw|hermes|goose|opencode|pi|fx
+#   ALBIREO_BASE_URL=https://<fusion-gateway>
+#   ALBIREO_VM_KEY=alb_vm_...
+
+users:
+  - name: orbit
+    shell: /bin/bash
+    lock_passwd: true
+
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - git
+  - jq
+  - python3
+  - python3-pip
+  - python3-venv
+  - nodejs
+  - npm
+  - chromium
+  - xvfb
+  - sqlite3
+  - ripgrep
+  - fd-find
+  - build-essential
+
+write_files:
+  - path: /usr/local/bin/orbitd
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # In the real image this wrapper is replaced by the compiled Go binary.
+      # The indirection lets image builders test systemd/cloud-init before the
+      # release artifact is copied into /opt/orbit/orbitd.
+      if [ -x /opt/orbit/orbitd ]; then exec /opt/orbit/orbitd "$@"; fi
+      echo "orbitd binary missing from image" >&2
+      exit 1
+
+  - path: /etc/systemd/system/orbitd.service
+    permissions: "0644"
+    content: |
+      [Unit]
+      Description=Albireo Orbit VM daemon
+      After=network-online.target
+      Wants=network-online.target
+      [Service]
+      Type=simple
+      User=orbit
+      Group=orbit
+      WorkingDirectory=/workspace
+      Environment=ORBIT_WORKSPACE=/workspace
+      EnvironmentFile=-/etc/orbit/orbitd.env
+      ExecStart=/usr/local/bin/orbitd
+      Restart=always
+      RestartSec=2
+      NoNewPrivileges=true
+      PrivateTmp=true
+      ProtectSystem=full
+      ReadWritePaths=/workspace /etc/orbit
+      LimitNOFILE=65536
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /usr/local/bin/install-orbit-harnesses
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      set -eu
+      # Harness installation is deliberately explicit so a bad upstream release
+      # does not break first boot. Pin reviewed versions before production bake.
+      # Reference install shapes (verify current project docs before baking):
+      #   Hermes:   pipx install hermes-agent / Nous Research installer
+      #   OpenClaw: project installer or npm package, then `openclaw onboard --baseline`
+      #   Goose:    Linux musl binary from block/goose release artifacts
+      #   OpenCode: project installer/npm binary; `opencode run` must succeed headlessly
+      #   Pi:       npm install -g @earendil-works/pi-coding-agent
+      #   fx:       vercel-labs/fx native binary release artifact
+      echo "install pinned harness CLIs here"
+
+  - path: /etc/orbit/README
+    permissions: "0644"
+    content: |
+      /workspace is the persistent user volume. Production VMs should place it
+      on a LUKS2 encrypted block device. A typical image-builder sequence is:
+        cryptsetup luksFormat /dev/disk/by-id/orbit-workspace
+        cryptsetup open /dev/disk/by-id/orbit-workspace workspace
+        mkfs.ext4 /dev/mapper/workspace
+      Key custody is a product decision: control-plane escrow enables recovery
+      but weakens the zero-server-chat promise; VM-only keys maximize privacy but
+      make disk replacement destructive. Do not store the key in this image.
+
+runcmd:
+  - mkdir -p /workspace/.orbit /etc/orbit /opt/orbit
+  - chown -R orbit:orbit /workspace /opt/orbit
+  - chmod 700 /workspace/.orbit
+  - systemctl daemon-reload
+  - systemctl enable orbitd.service
+  - systemctl start orbitd.service || true
