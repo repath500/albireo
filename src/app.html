@@ -1,240 +1,386 @@
 <!doctype html>
-<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow">
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand">
 <head>
 <title>Albireo Workspace</title>
-<meta name="description" content="Run Lead + Sidekick coding agents in a live browser workspace with diffs, telemetry, and instant preview.">
+<meta name="description" content="Cloud coding workspace powered by Albireo Lead + Sidekick pairs.">
 <meta name="robots" content="noindex">
 {{HEAD}}
 <link rel="stylesheet" href="site.css">
 </head>
-<body class="is-ws">
-<header class="ws-bar">
-  <a class="ws-bar__brand" href="index.html">
-    <img class="brand-mark" src="img/albireo-mark.svg" alt="" width="22" height="22">
-    <span>Albireo</span>
-    <span class="ws-bar__tag">Workspace</span>
-  </a>
-  <div class="ws-bar__crumb" data-ws-crumb></div>
-  <div class="ws-bar__sp"></div>
-  <span class="sky-badge sky-badge--ok" data-ws-plan hidden></span>
-  <button class="btn btn--outline ws-bar__btn" type="button" data-ws-env><span class="ws-dot ws-dot--ok" aria-hidden="true"></span>Environment</button>
-  <button class="btn btn--outline ws-bar__btn" type="button" data-ws-new>+ New task</button>
-  <a class="ws-bar__link" href="account.html">Account</a>
-</header>
+<body class="ide-body">
 
-<div class="ws-gate" data-ws-gate role="status" aria-live="polite">
-  <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>workspace</p>
-  <h1 data-ws-gate-title>Opening your workspace…</h1>
-  <p data-ws-gate-text>Loading tasks and paired models.</p>
-  <div class="btn-row" data-ws-gate-actions hidden>
-    <button class="btn btn--primary" type="button" data-ws-retry>Try again</button>
-    <a class="btn btn--outline" href="signin.html">Sign in</a>
+<div class="ide-gate" data-ws-gate role="status" aria-live="polite">
+  <img src="img/albireo-mark.svg" alt="" width="28" height="28">
+  <h1 data-ws-gate-title>Opening Albireo Workspace…</h1>
+  <p data-ws-gate-text>Loading sessions, sandboxes, and paired models.</p>
+  <div class="ide-gate__acts" data-ws-gate-actions hidden>
+    <button class="ide-btn ide-btn--primary" type="button" data-ws-retry>Try again</button>
+    <a class="ide-btn" href="signin.html">Sign in</a>
   </div>
 </div>
 
-<main class="ws" data-ws-app hidden>
-  <!-- Left sidebar: Tasks & Files -->
-  <aside class="ws-side">
-    <div class="ws-sec">
-      <div class="ws-sec__head">
-        <span>Tasks</span>
-        <button class="ws-icbtn" type="button" data-ws-new title="New task">+ New</button>
-      </div>
-      <ul class="ws-list" data-ws-tasks></ul>
+<div class="ide" data-ws-app hidden>
+  <!-- Far-left slim icon rail (Devin / Cursor style) -->
+  <nav class="ide-rail" aria-label="Workspace navigation">
+    <a class="ide-rail__logo" href="index.html" title="Albireo Home">
+      <img src="img/albireo-mark.svg" alt="Albireo" width="20" height="20">
+    </a>
+    <button class="ide-rail__btn" type="button" data-ws-go-home title="New session" aria-label="New session">
+      <svg viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></svg>
+    </button>
+    <button class="ide-rail__btn is-on" type="button" data-ws-toggle-side title="Toggle sessions sidebar" aria-label="Toggle sessions sidebar">
+      <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M7.5 4v12"/></svg>
+    </button>
+    <button class="ide-rail__btn" type="button" data-ws-env title="Environment, VMs & GitHub" aria-label="Environment, VMs & GitHub">
+      <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="10" rx="2"/><path d="M7 17h6M10 14v3"/></svg>
+    </button>
+    <button class="ide-rail__btn" type="button" data-ws-toggle-right title="Toggle inspector (Files, Changes, Preview)" aria-label="Toggle inspector">
+      <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12.5 4v12"/></svg>
+    </button>
+    <div class="ide-rail__sp"></div>
+    <a class="ide-rail__btn" href="account.html" title="Account & API keys" aria-label="Account & API keys">
+      <svg viewBox="0 0 20 20"><circle cx="10" cy="7.5" r="3"/><path d="M4.5 16.5c.8-2.8 3-4.2 5.5-4.2s4.7 1.4 5.5 4.2"/></svg>
+    </a>
+  </nav>
+
+  <!-- Sessions sidebar -->
+  <aside class="ide-side" data-ws-side>
+    <div class="ide-side__head">
+      <span class="ide-side__title">Sessions</span>
+      <button class="ide-iconbtn" type="button" data-ws-new title="New session / Import repo" aria-label="New session">
+        <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
+      </button>
     </div>
-    <div class="ws-sec ws-sec--grow">
-      <div class="ws-sec__head">
+    <div class="ide-side__cta">
+      <button class="ide-newbtn" type="button" data-ws-go-home>
+        <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
+        <span>New session</span>
+      </button>
+    </div>
+    <div class="ide-side__scroll">
+      <p class="ide-side__label">Recent</p>
+      <ul class="ide-sessions" data-ws-tasks></ul>
+    </div>
+    <a class="ide-user" href="account.html" title="Manage account & plan">
+      <span class="ide-user__av" data-ws-avatar>A</span>
+      <span class="ide-user__meta">
+        <b data-ws-email>Account</b>
+        <em data-ws-plan-sub>Free tier</em>
+      </span>
+      <span class="ide-plan-pill" data-ws-plan hidden>Pro</span>
+    </a>
+  </aside>
+
+  <!-- Center pane: Home launcher OR Active session -->
+  <main class="ide-center">
+    <header class="ide-top">
+      <div class="ide-top__left">
+        <span class="ide-top__icon" aria-hidden="true">
+          <svg viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h7M3 11.5h5"/></svg>
+        </span>
+        <span class="ide-top__title" data-ws-crumb>New session</span>
+        <span class="ide-top__repo" data-ws-repo hidden></span>
+      </div>
+      <div class="ide-top__right">
+        <button class="ide-chipbtn" type="button" data-ws-env title="Configure Sandbox, VMs & GitHub">
+          <span class="ide-dot ide-dot--ok" aria-hidden="true"></span>
+          <span data-ws-env-label>Cloud Sandbox</span>
+        </button>
+        <span class="ide-stat-pill" data-ws-stat-pill hidden>
+          <b data-st-cost>$0.0000</b>
+          <span>·</span>
+          <span data-st-cache>—</span>
+        </span>
+        <button class="ide-iconbtn" type="button" data-ws-toggle-right title="Toggle right pane" aria-label="Toggle right pane">
+          <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.8"/><path d="M10 3v10"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- HOME / NEW SESSION LAUNCHER (Devin-style centered start screen) -->
+    <section class="ide-home" data-ws-home>
+      <div class="ide-home__in">
+        <div class="ide-home__brand">
+          <img src="img/albireo-mark.svg" alt="" width="28" height="28">
+          <h1>Albireo</h1>
+        </div>
+        <form class="ide-box" data-ws-home-form>
+          <textarea id="ws-home-prompt" name="prompt" rows="3" placeholder="Ask Albireo to build features, fix bugs, or work on your code…"></textarea>
+          <div class="ide-box__bar">
+            <div class="ide-box__left">
+              <button class="ide-pillbtn" type="button" data-ws-new title="Pick template or GitHub repo">
+                <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
+                <span data-home-tpl-label>Web App</span>
+              </button>
+              <div class="cselect cselect--dark cselect--compact" data-cselect="homePair" data-id="ws-home-pair"></div>
+            </div>
+            <div class="ide-box__right">
+              <div class="cselect cselect--dark cselect--compact cselect--effort" data-cselect="homeEffort" data-id="ws-home-effort"></div>
+              <button class="ide-sendbtn" type="submit" data-ws-home-send title="Start session (⌘↵)" aria-label="Start session">
+                <svg viewBox="0 0 16 16"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
+              </button>
+            </div>
+          </div>
+        </form>
+        <div class="ide-home__envbar">
+          <button class="ide-envpill" type="button" data-ws-env>
+            <span class="ide-dot ide-dot--ok"></span>
+            <span data-ws-env-pill>Cloud Sandbox · Instant</span>
+            <svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg>
+          </button>
+          <button class="ide-envpill" type="button" data-ws-new>
+            {{i:github}}
+            <span>Import GitHub repo</span>
+          </button>
+        </div>
+        <div class="ide-home__starters">
+          <button type="button" class="ide-starter" data-home-quick="Build a clean interactive Pomodoro timer with dark mode, custom intervals, and a session log.">Pomodoro timer app</button>
+          <button type="button" class="ide-starter" data-home-quick="Implement exponential backoff with jitter and unit tests in src/retry.ts and test/retry.test.ts." data-home-tpl="ts">Webhook retry + tests</button>
+          <button type="button" class="ide-starter" data-home-quick="Build a live JSON formatter & diff tool in index.html, style.css, and app.js.">JSON formatter tool</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACTIVE SESSION TIMELINE + FLOATING COMPOSER -->
+    <section class="ide-session" data-ws-session hidden>
+      <div class="ide-thread" data-ws-thread></div>
+      <div class="ide-dock">
+        <p class="ide-err" data-ws-err hidden role="alert"></p>
+        <form class="ide-box ide-box--dock" data-ws-form>
+          <textarea id="ws-prompt" name="prompt" rows="2" placeholder="Ask Albireo to build features, fix bugs, or work on your code… (⌘↵)"></textarea>
+          <div class="ide-box__bar">
+            <div class="ide-box__left">
+              <button class="ide-iconbtn" type="button" data-ws-newfile title="Create new file" aria-label="Create new file">
+                <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
+              </button>
+              <div class="cselect cselect--dark cselect--compact" data-cselect="pair" data-id="ws-pair"></div>
+            </div>
+            <div class="ide-box__right">
+              <div class="cselect cselect--dark cselect--compact cselect--effort" data-cselect="effort" data-id="ws-effort"></div>
+              <button class="ide-sendbtn" type="submit" data-ws-send title="Send (⌘↵)" aria-label="Send">
+                <svg class="ic-up" viewBox="0 0 16 16"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
+                <svg class="ic-stop" viewBox="0 0 16 16" hidden><rect x="4.5" y="4.5" width="7" height="7" rx="1.2" fill="currentColor" stroke="none"/></svg>
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- Right inspector pane (Devin / Cursor style) -->
+  <aside class="ide-right" data-ws-right>
+    <div class="ide-right__tabs" role="tablist">
+      <button class="ide-tab" type="button" role="tab" aria-selected="true" data-ws-tab="files">
+        <svg viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4v-11z"/></svg>
         <span>Files</span>
-        <button class="ws-icbtn" type="button" data-ws-newfile title="New file">+ File</button>
-      </div>
-      <ul class="ws-list ws-files" data-ws-files></ul>
+      </button>
+      <button class="ide-tab" type="button" role="tab" aria-selected="false" data-ws-tab="diff">
+        <svg viewBox="0 0 16 16"><path d="M5 4v8M3 6h4M11 4v8M9 10h4"/></svg>
+        <span>Changes</span>
+        <span class="ide-tab__n" data-diff-count hidden>0</span>
+      </button>
+      <button class="ide-tab" type="button" role="tab" aria-selected="false" data-ws-tab="preview">
+        <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.6"/><path d="M2 6h12"/></svg>
+        <span>Preview</span>
+      </button>
+      <button class="ide-tab" type="button" role="tab" aria-selected="false" data-ws-tab="telemetry">
+        <svg viewBox="0 0 16 16"><path d="M3 12V8M8 12V4M13 12V6"/></svg>
+        <span>Metrics</span>
+      </button>
     </div>
-  </aside>
 
-  <!-- Center pane: Live Lead + Sidekick agent thread -->
-  <section class="ws-main">
-    <div class="ws-thread" data-ws-thread></div>
-    <form class="ws-composer" data-ws-form>
-      <label class="sr-only" for="ws-prompt">Message the Lead + Sidekick pair</label>
-      <textarea id="ws-prompt" name="prompt" rows="3" placeholder="Ask Lead + Sidekick to build a feature, edit files, or fix a bug… (⌘↵ to send)"></textarea>
-      <div class="ws-composer__bar">
-        <div class="ws-composer__pickers">
-          <div class="cselect cselect--compact" data-cselect="pair" data-id="ws-pair"></div>
-          <div class="cselect cselect--compact cselect--effort" data-cselect="effort" data-id="ws-effort"></div>
+    <!-- Files & Code Editor -->
+    <div class="ide-pane" data-ws-pane="files">
+      <div class="ide-files-split">
+        <div class="ide-tree">
+          <div class="ide-tree__head">
+            <input class="ide-tree__filter" type="search" placeholder="Filter files… (⌘P)" data-file-filter>
+            <button class="ide-iconbtn" type="button" data-ws-newfile title="New file" aria-label="New file">
+              <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
+            </button>
+          </div>
+          <ul class="ide-filelist" data-ws-files></ul>
         </div>
-        <button class="btn btn--primary ws-send" type="submit" data-ws-send>Run →</button>
-      </div>
-      <p class="ws-err" data-ws-err hidden role="alert"></p>
-    </form>
-  </section>
-
-  <!-- Right pane: Telemetry strip + Code / Diff / Preview -->
-  <aside class="ws-panel">
-    <div class="ws-stats">
-      <div><span>Cost</span><b data-st-cost>$0.0000</b></div>
-      <div><span>Turns</span><b data-st-turns>0</b></div>
-      <div><span>Sidekick</span><b data-st-side>—</b></div>
-      <div><span>Cache</span><b data-st-cache>—</b></div>
-    </div>
-    <div class="ws-tabs" role="tablist">
-      <button class="ws-tab" type="button" role="tab" aria-selected="true" data-ws-tab="code">Code</button>
-      <button class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="diff">Diff <span class="ws-tab__n" data-diff-count hidden>0</span></button>
-      <button class="ws-tab" type="button" role="tab" aria-selected="false" data-ws-tab="preview">Preview</button>
-    </div>
-
-    <div class="ws-pane" data-ws-pane="code">
-      <div class="ws-editor__head">
-        <code data-ed-path>Select a file</code>
-        <div class="ws-editor__acts">
-          <span class="ws-saved" data-ed-status></span>
-          <button class="ws-icbtn" type="button" data-ed-save disabled>Save</button>
-          <button class="ws-icbtn ws-icbtn--danger" type="button" data-ed-del disabled>Delete</button>
+        <div class="ide-edwrap">
+          <div class="ide-edbar">
+            <code data-ed-path>Select a file</code>
+            <div class="ide-edbar__acts">
+              <span class="ide-saved" data-ed-status></span>
+              <button class="ide-smbtn" type="button" data-ed-save disabled>Save</button>
+              <button class="ide-smbtn ide-smbtn--danger" type="button" data-ed-del disabled>Delete</button>
+            </div>
+          </div>
+          <div class="ide-edbody">
+            <pre class="ide-gutter" data-ed-gutter aria-hidden="true">1</pre>
+            <textarea class="ide-editor" data-ed-text spellcheck="false" placeholder="Select or create a file…"></textarea>
+          </div>
         </div>
       </div>
-      <textarea class="ws-editor" data-ed-text spellcheck="false" placeholder="Select or create a file to edit…"></textarea>
     </div>
 
-    <div class="ws-pane" data-ws-pane="diff" hidden>
-      <div class="ws-diff" data-ws-diff></div>
+    <!-- Changes / Diff -->
+    <div class="ide-pane" data-ws-pane="diff" hidden>
+      <div class="ide-diff" data-ws-diff></div>
     </div>
 
-    <div class="ws-pane" data-ws-pane="preview" hidden>
-      <div class="ws-editor__head">
-        <span>Live HTML/CSS/JS sandbox</span>
-        <button class="ws-icbtn" type="button" data-prev-reload>Reload</button>
+    <!-- Live Preview -->
+    <div class="ide-pane" data-ws-pane="preview" hidden>
+      <div class="ide-edbar">
+        <span class="ide-urlpill">sandbox://index.html</span>
+        <button class="ide-smbtn" type="button" data-prev-reload>Reload</button>
       </div>
-      <iframe class="ws-preview" data-ws-preview sandbox="allow-scripts" title="Workspace live preview"></iframe>
+      <iframe class="ide-preview" data-ws-preview sandbox="allow-scripts" title="Workspace live preview"></iframe>
+    </div>
+
+    <!-- Metrics / Telemetry -->
+    <div class="ide-pane" data-ws-pane="telemetry" hidden>
+      <div class="ide-metrics">
+        <div class="ide-mgrid">
+          <div class="ide-mcard"><span>Session cost</span><b data-m-cost>$0.0000</b></div>
+          <div class="ide-mcard"><span>Model turns</span><b data-m-turns>0</b></div>
+          <div class="ide-mcard"><span>Sidekick share</span><b data-m-side>—</b></div>
+          <div class="ide-mcard"><span>Cache hit rate</span><b data-m-cache>—</b></div>
+        </div>
+        <div class="ide-mbar">
+          <div class="ide-mbar__head"><span>Lead vs Sidekick split</span><span data-m-split>0L / 0S</span></div>
+          <div class="ide-mbar__track"><i data-m-side-bar style="width:0%"></i></div>
+        </div>
+        <div class="ide-mfiles">
+          <p class="ide-side__label">Changed files</p>
+          <ul class="ide-mfiles__list" data-m-files></ul>
+        </div>
+      </div>
     </div>
   </aside>
-</main>
+</div>
 
-<dialog class="ws-modal" data-ws-modal>
-  <form class="ws-modal__form" data-ws-modal-form>
-    <div class="ws-modal__head">
-      <h2>New workspace task</h2>
-      <button class="ws-icbtn" type="button" data-ws-modal-close aria-label="Close">✕</button>
+<!-- New session / Import GitHub modal -->
+<dialog class="ide-modal" data-ws-modal>
+  <form class="ide-modal__form" data-ws-modal-form>
+    <div class="ide-modal__head">
+      <div>
+        <h2>Start a new session</h2>
+        <p>Choose a starter sandbox or import any GitHub repository.</p>
+      </div>
+      <button class="ide-iconbtn" type="button" data-ws-modal-close aria-label="Close">✕</button>
     </div>
-    <div class="field">
-      <label for="nt-title">Task title (optional)</label>
-      <input id="nt-title" name="title" type="text" placeholder="e.g. Build pricing calculator" maxlength="80">
+    <div class="ide-field">
+      <label for="nt-title">Session name (optional)</label>
+      <input id="nt-title" name="title" type="text" placeholder="e.g. Fix webhook retry backoff" maxlength="80">
     </div>
-    <div class="field">
-      <label>Starter template</label>
-      <div class="ws-tpls">
-        <label class="ws-tpl"><input type="radio" name="template" value="web" checked><span><b>Web App</b><em>HTML + CSS + JS with live preview</em></span></label>
-        <label class="ws-tpl"><input type="radio" name="template" value="ts"><span><b>TypeScript Service</b><em>Webhook retry + unit test</em></span></label>
-        <label class="ws-tpl"><input type="radio" name="template" value="blank"><span><b>Blank</b><em>Start from an empty README</em></span></label>
+    <div class="ide-field">
+      <label>Starter sandbox</label>
+      <div class="ide-tpls">
+        <label class="ide-tpl"><input type="radio" name="template" value="web" checked><span><b>Web App</b><em>HTML + CSS + JS with live preview</em></span></label>
+        <label class="ide-tpl"><input type="radio" name="template" value="ts"><span><b>TypeScript Service</b><em>Webhook retry + unit tests</em></span></label>
+        <label class="ide-tpl"><input type="radio" name="template" value="blank"><span><b>Blank</b><em>Empty README workspace</em></span></label>
       </div>
     </div>
-    <div class="field">
-      <label for="nt-repo">Or import a GitHub repo (optional)</label>
-      <input id="nt-repo" name="repo" type="text" placeholder="owner/repo (public or private if GitHub connected)">
-      <div class="ws-gh-picker" data-gh-picker hidden></div>
+    <div class="ide-field">
+      <label for="nt-repo">Or import a GitHub repo (up to 80 files)</label>
+      <input id="nt-repo" name="repo" type="text" placeholder="owner/repo (public, or private if GitHub connected)">
+      <div class="ide-gh-picker" data-gh-picker hidden></div>
     </div>
-    <p class="ws-err" data-ws-modal-err hidden></p>
-    <div class="ws-modal__foot">
-      <button class="btn btn--outline" type="button" data-ws-modal-close>Cancel</button>
-      <button class="btn btn--primary" type="submit" data-ws-modal-submit>Create task →</button>
+    <p class="ide-err" data-ws-modal-err hidden></p>
+    <div class="ide-modal__foot">
+      <button class="ide-btn" type="button" data-ws-modal-close>Cancel</button>
+      <button class="ide-btn ide-btn--primary" type="submit" data-ws-modal-submit>Create session</button>
     </div>
   </form>
 </dialog>
 
-<dialog class="ws-modal ws-modal--env" data-ws-env-modal>
-  <div class="ws-modal__form">
-    <div class="ws-modal__head">
+<!-- Environment, VMs & GitHub modal -->
+<dialog class="ide-modal ide-modal--wide" data-ws-env-modal>
+  <div class="ide-modal__form">
+    <div class="ide-modal__head">
       <div>
         <h2>Environment &amp; Runtimes</h2>
-        <p class="t-small muted">Connect GitHub, VMs (E2B, Daytona, Coder, Orbit), and model keys — all AES-GCM encrypted.</p>
+        <p>Connect GitHub, VMs (E2B, Daytona, Coder, Orbit), and model keys. All tokens are AES-GCM encrypted.</p>
       </div>
-      <button class="ws-icbtn" type="button" data-ws-env-close aria-label="Close">✕</button>
+      <button class="ide-iconbtn" type="button" data-ws-env-close aria-label="Close">✕</button>
     </div>
 
-    <div class="ws-env-list">
-      <!-- Cloud Sandbox status -->
-      <div class="ws-env-card">
-        <div class="ws-env-card__head">
-          <span class="ws-env-card__ic"><img class="lobe" src="img/albireo-mark.svg" alt="" aria-hidden="true"></span>
-          <div><b>Albireo Cloud Sandbox</b><span class="t-small muted">Instant file sandbox + live HTML/CSS/JS preview</span></div>
-          <span class="sky-badge sky-badge--ok">Active</span>
+    <div class="ide-envlist">
+      <div class="ide-envcard">
+        <div class="ide-envcard__head">
+          <span class="ide-envcard__ic"><img class="lobe" src="img/albireo-mark.svg" alt="" aria-hidden="true"></span>
+          <div><b>Albireo Cloud Sandbox</b><span>Instant file sandbox, real diffing, and live HTML/CSS/JS preview</span></div>
+          <span class="ide-badge ide-badge--ok">Active</span>
         </div>
       </div>
 
-      <!-- GitHub Access -->
-      <div class="ws-env-card" data-env-provider="github">
-        <div class="ws-env-card__head">
-          <span class="ws-env-card__ic">{{i:github}}</span>
-          <div><b>GitHub Access</b><span class="t-small muted">Import private &amp; public repos with 1-click picker</span></div>
-          <span class="sky-badge" data-env-badge="github">Not connected</span>
+      <div class="ide-envcard">
+        <div class="ide-envcard__head">
+          <span class="ide-envcard__ic">{{i:github}}</span>
+          <div><b>GitHub Access</b><span>Import private &amp; public repos (up to 80 files) with 1-click picker</span></div>
+          <span class="ide-badge" data-env-badge="github">Not connected</span>
         </div>
-        <form class="ws-env-row" data-env-form="github">
+        <form class="ide-envrow" data-env-form="github">
           <input type="password" name="key" placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false">
-          <button class="btn btn--primary" type="submit">Connect</button>
-          <button class="btn btn--outline" type="button" data-env-remove="github" hidden>Disconnect</button>
+          <button class="ide-btn ide-btn--primary" type="submit">Connect</button>
+          <button class="ide-btn" type="button" data-env-remove="github" hidden>Disconnect</button>
         </form>
-        <p class="t-small muted"><a class="link" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a fine-grained GitHub token →</a></p>
+        <p class="ide-envhint"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a fine-grained GitHub token →</a></p>
       </div>
 
-      <!-- E2B Firecracker microVMs -->
-      <div class="ws-env-card" data-env-provider="e2b">
-        <div class="ws-env-card__head">
-          <span class="ws-env-card__ic"><span class="mono-ic" aria-hidden="true">E</span></span>
-          <div><b>E2B Firecracker microVMs</b><span class="t-small muted">OSS ephemeral Linux microVMs for agent shell &amp; tests</span></div>
-          <span class="sky-badge" data-env-badge="e2b">Optional</span>
+      <div class="ide-envcard">
+        <div class="ide-envcard__head">
+          <span class="ide-envcard__ic"><span class="mono-ic" aria-hidden="true">E</span></span>
+          <div><b>E2B Firecracker microVMs</b><span>OSS ephemeral Linux microVMs for isolated shell &amp; tests</span></div>
+          <span class="ide-badge" data-env-badge="e2b">Optional</span>
         </div>
-        <form class="ws-env-row" data-env-form="e2b">
+        <form class="ide-envrow" data-env-form="e2b">
           <input type="password" name="key" placeholder="e2b_…" autocomplete="off" spellcheck="false">
-          <button class="btn btn--primary" type="submit">Save</button>
-          <button class="btn btn--outline" type="button" data-env-remove="e2b" hidden>Remove</button>
+          <button class="ide-btn ide-btn--primary" type="submit">Save</button>
+          <button class="ide-btn" type="button" data-env-remove="e2b" hidden>Remove</button>
         </form>
       </div>
 
-      <!-- Daytona Stateful Workspaces -->
-      <div class="ws-env-card" data-env-provider="daytona">
-        <div class="ws-env-card__head">
-          <span class="ws-env-card__ic"><span class="mono-ic" aria-hidden="true">D</span></span>
-          <div><b>Daytona Stateful Sandbox</b><span class="t-small muted">Persistent dev containers with snapshotting</span></div>
-          <span class="sky-badge" data-env-badge="daytona">Optional</span>
+      <div class="ide-envcard">
+        <div class="ide-envcard__head">
+          <span class="ide-envcard__ic"><span class="mono-ic" aria-hidden="true">D</span></span>
+          <div><b>Daytona Stateful Sandbox</b><span>Persistent dev containers with snapshots</span></div>
+          <span class="ide-badge" data-env-badge="daytona">Optional</span>
         </div>
-        <form class="ws-env-row" data-env-form="daytona">
+        <form class="ide-envrow" data-env-form="daytona">
           <input type="password" name="key" placeholder="dtn_…" autocomplete="off" spellcheck="false">
-          <button class="btn btn--primary" type="submit">Save</button>
-          <button class="btn btn--outline" type="button" data-env-remove="daytona" hidden>Remove</button>
+          <button class="ide-btn ide-btn--primary" type="submit">Save</button>
+          <button class="ide-btn" type="button" data-env-remove="daytona" hidden>Remove</button>
         </form>
       </div>
 
-      <!-- Coder / Albireo Orbit Dedicated VM -->
-      <div class="ws-env-card" data-env-provider="vm_url">
-        <div class="ws-env-card__head">
-          <span class="ws-env-card__ic"><svg class="cselect__svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></span>
-          <div><b>Dedicated VM (Coder / OpenHands / Orbit)</b><span class="t-small muted">Connect a 24/7 remote VM endpoint or <a class="link" href="orbit.html">launch Orbit</a></span></div>
-          <span class="sky-badge" data-env-badge="vm_url">Optional</span>
+      <div class="ide-envcard">
+        <div class="ide-envcard__head">
+          <span class="ide-envcard__ic"><svg class="cselect__svg" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></span>
+          <div><b>Dedicated VM (Coder / OpenHands / Orbit)</b><span>Connect a 24/7 remote VM endpoint or <a href="orbit.html">launch Orbit</a></span></div>
+          <span class="ide-badge" data-env-badge="vm_url">Optional</span>
         </div>
-        <form class="ws-env-row" data-env-form="vm_url">
+        <form class="ide-envrow" data-env-form="vm_url">
           <input type="text" name="key" placeholder="https://vm.example.com or ssh://dev@orbit" autocomplete="off" spellcheck="false">
-          <button class="btn btn--primary" type="submit">Save</button>
-          <button class="btn btn--outline" type="button" data-env-remove="vm_url" hidden>Remove</button>
+          <button class="ide-btn ide-btn--primary" type="submit">Save</button>
+          <button class="ide-btn" type="button" data-env-remove="vm_url" hidden>Remove</button>
         </form>
       </div>
 
-      <!-- OpenRouter BYOK -->
-      <div class="ws-env-card" data-env-provider="openrouter">
-        <div class="ws-env-card__head">
-          <span class="ws-env-card__ic">{{i:openrouter}}</span>
-          <div><b>OpenRouter BYOK Key</b><span class="t-small muted" data-env-or-note>Optional on Pro — overrides platform credits with 0% markup</span></div>
-          <span class="sky-badge" data-env-badge="openrouter">Not set</span>
+      <div class="ide-envcard">
+        <div class="ide-envcard__head">
+          <span class="ide-envcard__ic">{{i:openrouter}}</span>
+          <div><b>OpenRouter BYOK Key</b><span>Optional on Pro — overrides platform credits with 0% markup</span></div>
+          <span class="ide-badge" data-env-badge="openrouter">Not set</span>
         </div>
-        <form class="ws-env-row" data-env-form="openrouter">
+        <form class="ide-envrow" data-env-form="openrouter">
           <input type="password" name="key" placeholder="sk-or-v1-…" autocomplete="off" spellcheck="false">
-          <button class="btn btn--primary" type="submit">Save</button>
-          <button class="btn btn--outline" type="button" data-env-remove="openrouter" hidden>Remove</button>
+          <button class="ide-btn ide-btn--primary" type="submit">Save</button>
+          <button class="ide-btn" type="button" data-env-remove="openrouter" hidden>Remove</button>
         </form>
       </div>
     </div>
 
-    <p class="t-small muted" data-ws-env-status role="status"></p>
-    <div class="ws-modal__foot">
-      <a class="btn btn--outline" href="account.html">Manage API keys →</a>
-      <button class="btn btn--primary" type="button" data-ws-env-close>Done</button>
+    <p class="ide-envhint" data-ws-env-status role="status"></p>
+    <div class="ide-modal__foot">
+      <a class="ide-btn" href="account.html">Account &amp; API keys →</a>
+      <button class="ide-btn ide-btn--primary" type="button" data-ws-env-close>Done</button>
     </div>
   </div>
 </dialog>

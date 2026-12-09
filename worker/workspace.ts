@@ -322,7 +322,7 @@ function computeStats(messages: Array<{ kind: string; role: string | null; metaJ
     if (typeof meta.costUsd === "number") costUsd += meta.costUsd;
     if (typeof meta.promptTokens === "number") promptTokens += meta.promptTokens;
     if (typeof meta.cachedTokens === "number") cachedTokens += meta.cachedTokens;
-    if (m.kind === "assistant" || meta.turnCounted) {
+    if (meta.turnCounted || (m.kind === "assistant" && typeof meta.latencyMs === "number")) {
       turns++;
       if (m.role === "lead") leadTurns++;
       else if (m.role === "sidekick") sidekickTurns++;
@@ -374,7 +374,7 @@ export async function handleWorkspace(
 
   // GET /api/workspace/bootstrap
   if (path === "/api/workspace/bootstrap" && req.method === "GET") {
-    const [tasksRes, skyPairsRes, planRow, pkRows] = await Promise.all([
+    const [tasksRes, skyPairsRes, planRow, pkRows, userRow] = await Promise.all([
       env.DB.prepare(
         `SELECT id, title, pair, effort, status, repo, createdAt, updatedAt
          FROM workspace_task WHERE userId = ? ORDER BY updatedAt DESC LIMIT 30`,
@@ -385,6 +385,7 @@ export async function handleWorkspace(
       ).bind(userId).all(),
       env.DB.prepare(`SELECT plan, comped, note FROM user_plan WHERE userId = ?`).bind(userId).first<{ plan: string; comped: number; note: string | null }>(),
       env.DB.prepare(`SELECT provider, last4, updatedAt FROM provider_key WHERE userId = ?`).bind(userId).all(),
+      env.DB.prepare(`SELECT name, email FROM "user" WHERE id = ?`).bind(userId).first<{ name: string; email: string }>(),
     ]);
 
     const providers: Record<string, { last4: string; updatedAt: string }> = {};
@@ -411,6 +412,7 @@ export async function handleWorkspace(
       }));
 
     return json({
+      user: userRow || { name: "", email: "" },
       tasks: tasksRes.results,
       pairs: featuredPairs,
       skyPairs: skyPairsRes.results,
