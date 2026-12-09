@@ -133,8 +133,9 @@ function inline(src, ctx) {
   // citations [n]
   s = s.replace(/\[(\d{1,2})\](?!\()/g, (m, n) => {
     const src = ctx?.sources?.get(+n);
-    if (!src) return ctx?.streaming ? `<span class="cite" aria-hidden="true">${n}</span>` : m;
-    return `<a class="cite" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer" title="${esc(src.title + " — " + domain(src.url))}" aria-label="Source ${n}: ${esc(src.title)}">${n}</a>`;
+    const href = src && safeUrl(src.url);
+    if (!src || !href) return ctx?.streaming ? `<span class="cite" aria-hidden="true">${n}</span>` : m;
+    return `<a class="cite" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="${esc(src.title + " — " + domain(src.url))}" aria-label="Source ${n}: ${esc(src.title)}">${n}</a>`;
   });
   // bare URLs
   s = s.replace(/(^|[\s(])(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, (m, pre, u) => `${pre}<a href="${esc(u.replace(/&amp;/g, "&"))}" target="_blank" rel="noopener noreferrer">${u}</a>`);
