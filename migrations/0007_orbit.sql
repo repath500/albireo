@@ -35,5 +35,5 @@ CREATE TABLE IF NOT EXISTS "orbit_subscription" (
 );
 
 -- VM-scoped Fusion gateway keys are ordinary api_key rows, but tied back to the single VM they serve.
-ALTER TABLE "api_key" ADD COLUMN "vmId" TEXT;
+ALTER TABLE "api_key" ADD COLUMN "vmId" TEXT DEFAULT NULL;
 CREATE INDEX IF NOT EXISTS "api_key_vmId_idx" ON "api_key"("vmId") WHERE "vmId" IS NOT NULL;
