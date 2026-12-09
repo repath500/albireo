@@ -55,3 +55,6 @@ for f in sorted(src.glob("*.html")):
 # Orbit setup wizard assets (kept in their own loop so parallel Orbit work does not collide on the list above)
 for f in ("orbit-setup.js", "orbit-setup.css"):
     shutil.copy2(root / f, out / f)
+# Usage telemetry page assets (own loop, same reason as above)
+for f in ("usage.js", "usage.css"):
+    shutil.copy2(root / f, out / f)

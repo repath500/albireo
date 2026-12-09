@@ -116,8 +116,28 @@ appears in its thread with the prompt that triggered it.
 { type: "vm.status", connected: boolean, harness, cpu?: number, ramMb?: number }
 { type: "run.start",  runId, threadId, model, startedAt, via?: "cron", userText?: string }
 { type: "run.event",  runId, event: RunEvent }
-{ type: "run.end",    runId, status: "done" | "stopped" | "error", usage: { inputTokens, outputTokens, costUsd, billedTo: "mira" | "allowance" | "credits" | "byok" } }
+{ type: "run.end",    runId, status: "done" | "stopped" | "error", usage: RunUsage }
 ```
+
+```ts
+// Totals over every gateway call in the run. Fields after billedTo were added in v0.2 (telemetry);
+// they are optional, so a v0.1 client ignores them and a v0.1 daemon may omit them.
+type RunUsage = {
+  inputTokens: number;          // total input, including cache reads and writes
+  outputTokens: number;         // includes reasoning tokens
+  costUsd: number;
+  billedTo: "mira" | "allowance" | "credits" | "byok";
+  cacheReadTokens?: number;     // input served from the provider's prompt cache
+  cacheWriteTokens?: number;    // input written to the prompt cache
+  reasoningTokens?: number;
+  baselineModel?: string;       // single model the run is compared with, e.g. "anthropic/claude-sonnet-5.5"
+  baselineUsd?: number;         // same tokens on baselineModel at list price, no cache discount
+  savedUsd?: number;            // baselineUsd - costUsd; negative when the run cost more than the baseline
+}
+```
+
+orbitd sums these from the gateway's `x-albireo-*` response headers (non-streaming) or the trailing
+`: x-albireo-usage {json}` SSE comment (streaming); see `worker/telemetry.ts`.
 
 ```ts
 type RunEvent =
