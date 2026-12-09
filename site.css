@@ -961,3 +961,6 @@ main > .hero--plans:not(:has(.plans)) > .wrap { height: auto; }
 @media (max-width: 639px) {
   .footer--art .closing__cta.close--type > .btn--xl { width: 100%; min-width: 0; height: 52px; padding-inline: var(--s-5); }
 }
+
+main > section#rates, main > section#constellations { height: auto; min-height: calc(var(--h, 1) * 100vh); min-height: calc(var(--h, 1) * 100svh); }
+main > section#rates > .wrap, main > section#constellations > .wrap { height: auto; min-height: 0; }
