@@ -267,7 +267,17 @@ function modelInfo(m) {
   return { ...model, name: model.label || id, pair: model.tier === "byok" ? "Billed to your own key" : "Single-lab Constellation", ic: lab ? [LAB_IC[lab]] : [], note: "" };
 }
 const shortModel = (id) => modelInfo(id).name || id;
-const pairIcons = (id) => (modelInfo(id).ic || []).map(lobe).join("");
+// Fusion tier icons (img/tiers/, cloned from #lobe); constellations and BYOK keep their lab logos.
+const TIERS = ["free", "mira", "altair", "vega", "deneb", "rigel", "sirius", "sky"];
+function tierKey(id = "") {
+  const s = String(id).toLowerCase();
+  if (s.startsWith("sky/")) return "sky";
+  const k = s.startsWith("albireo/") ? s.slice(8) : "";
+  return TIERS.find((t) => k === t || (t === "free" && k.startsWith("free"))) || "";
+}
+const tierIc = (id) => { const k = tierKey(id); return k ? lobe(`tier-${k}`) : ""; };
+const modelIc = (id, fallback = "cpu") => tierIc(id) || (modelInfo(id).ic || []).slice(0, 2).map(lobe).join("") || (fallback ? icon(fallback) : "");
+const pairIcons = (id) => tierIc(id) || (modelInfo(id).ic || []).map(lobe).join("");
 const BILLED = { mira: ["mira · free", "badge--free"], allowance: ["allowance", "badge--allow"], credits: ["credits", "badge--allow"], byok: ["your key", "badge--byok"] };
 const TIER = { mira: ["Unlimited", "badge--free"], higher: ["$15 allowance", "badge--allow"], byok: ["Your key", "badge--byok"] };
 
@@ -748,14 +758,21 @@ class RunView {
     this.counts = { steps: 0, tools: 0 };
     this.el = h("li", { class: "msg msg--agent", "aria-busy": "true" });
     this.headStatus = h("span", { class: "shimmer" }, runId ? "Working" : "Sending to your VM");
-    this.head = h("div", { class: "agent-head" }, h("span", { class: "pair", "aria-hidden": "true" }, h("i"), h("i")), h("span", { "data-model-lbl": "" }, `Orbit · ${shortModel(model)}`), this.headStatus);
+    this.headIc = h("span", { class: "pair", "aria-hidden": "true" });
+    this.setHeadIc();
+    this.head = h("div", { class: "agent-head" }, this.headIc, h("span", { "data-model-lbl": "" }, `Orbit · ${shortModel(model)}`), this.headStatus);
     this.body = h("div", { class: "msg__body", style: "display:grid;gap:12px;min-width:0" });
     this.srcEl = h("div", { class: "sources", hidden: true }, h("div", { class: "sources__h" }, "Sources"), h("div", { class: "sources__row" }));
     this.foot = h("div", { class: "run-foot" });
     this.el.append(this.head, this.body, this.srcEl, this.foot);
     if (live) this.timer = setInterval(() => this.tickTimers(), 500);
   }
-  bind(runId, model, startedAt) { this.runId = runId; if (model) this.model = model; if (startedAt) this.t0 = startedAt; this.headStatus.textContent = "Working"; $("[data-model-lbl]", this.head).textContent = `Orbit · ${shortModel(this.model)}`; }
+  setHeadIc() {
+    const ic = tierIc(this.model);
+    if (ic) { this.headIc.className = "pair pair--tier"; this.headIc.innerHTML = ic; }
+    else { this.headIc.className = "pair"; this.headIc.replaceChildren(h("i"), h("i")); }
+  }
+  bind(runId, model, startedAt) { this.runId = runId; if (model) this.model = model; if (startedAt) this.t0 = startedAt; this.headStatus.textContent = "Working"; $("[data-model-lbl]", this.head).textContent = `Orbit · ${shortModel(this.model)}`; this.setHeadIc(); }
   tickTimers() {
     this.agents.forEach((a) => { if (!a.done) a.time.textContent = fmtMs(Date.now() - a.t0).replace(/\.\ds$/, "s"); });
     if (!this.ended && this.runId) this.headStatus.textContent = `Working · ${Math.round((Date.now() - this.t0) / 1000)}s`;
@@ -1033,7 +1050,7 @@ class RunView {
     this.foot.replaceChildren(...[
       h("span", { class: "run-foot__actions" }, copy, regen),
       status !== "done" ? h("span", { class: status === "stopped" ? "stopped" : "errored" }, status === "stopped" ? "Stopped" : "Failed") : null,
-      h("span", { title: modelInfo(this.model).pair }, shortModel(this.model)),
+      h("span", { class: "run-foot__model", title: modelInfo(this.model).pair }, h("span", { html: tierIc(this.model), "aria-hidden": "true", style: "display:inline-flex" }), shortModel(this.model)),
       u.inputTokens != null ? h("span", { class: "sep" }, "·") : null,
       u.inputTokens != null ? h("span", { title: usageTip(u) }, `${fmtTok(u.inputTokens)} in${u.cacheReadTokens != null && u.inputTokens ? ` · ${Math.round((u.cacheReadTokens / u.inputTokens) * 100)}% cached` : ""} · ${fmtTok(u.outputTokens)} out`) : null,
       u.costUsd != null ? h("span", { class: "sep" }, "·") : null,
@@ -1457,7 +1474,7 @@ function setModel(id, persist = true) {
   if (persist) store.set("orbit.model", id);
   const info = modelInfo(id);
   $("[data-model-name]").textContent = info.name || id;
-  $("[data-model-ic]").innerHTML = (info.ic || []).slice(0, 2).map(lobe).join("") || icon("cpu");
+  $("[data-model-ic]").innerHTML = modelIc(id);
   renderUsage();
 }
 function renderUsage() {
@@ -1504,7 +1521,7 @@ function renderModelList() {
       const i = mItems.length; mItems.push(m);
       const sel = m.id === state.model;
       const el = h("div", { class: "opt", role: "option", id: `mopt-${i}`, "aria-selected": "false", "aria-checked": String(sel), "data-i": i },
-        h("span", { class: "opt__ic", html: (m.ic || []).slice(0, 2).map(lobe).join("") || icon("key") }),
+        h("span", { class: "opt__ic", html: modelIc(m.id, "key") }),
         h("span", { class: "opt__n" }, m.name, sel ? h("span", { class: "chk", html: icon("check"), "aria-label": "current" }) : null),
         h("span", { class: "opt__d" }, [m.pair, m.note].filter(Boolean).join(" · ")),
         h("span", { class: `badge ${TIER[tier][1]}` }, TIER[tier][0]));

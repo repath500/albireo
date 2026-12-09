@@ -650,3 +650,13 @@ code, kbd, pre, .mono { font-family: var(--font-mono); }
 @media (forced-colors: active) {
   .send, .btn--pri, .seg__btn[aria-pressed="true"] { border: 1px solid ButtonText; }
 }
+
+/* Fusion tier icons (img/tiers/). Gold and blue are fixed; outlines take the text colour.
+   Dark is the default ground, so the Sidekick blue is lifted there. */
+.tier-ic { display: block; width: 16px; height: 16px; flex: none; color: currentColor; --tier-blue: #5b86f0; }
+[data-theme="light"] .tier-ic { --tier-blue: #1446b8; }
+.model-btn__ic .tier-ic, .opt__ic .tier-ic { width: 17px; height: 17px; }
+.agent-head .pair--tier .tier-ic { width: 16px; height: 16px; }
+.badge .tier-ic { width: 12px; height: 12px; }
+.run-foot__model { display: inline-flex; align-items: center; gap: 5px; }
+.run-foot__model .tier-ic { width: 13px; height: 13px; }
