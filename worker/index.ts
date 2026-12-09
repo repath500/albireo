@@ -12,7 +12,7 @@ interface Env {
   OPENROUTER_API_KEY?: string;
 }
 
-const PLANS = new Set(["starter", "pro", "ultra", "credits"]);
+const PLANS = new Set(["starter", "pro", "ultra", "credits", "orbit"]);
 const PROVIDERS = new Set(["openrouter"]);
 
 function makeAuth(env: Env) {
