@@ -17,8 +17,16 @@ const esc = (s) => String(s || '')
 
 // Fusion tier icons (img/tiers/); pairs without one fall back to the Lead's lab logo.
 const TIERS = ['free', 'mira', 'altair', 'vega', 'deneb', 'rigel', 'sirius', 'sky'];
-const tierIconHtml = (tier) => (TIERS.includes(tier)
-  ? `<img class="tier-ic" src="img/tiers/${tier}.svg" alt="" aria-hidden="true">` : '');
+const pairTier = (id = '') => {
+  const s = String(id).toLowerCase();
+  if (s.startsWith('sky/') || s === 'albireo/sky') return 'sky';
+  const k = s.replace('albireo/', '');
+  return k.startsWith('free') ? 'free' : k;
+};
+const tierIconHtml = (pairId) => {
+  const tier = pairTier(pairId);
+  return TIERS.includes(tier) ? `<img class="tier-ic" src="img/tiers/${tier}.svg" alt="" aria-hidden="true">` : '';
+};
 
 const modelIconHtml = (id, name = '') => {
   const s = (id || '').toLowerCase();
@@ -283,7 +291,7 @@ function renderTasks() {
     btn.type = 'button';
     btn.className = 'ws-task__btn';
     const dotClass = state.running && state.activeTask?.id === t.id ? 'ws-dot ws-dot--run' : 'ws-dot';
-    btn.innerHTML = `<span class="${dotClass}"></span><span class="ws-task__info"><b>${esc(t.title)}</b><em>${esc(t.pair.replace('albireo/', ''))}</em></span>`;
+    btn.innerHTML = `<span class="${dotClass}"></span><span class="ws-task__info"><b>${esc(t.title)}</b><em>${tierIconHtml(t.pair)}${esc(t.pair.replace('albireo/', ''))}</em></span>`;
     btn.addEventListener('click', () => selectTask(t.id));
 
     const del = document.createElement('button');
@@ -775,7 +783,7 @@ async function boot() {
         value: p.id,
         label: p.id.replace('albireo/', ''),
         meta: p.label,
-        icon: tierIconHtml(p.id.replace('albireo/', '')) || modelIconHtml(p.lead, p.id),
+        icon: tierIconHtml(p.id) || modelIconHtml(p.lead, p.id),
       });
     });
   }

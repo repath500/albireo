@@ -3,7 +3,7 @@ import { EFFORTS, PAIRS, SKY_CATALOG } from "./catalog";
 import { decideRoute, decryptSecret, type GatewayEnv, resolvePairForUser, sidekickFailure } from "./gateway";
 
 const PAID_PLANS = new Set(["starter", "pro", "ultra"]);
-const MAX_AGENT_TURNS = 6;
+const MAX_AGENT_TURNS = 16;
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -197,8 +197,8 @@ async function importGitHubRepo(repoSlug: string, ghToken?: string | null): Prom
   const treeData = (await treeRes.json()) as { tree?: Array<{ path: string; type: string; size?: number }> };
   const allowedExt = /\.(ts|tsx|js|jsx|mjs|cjs|py|go|rs|html|css|json|md|yml|yaml|toml|sql|sh)$/i;
   const candidates = (treeData.tree || [])
-    .filter((f) => f.type === "blob" && (f.size || 0) < 40_000 && allowedExt.test(f.path) && !f.path.includes("node_modules/") && !f.path.includes("lock"))
-    .slice(0, 12);
+    .filter((f) => f.type === "blob" && (f.size || 0) < 60_000 && allowedExt.test(f.path) && !f.path.includes("node_modules/") && !f.path.includes("lock"))
+    .slice(0, 80);
 
   const files: Array<{ path: string; content: string }> = [];
   await Promise.all(
@@ -263,6 +263,22 @@ const WORKSPACE_TOOLS = [
           content: { type: "string", description: "Complete new file contents" },
         },
         required: ["path", "content"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "edit_file",
+      description: "Replace one exact, unique snippet of an existing file. Prefer this over write_file for small changes.",
+      parameters: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "Relative file path" },
+          old_str: { type: "string", description: "Exact text to replace; must occur exactly once in the file" },
+          new_str: { type: "string", description: "Replacement text" },
+        },
+        required: ["path", "old_str", "new_str"],
       },
     },
   },
@@ -543,7 +559,8 @@ export async function handleWorkspace(
     return json({ ok: true, files: filesRes.results });
   }
 
-  // POST /api/workspace/tasks/:id/run — live Lead + Sidekick agentic coding turn!
+  // POST /api/workspace/tasks/:id/run — Lead + Sidekick agent loop.
+  // Streams NDJSON events when the client sends `accept: application/x-ndjson`; otherwise returns one JSON body.
   if (sub === "run" && req.method === "POST") {
     const body = await readJson(req);
     const prompt = String(body.prompt || "").trim();
@@ -557,136 +574,149 @@ export async function handleWorkspace(
     const isFreePair = pair.id === "albireo/free" || pair.id.startsWith("albireo/free-");
     const keyRes = await resolveUserOpenRouterKey(env, userId, isFreePair);
     if (!keyRes.key) return json({ error: "no_key", message: keyRes.error }, keyRes.status || 402);
-
     const openRouterKey = keyRes.key;
-    const t0 = now();
-    await env.DB.prepare(`UPDATE workspace_task SET pair = ?, effort = ?, status = 'running', updatedAt = ? WHERE id = ?`)
-      .bind(activePairId, activeEffort, t0, taskId).run();
 
-    // Save user prompt
-    const userMsgId = crypto.randomUUID();
-    await env.DB.prepare(
-      `INSERT INTO workspace_message (id, taskId, kind, role, model, reason, content, metaJson, createdAt)
-       VALUES (?, ?, 'user', NULL, NULL, NULL, ?, NULL, ?)`,
-    ).bind(userMsgId, taskId, prompt, t0).run();
+    const wantsStream = (req.headers.get("accept") || "").includes("application/x-ndjson");
+    let aborted = false;
+    const enc = new TextEncoder();
+    const ts = new TransformStream<Uint8Array, Uint8Array>();
+    const writer = ts.writable.getWriter();
+    const emit = async (ev: Record<string, unknown>) => {
+      if (!wantsStream || aborted) return;
+      try { await writer.write(enc.encode(JSON.stringify(ev) + "\n")); } catch { aborted = true; }
+    };
 
-    // Load current files into an in-memory map backed by D1
-    const filesRes = await env.DB.prepare(
-      `SELECT id, path, content, originalContent FROM workspace_file WHERE taskId = ? ORDER BY path ASC`,
-    ).bind(taskId).all();
-    const fileMap = new Map<string, { content: string; originalContent: string }>();
-    for (const r of filesRes.results as Array<{ path: string; content: string; originalContent: string }>) {
-      fileMap.set(r.path, { content: r.content, originalContent: r.originalContent });
-    }
+    const insertMsg = async (kind: string, role: string | null, model: string | null, reason: string | null, content: string, meta: Record<string, unknown> | null) => {
+      const row = { id: crypto.randomUUID(), kind, role, model, reason, content, metaJson: meta ? JSON.stringify(meta) : null, createdAt: now() };
+      await env.DB.prepare(
+        `INSERT INTO workspace_message (id, taskId, kind, role, model, reason, content, metaJson, createdAt)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(row.id, taskId, kind, role, model, reason, content, row.metaJson, row.createdAt).run();
+      return row;
+    };
 
-    // Load prior conversation history (user + assistant turns)
-    const histRes = await env.DB.prepare(
-      `SELECT kind, content FROM workspace_message WHERE taskId = ? ORDER BY createdAt ASC`,
-    ).bind(taskId).all();
+    const runLoop = async () => {
+      const t0 = now();
+      await env.DB.prepare(`UPDATE workspace_task SET pair = ?, effort = ?, status = 'running', updatedAt = ? WHERE id = ?`)
+        .bind(activePairId, activeEffort, t0, taskId).run();
 
-    const fileListSummary = [...fileMap.keys()].length ? [...fileMap.keys()].join(", ") : "(empty workspace)";
-    const systemPrompt = [
-      "You are an expert coding agent inside the Albireo Cloud Workspace sandbox.",
-      `Current workspace files: ${fileListSummary}.`,
-      "Use your tools (list_files, read_file, write_file, delete_file, search_files) to inspect and edit files directly.",
-      "Always read relevant files before editing, write complete clean file contents with write_file, and keep your final summary concise.",
-    ].join("\n");
+      // History must be read before the new prompt is stored, so it is not sent twice.
+      const histRes = await env.DB.prepare(
+        `SELECT kind, content, metaJson FROM workspace_message WHERE taskId = ? ORDER BY createdAt ASC`,
+      ).bind(taskId).all();
+      const userMsg = await insertMsg("user", null, null, null, prompt, null);
+      await emit({ type: "message", message: userMsg });
 
-    const llmMessages: Array<Record<string, unknown>> = [{ role: "system", content: systemPrompt }];
-    for (const h of histRes.results as Array<{ kind: string; content: string }>) {
-      if (h.kind === "user") llmMessages.push({ role: "user", content: h.content });
-      else if (h.kind === "assistant" && h.content) llmMessages.push({ role: "assistant", content: h.content });
-    }
+      const filesRes = await env.DB.prepare(
+        `SELECT path, content, originalContent FROM workspace_file WHERE taskId = ? ORDER BY path ASC`,
+      ).bind(taskId).all();
+      const fileMap = new Map<string, { content: string; originalContent: string }>();
+      for (const r of filesRes.results as Array<{ path: string; content: string; originalContent: string }>) {
+        fileMap.set(r.path, { content: r.content, originalContent: r.originalContent });
+      }
 
-    let finalError: string | null = null;
+      const systemPrompt = [
+        "You are an expert coding agent working inside the Albireo cloud workspace.",
+        task.repo ? `The workspace holds files imported from the GitHub repository ${task.repo}.` : "",
+        `Workspace files: ${fileMap.size ? [...fileMap.keys()].join(", ") : "(empty workspace)"}.`,
+        "Use the tools to inspect and change files: list_files, read_file, search_files, edit_file (small exact replacements), write_file (whole files), delete_file.",
+        "Read files before editing them. Prefer edit_file for targeted changes. Before each batch of tool calls, say in one short sentence what you are about to do.",
+        "Finish with a concise summary of what changed and anything the user should check.",
+      ].filter(Boolean).join("\n");
 
-    for (let step = 0; step < MAX_AGENT_TURNS; step++) {
-      const decision = decideRoute(llmMessages, pair, activeEffort as "low" | "medium" | "high");
-      let chosenRole = decision.role;
-      let chosenModel = decision.model;
-      let chosenReason: string = decision.reason;
-
-      const callUpstream = async (modelId: string) => {
-        const started = Date.now();
-        const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            authorization: `Bearer ${openRouterKey}`,
-            "http-referer": env.BETTER_AUTH_URL,
-            "x-title": "Albireo Workspace",
-          },
-          body: JSON.stringify({
-            model: modelId,
-            messages: llmMessages,
-            tools: WORKSPACE_TOOLS,
-            tool_choice: "auto",
-            max_tokens: 4096,
-          }),
-        });
-        const raw = await res.text();
-        return { res, raw, ms: Date.now() - started };
-      };
-
-      let attempt = await callUpstream(chosenModel);
-      if (chosenRole === "sidekick") {
-        const failReason = sidekickFailure(attempt.res.status, attempt.raw);
-        if (failReason) {
-          chosenRole = "lead";
-          chosenModel = pair.lead;
-          chosenReason = `fallback:${failReason}`;
-          attempt = await callUpstream(chosenModel);
+      const llmMessages: Array<Record<string, unknown>> = [{ role: "system", content: systemPrompt }];
+      for (const h of histRes.results as Array<{ kind: string; content: string; metaJson: string | null }>) {
+        if (h.kind === "user") llmMessages.push({ role: "user", content: h.content });
+        else if (h.kind === "assistant" && h.content && !(h.metaJson || "").includes('"interim":true')) {
+          llmMessages.push({ role: "assistant", content: h.content });
         }
       }
+      llmMessages.push({ role: "user", content: prompt });
 
-      if (!attempt.res.ok) {
-        let msg = `Upstream error (${attempt.res.status})`;
-        try {
-          const parsedErr = JSON.parse(attempt.raw) as { error?: { message?: string } };
-          if (parsedErr.error?.message) msg = parsedErr.error.message;
-        } catch { /* raw text */ }
-        finalError = msg;
-        break;
-      }
+      let finalError: string | null = null;
+      let finished = false;
 
-      let parsed: Record<string, unknown>;
-      try {
-        parsed = JSON.parse(attempt.raw) as Record<string, unknown>;
-      } catch {
-        finalError = "Invalid JSON response from upstream model.";
-        break;
-      }
+      for (let step = 0; step < MAX_AGENT_TURNS && !aborted; step++) {
+        const decision = decideRoute(llmMessages, pair, activeEffort as "low" | "medium" | "high");
+        let chosenRole = decision.role;
+        let chosenModel = decision.model;
+        let chosenReason: string = decision.reason;
+        await emit({ type: "step", step, role: chosenRole, model: chosenModel, reason: chosenReason });
 
-      const usage = (parsed.usage || {}) as Record<string, unknown>;
-      const promptTokens = Number(usage.prompt_tokens || 0);
-      const completionTokens = Number(usage.completion_tokens || 0);
-      const cachedTokens = Number(
-        (usage.prompt_tokens_details as Record<string, unknown> | undefined)?.cached_tokens || 0,
-      );
-      const costUsd = typeof usage.cost === "number" ? usage.cost : estimateCostUsd(chosenModel, promptTokens, completionTokens);
+        const callUpstream = async (modelId: string) => {
+          const started = Date.now();
+          const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              authorization: `Bearer ${openRouterKey}`,
+              "http-referer": env.BETTER_AUTH_URL,
+              "x-title": "Albireo Workspace",
+            },
+            body: JSON.stringify({ model: modelId, messages: llmMessages, tools: WORKSPACE_TOOLS, tool_choice: "auto", max_tokens: 8192 }),
+          });
+          const raw = await res.text();
+          return { res, raw, ms: Date.now() - started };
+        };
 
-      // Log to global usage_log too
-      ctx.waitUntil(
-        env.DB.prepare(
-          `INSERT INTO usage_log (id, userId, keyId, pair, role, model, reason, promptTokens, completionTokens, status, createdAt, costUsd, latencyMs, cachedTokens)
-           VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, 200, ?, ?, ?, ?)`,
-        ).bind(
-          crypto.randomUUID(), userId, pair.id, chosenRole, chosenModel, chosenReason,
-          promptTokens, completionTokens, now(), costUsd, attempt.ms, cachedTokens,
-        ).run(),
-      );
+        let attempt = await callUpstream(chosenModel);
+        if (chosenRole === "sidekick") {
+          const failReason = sidekickFailure(attempt.res.status, attempt.raw);
+          if (failReason) {
+            chosenRole = "lead";
+            chosenModel = pair.lead;
+            chosenReason = `fallback:${failReason}`;
+            await emit({ type: "step", step, role: chosenRole, model: chosenModel, reason: chosenReason });
+            attempt = await callUpstream(chosenModel);
+          }
+        }
 
-      const choice = Array.isArray(parsed.choices) ? (parsed.choices[0] as Record<string, unknown>) : null;
-      const msgObj = (choice?.message || {}) as Record<string, unknown>;
-      const assistantText = typeof msgObj.content === "string" ? msgObj.content : "";
-      const toolCalls = Array.isArray(msgObj.tool_calls) ? (msgObj.tool_calls as Array<Record<string, unknown>>) : [];
+        if (!attempt.res.ok) {
+          let msg = `Upstream error (${attempt.res.status})`;
+          try {
+            const parsedErr = JSON.parse(attempt.raw) as { error?: { message?: string } };
+            if (parsedErr.error?.message) msg = parsedErr.error.message;
+          } catch { /* raw text */ }
+          finalError = msg;
+          break;
+        }
 
-      if (toolCalls.length > 0) {
-        llmMessages.push({
-          role: "assistant",
-          content: assistantText || null,
-          tool_calls: toolCalls,
-        });
+        let parsed: Record<string, unknown>;
+        try { parsed = JSON.parse(attempt.raw) as Record<string, unknown>; } catch { finalError = "Invalid JSON response from upstream model."; break; }
+
+        const usage = (parsed.usage || {}) as Record<string, unknown>;
+        const promptTokens = Number(usage.prompt_tokens || 0);
+        const completionTokens = Number(usage.completion_tokens || 0);
+        const cachedTokens = Number((usage.prompt_tokens_details as Record<string, unknown> | undefined)?.cached_tokens || 0);
+        const costUsd = typeof usage.cost === "number" ? usage.cost : estimateCostUsd(chosenModel, promptTokens, completionTokens);
+        const turnMeta = { turnCounted: true, promptTokens, completionTokens, cachedTokens, costUsd, latencyMs: attempt.ms };
+
+        ctx.waitUntil(
+          env.DB.prepare(
+            `INSERT INTO usage_log (id, userId, keyId, pair, role, model, reason, promptTokens, completionTokens, status, createdAt, costUsd, latencyMs, cachedTokens)
+             VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, 200, ?, ?, ?, ?)`,
+          ).bind(crypto.randomUUID(), userId, pair.id, chosenRole, chosenModel, chosenReason, promptTokens, completionTokens, now(), costUsd, attempt.ms, cachedTokens).run(),
+        );
+
+        const choice = Array.isArray(parsed.choices) ? (parsed.choices[0] as Record<string, unknown>) : null;
+        const msgObj = (choice?.message || {}) as Record<string, unknown>;
+        const assistantText = typeof msgObj.content === "string" ? msgObj.content.trim() : "";
+        const toolCalls = Array.isArray(msgObj.tool_calls) ? (msgObj.tool_calls as Array<Record<string, unknown>>) : [];
+
+        if (!toolCalls.length) {
+          const finalMsg = await insertMsg("assistant", chosenRole, chosenModel, chosenReason, assistantText || "(no response)", turnMeta);
+          await emit({ type: "message", message: finalMsg });
+          finished = true;
+          break;
+        }
+
+        llmMessages.push({ role: "assistant", content: assistantText || null, tool_calls: toolCalls });
+        let metaPending: Record<string, unknown> | null = turnMeta;
+        if (assistantText) {
+          const note = await insertMsg("assistant", chosenRole, chosenModel, chosenReason, assistantText, { ...turnMeta, interim: true });
+          metaPending = null;
+          await emit({ type: "message", message: note });
+        }
 
         for (let i = 0; i < toolCalls.length; i++) {
           const tc = toolCalls[i];
@@ -694,14 +724,30 @@ export async function handleWorkspace(
           const fn = (tc.function || {}) as Record<string, unknown>;
           const fnName = String(fn.name || "");
           let args: Record<string, unknown> = {};
-          try {
-            args = typeof fn.arguments === "string" ? JSON.parse(fn.arguments) : (fn.arguments as Record<string, unknown>) || {};
-          } catch { args = {}; }
+          try { args = typeof fn.arguments === "string" ? JSON.parse(fn.arguments) : (fn.arguments as Record<string, unknown>) || {}; } catch { args = {}; }
 
           let toolOutput = "";
           let summary = "";
+          let ok = true;
           let diff: { added: number; removed: number } | undefined;
           let targetPath: string | undefined;
+          let changed: { path: string; content: string | null; originalContent: string } | undefined;
+
+          const writeTo = async (p: string, content: string) => {
+            const prev = fileMap.get(p);
+            diff = diffStat(prev?.content || "", content);
+            const t = now();
+            if (prev) {
+              fileMap.set(p, { content, originalContent: prev.originalContent });
+              await env.DB.prepare(`UPDATE workspace_file SET content = ?, updatedAt = ? WHERE taskId = ? AND path = ?`).bind(content, t, taskId, p).run();
+            } else {
+              fileMap.set(p, { content, originalContent: "" });
+              await env.DB.prepare(`INSERT INTO workspace_file (id, taskId, path, content, originalContent, updatedAt) VALUES (?, ?, ?, ?, '', ?)`)
+                .bind(crypto.randomUUID(), taskId, p, content, t).run();
+            }
+            changed = { path: p, content, originalContent: fileMap.get(p)!.originalContent };
+            return Boolean(prev);
+          };
 
           if (fnName === "list_files") {
             const list = [...fileMap.keys()];
@@ -711,140 +757,118 @@ export async function handleWorkspace(
             const p = sanitizePath(String(args.path || ""));
             targetPath = p || String(args.path || "");
             const f = p ? fileMap.get(p) : undefined;
-            if (!f) {
-              toolOutput = `Error: file not found: ${targetPath}`;
-              summary = `Tried to read ${targetPath} (not found)`;
-            } else {
-              toolOutput = f.content;
-              summary = `Read ${p} (${f.content.split("\n").length} lines)`;
-            }
+            if (!f) { ok = false; toolOutput = `Error: file not found: ${targetPath}`; summary = `Read ${targetPath}`; }
+            else { toolOutput = f.content; summary = `Read ${p}`; }
           } else if (fnName === "write_file") {
             const p = sanitizePath(String(args.path || ""));
             const content = typeof args.content === "string" ? args.content : "";
-            if (!p) {
-              toolOutput = "Error: invalid file path";
-              summary = "Invalid file path";
-            } else {
+            if (!p) { ok = false; toolOutput = "Error: invalid file path"; summary = "Write failed: invalid path"; }
+            else {
               targetPath = p;
-              const prev = fileMap.get(p);
-              diff = diffStat(prev?.content || "", content);
-              const t = now();
-              if (prev) {
-                fileMap.set(p, { content, originalContent: prev.originalContent });
-                await env.DB.prepare(`UPDATE workspace_file SET content = ?, updatedAt = ? WHERE taskId = ? AND path = ?`)
-                  .bind(content, t, taskId, p).run();
-                summary = `Edited ${p}`;
-              } else {
-                fileMap.set(p, { content, originalContent: "" });
-                await env.DB.prepare(
-                  `INSERT INTO workspace_file (id, taskId, path, content, originalContent, updatedAt) VALUES (?, ?, ?, ?, '', ?)`,
-                ).bind(crypto.randomUUID(), taskId, p, content, t).run();
-                summary = `Created ${p}`;
-              }
-              toolOutput = `OK: wrote ${p} (+${diff.added} / -${diff.removed} lines)`;
+              const existed = await writeTo(p, content);
+              summary = `${existed ? "Edited" : "Created"} ${p}`;
+              toolOutput = `OK: wrote ${p} (+${diff!.added} / -${diff!.removed} lines)`;
+            }
+          } else if (fnName === "edit_file") {
+            const p = sanitizePath(String(args.path || ""));
+            targetPath = p || String(args.path || "");
+            const f = p ? fileMap.get(p) : undefined;
+            const oldStr = typeof args.old_str === "string" ? args.old_str : "";
+            const newStr = typeof args.new_str === "string" ? args.new_str : "";
+            const count = f && oldStr ? f.content.split(oldStr).length - 1 : 0;
+            if (!f || !p) { ok = false; toolOutput = `Error: file not found: ${targetPath}`; summary = `Edit ${targetPath}`; }
+            else if (count !== 1) {
+              ok = false;
+              toolOutput = count === 0 ? "Error: old_str not found in file. Read the file and copy the text exactly." : `Error: old_str occurs ${count} times; include more context so it is unique.`;
+              summary = `Edit ${p}`;
+            } else {
+              await writeTo(p, f.content.replace(oldStr, () => newStr));
+              summary = `Edited ${p}`;
+              toolOutput = `OK: edited ${p} (+${diff!.added} / -${diff!.removed} lines)`;
             }
           } else if (fnName === "delete_file") {
             const p = sanitizePath(String(args.path || ""));
+            targetPath = p || String(args.path || "");
             if (p && fileMap.has(p)) {
-              targetPath = p;
+              const prev = fileMap.get(p)!;
               fileMap.delete(p);
               await env.DB.prepare(`DELETE FROM workspace_file WHERE taskId = ? AND path = ?`).bind(taskId, p).run();
+              changed = { path: p, content: null, originalContent: prev.originalContent };
               toolOutput = `OK: deleted ${p}`;
               summary = `Deleted ${p}`;
-            } else {
-              toolOutput = `Error: file not found`;
-              summary = `Delete failed: ${String(args.path || "")}`;
-            }
+            } else { ok = false; toolOutput = "Error: file not found"; summary = `Delete ${targetPath}`; }
           } else if (fnName === "search_files") {
             const q = String(args.query || "").toLowerCase();
             const hits: string[] = [];
             for (const [p, f] of fileMap) {
-              const lines = f.content.split("\n");
-              lines.forEach((line, idx) => {
-                if (q && line.toLowerCase().includes(q) && hits.length < 40) {
-                  hits.push(`${p}:${idx + 1}: ${line.trim()}`);
-                }
+              f.content.split("\n").forEach((line, idx) => {
+                if (q && line.toLowerCase().includes(q) && hits.length < 60) hits.push(`${p}:${idx + 1}: ${line.trim()}`);
               });
             }
             toolOutput = hits.length ? hits.join("\n") : "No matches.";
-            summary = `Searched "${String(args.query || "")}" (${hits.length} hit${hits.length === 1 ? "" : "s"})`;
+            summary = `Searched “${String(args.query || "")}” · ${hits.length} hit${hits.length === 1 ? "" : "s"}`;
           } else {
+            ok = false;
             toolOutput = `Unknown tool: ${fnName}`;
             summary = `Unknown tool ${fnName}`;
           }
 
-          await env.DB.prepare(
-            `INSERT INTO workspace_message (id, taskId, kind, role, model, reason, content, metaJson, createdAt)
-             VALUES (?, ?, 'tool', ?, ?, ?, ?, ?, ?)`,
-          ).bind(
-            crypto.randomUUID(),
-            taskId,
-            chosenRole,
-            chosenModel,
-            chosenReason,
-            summary,
-            JSON.stringify({
-              tool: fnName,
-              path: targetPath,
-              diff,
-              turnCounted: i === 0,
-              promptTokens: i === 0 ? promptTokens : 0,
-              completionTokens: i === 0 ? completionTokens : 0,
-              cachedTokens: i === 0 ? cachedTokens : 0,
-              costUsd: i === 0 ? costUsd : 0,
-              latencyMs: i === 0 ? attempt.ms : 0,
-            }),
-            now(),
-          ).run();
-
+          const meta: Record<string, unknown> = { tool: fnName, path: targetPath, diff, ok, ...(metaPending || {}) };
+          metaPending = null;
+          const toolMsg = await insertMsg("tool", chosenRole, chosenModel, chosenReason, summary, meta);
+          await emit({ type: "message", message: toolMsg, file: changed });
           llmMessages.push({ role: "tool", tool_call_id: tcId, content: toolOutput });
         }
-        continue;
       }
 
-      // Final assistant message
-      await env.DB.prepare(
-        `INSERT INTO workspace_message (id, taskId, kind, role, model, reason, content, metaJson, createdAt)
-         VALUES (?, ?, 'assistant', ?, ?, ?, ?, ?, ?)`,
-      ).bind(
-        crypto.randomUUID(),
-        taskId,
-        chosenRole,
-        chosenModel,
-        chosenReason,
-        assistantText || "(no response)",
-        JSON.stringify({ promptTokens, completionTokens, cachedTokens, costUsd, latencyMs: attempt.ms }),
-        now(),
-      ).run();
-      break;
+      if (!finished && !finalError && !aborted) {
+        const note = await insertMsg("assistant", "lead", pair.lead, "turn_budget", `Paused after ${MAX_AGENT_TURNS} model turns. Send “continue” to keep going.`, null);
+        await emit({ type: "message", message: note });
+      }
+      if (finalError) {
+        const errMsg = await insertMsg("error", null, null, null, finalError, null);
+        await emit({ type: "message", message: errMsg });
+      }
+
+      const doneAt = now();
+      await env.DB.prepare(`UPDATE workspace_task SET status = 'idle', updatedAt = ? WHERE id = ?`).bind(doneAt, taskId).run();
+      const [updatedFiles, updatedMsgs] = await Promise.all([
+        env.DB.prepare(`SELECT id, path, content, originalContent, updatedAt FROM workspace_file WHERE taskId = ? ORDER BY path ASC`).bind(taskId).all(),
+        env.DB.prepare(`SELECT id, kind, role, model, reason, content, metaJson, createdAt FROM workspace_message WHERE taskId = ? ORDER BY createdAt ASC`).bind(taskId).all(),
+      ]);
+      const msgs = updatedMsgs.results as Array<{ id: string; kind: string; role: string | null; model: string | null; reason: string | null; content: string; metaJson: string | null; createdAt: string }>;
+      return {
+        error: finalError,
+        payload: {
+          task: { ...task, pair: activePairId, effort: activeEffort, status: "idle", updatedAt: doneAt },
+          files: updatedFiles.results,
+          messages: msgs,
+          stats: computeStats(msgs),
+        },
+      };
+    };
+
+    if (!wantsStream) {
+      const out = await runLoop();
+      return out.error
+        ? json({ error: "agent_error", message: out.error, ...out.payload }, 502)
+        : json({ ok: true, ...out.payload });
     }
 
-    const doneAt = now();
-    await env.DB.prepare(`UPDATE workspace_task SET status = 'idle', updatedAt = ? WHERE id = ?`).bind(doneAt, taskId).run();
+    ctx.waitUntil((async () => {
+      try {
+        const out = await runLoop();
+        await emit({ type: "done", ok: !out.error, message: out.error, ...out.payload });
+      } catch (e) {
+        await env.DB.prepare(`UPDATE workspace_task SET status = 'idle' WHERE id = ?`).bind(taskId).run().catch(() => {});
+        await emit({ type: "done", ok: false, message: e instanceof Error ? e.message : "Agent run failed." });
+      } finally {
+        try { await writer.close(); } catch { /* client gone */ }
+      }
+    })());
 
-    const [updatedFiles, updatedMsgs] = await Promise.all([
-      env.DB.prepare(`SELECT id, path, content, originalContent, updatedAt FROM workspace_file WHERE taskId = ? ORDER BY path ASC`).bind(taskId).all(),
-      env.DB.prepare(`SELECT id, kind, role, model, reason, content, metaJson, createdAt FROM workspace_message WHERE taskId = ? ORDER BY createdAt ASC`).bind(taskId).all(),
-    ]);
-    const msgs = updatedMsgs.results as Array<{ id: string; kind: string; role: string | null; model: string | null; reason: string | null; content: string; metaJson: string | null; createdAt: string }>;
-
-    if (finalError) {
-      return json({
-        error: "agent_error",
-        message: finalError,
-        task: { ...task, pair: activePairId, effort: activeEffort, status: "idle", updatedAt: doneAt },
-        files: updatedFiles.results,
-        messages: msgs,
-        stats: computeStats(msgs),
-      }, 502);
-    }
-
-    return json({
-      ok: true,
-      task: { ...task, pair: activePairId, effort: activeEffort, status: "idle", updatedAt: doneAt },
-      files: updatedFiles.results,
-      messages: msgs,
-      stats: computeStats(msgs),
+    return new Response(ts.readable, {
+      headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" },
     });
   }
 
