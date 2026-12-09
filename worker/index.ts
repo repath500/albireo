@@ -2,6 +2,7 @@
 import { betterAuth } from "better-auth";
 import { checkSkyGuardrails, DIALS, EFFORTS, SKY_CATALOG, SKY_MODELS, SOURCES } from "./catalog";
 import { handleGateway, invalidateAuthCacheForUser, runAccountTest } from "./gateway";
+import { isAdmin, opsTelemetry, usageCalls, usageSummary } from "./usage-api";
 
 interface Env {
   DB: D1Database;
@@ -10,6 +11,10 @@ interface Env {
   BETTER_AUTH_SECRET: string;
   ENCRYPTION_KEY: string; // base64, 32 bytes
   OPENROUTER_API_KEY?: string;
+  ADMIN_EMAILS?: string; // comma-separated; gates /api/ops/* (verified emails only)
+  ADMIN_USER_IDS?: string; // comma-separated user ids; gates /api/ops/* (preferred)
+  EUR_USD?: string; // ops margin conversion for published EUR rates (default in telemetry.ts)
+  TELEMETRY_BASELINES?: string; // JSON {pairId: modelId} baseline overrides
 }
 
 const PLANS = new Set(["starter", "pro", "ultra", "credits", "orbit"]);
@@ -139,6 +144,17 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
         recent: recentUsage.results,
       },
     });
+  }
+
+  if (path === "/api/usage/summary" && req.method === "GET") {
+    return json(await usageSummary(env.DB, userId, url.searchParams.get("range")));
+  }
+  if (path === "/api/usage/calls" && req.method === "GET") {
+    return json(await usageCalls(env.DB, userId, url.searchParams.get("cursor"), url.searchParams.get("limit")));
+  }
+  if (path === "/api/ops/telemetry" && req.method === "GET") {
+    if (!isAdmin(session.user, env.ADMIN_EMAILS, env.ADMIN_USER_IDS)) return json({ error: "forbidden" }, 403);
+    return json(await opsTelemetry(env.DB, url.searchParams.get("range"), env.EUR_USD));
   }
 
   if (path === "/api/sky-pairs" && req.method === "POST") {

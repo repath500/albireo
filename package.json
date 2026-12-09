@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Albireo marketing site, auth and account API",
   "scripts": {
-    "build:site": "python3 build.py"
+    "build:site": "python3 build.py",
+    "test:worker": "for t in gateway telemetry usage-api; do esbuild worker/$t.test.ts --bundle --platform=node --format=esm --external:node:sqlite --outfile=.wrangler/test/$t.test.mjs --log-level=warning || exit 1; done && node --test --no-warnings .wrangler/test/*.test.mjs"
   },
   "devDependencies": {
     "cf": "^1.0.0-rc.7",

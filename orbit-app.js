@@ -39,6 +39,14 @@ const domain = (u) => { try { return new URL(u).hostname.replace(/^www\./, ""); 
 const fmtMs = (ms) => ms < 1000 ? `${Math.round(ms)}ms` : ms < 60000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`;
 const fmtTok = (n) => n >= 1e6 ? (n / 1e6).toFixed(2) + "M" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n);
 const fmtUsd = (n, d = 2) => "$" + Number(n || 0).toFixed(d);
+// Run-footer telemetry (protocol v0.2 RunUsage): "Sonnet 5.5" from "anthropic/claude-sonnet-5.5", and the hover breakdown.
+const baselineName = (m) => String(m || "").split("/").pop().replace(/^claude-/, "").replace(/-(?=[a-z])/gi, " ").replace(/-/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/^Gpt\b/, "GPT");
+const usageTip = (u) => [
+  `${u.inputTokens} input tokens` + (u.cacheReadTokens != null ? ` (${u.cacheReadTokens} cache read, ${u.cacheWriteTokens || 0} cache write)` : ""),
+  `${u.outputTokens} output tokens` + (u.reasoningTokens ? ` (${u.reasoningTokens} reasoning)` : ""),
+  u.costUsd != null ? `Paid ${fmtUsd(u.costUsd, 4)}` : null,
+  u.baselineUsd != null ? `${baselineName(u.baselineModel)} alone at list price: ${fmtUsd(u.baselineUsd, 4)}` : null,
+].filter(Boolean).join("\n");
 const fmtBytes = (b) => b < 1024 ? `${b} B` : b < 1048576 ? `${(b / 1024).toFixed(1)} KB` : `${(b / 1048576).toFixed(1)} MB`;
 function relTime(ts) {
   const d = (Date.now() - ts) / 1000;
@@ -629,7 +637,10 @@ class MockTransport {
     const billedTo = tier === "mira" ? "mira" : tier === "byok" ? "byok" : "allowance";
     if (billedTo === "allowance") this.usage.allowance.usedUsd = +(this.usage.allowance.usedUsd + costUsd).toFixed(4);
     if (billedTo === "mira") this.usage.mira.requests += 6;
-    const usage = { inputTokens, outputTokens, costUsd, billedTo };
+    const cacheReadTokens = Math.round(inputTokens * (0.6 + Math.random() * 0.3)), cacheWriteTokens = Math.round(inputTokens * 0.05);
+    const baselineUsd = tier === "higher" ? +(inputTokens * 2e-6 + outputTokens * 10e-6 + 0.02).toFixed(4) : undefined;
+    const telemetry = tier === "higher" ? { baselineModel: "anthropic/claude-sonnet-5.5", baselineUsd, savedUsd: +(baselineUsd - costUsd).toFixed(4) } : {};
+    const usage = { inputTokens, outputTokens, costUsd, billedTo, cacheReadTokens, cacheWriteTokens, reasoningTokens: Math.round(outputTokens * 0.3), ...telemetry };
     r.msg.end = { status, usage };
     this.emit({ type: "run.end", runId: r.runId, status, usage });
   }
@@ -1024,9 +1035,11 @@ class RunView {
       status !== "done" ? h("span", { class: status === "stopped" ? "stopped" : "errored" }, status === "stopped" ? "Stopped" : "Failed") : null,
       h("span", { title: modelInfo(this.model).pair }, shortModel(this.model)),
       u.inputTokens != null ? h("span", { class: "sep" }, "·") : null,
-      u.inputTokens != null ? h("span", { title: `${u.inputTokens} input · ${u.outputTokens} output tokens` }, `${fmtTok(u.inputTokens)} in · ${fmtTok(u.outputTokens)} out`) : null,
+      u.inputTokens != null ? h("span", { title: usageTip(u) }, `${fmtTok(u.inputTokens)} in${u.cacheReadTokens != null && u.inputTokens ? ` · ${Math.round((u.cacheReadTokens / u.inputTokens) * 100)}% cached` : ""} · ${fmtTok(u.outputTokens)} out`) : null,
       u.costUsd != null ? h("span", { class: "sep" }, "·") : null,
       u.costUsd != null ? h("span", {}, u.costUsd > 0 && u.costUsd < 0.01 ? fmtUsd(u.costUsd, 4) : fmtUsd(u.costUsd)) : null,
+      u.savedUsd != null && u.baselineModel ? h("span", { class: "sep" }, "·") : null,
+      u.savedUsd != null && u.baselineModel ? h("span", { title: usageTip(u) }, `${u.savedUsd >= 0 ? "saved" : "cost"} ${fmtUsd(Math.abs(u.savedUsd), Math.abs(u.savedUsd) < 0.1 ? 3 : 2)}${u.savedUsd >= 0 ? "" : " more"} vs ${baselineName(u.baselineModel)}`) : null,
       dur ? h("span", { class: "sep" }, "·") : null, dur ? h("span", {}, dur) : null,
       bl ? h("span", { class: `badge ${bc}` }, bl) : null,
     ].filter(Boolean));
