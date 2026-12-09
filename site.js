@@ -147,3 +147,91 @@ document.querySelectorAll('.bm-table-wrap').forEach((wrap) => {
   wrap.closest('details')?.addEventListener('toggle', update);
   update();
 });
+
+/* ---------- orbit: interactive harness switcher in the live VM preview ---------- */
+const ORBIT_HARNESSES = {
+  openclaw: {
+    files: [
+      ['SOUL.md', 'identity'],
+      ['HEARTBEAT.md', '30m tick'],
+      ['cron/jobs.json', '4 jobs'],
+      ['skills/exa-brief/', 'SKILL.md'],
+    ],
+    step1: 'OpenClaw spawned 2 sub-agents on <code>mira</code> (unlimited)',
+    step4: 'Wrote <code>cron/jobs.json</code> (07:00 UTC) + updated <code>HEARTBEAT.md</code>',
+    lead: 'Lead · vega (Sonnet 5.5 + Qwen4)',
+    reply: 'Baseline saved to <code>/workspace/research/pricing.md</code>. Daily 07:00 UTC cron is live on unlimited <code>mira</code>; I will only wake your Telegram channel and pull <code>vega</code> if a real price diff appears.',
+    badge: 'OpenClaw · mira + vega',
+  },
+  hermes: {
+    files: [
+      ['MEMORY.md', 'persistent'],
+      ['USER.md', 'prefs'],
+      ['sessions.sqlite', 'FTS5'],
+      ['skills/price-watch/', 'SKILL.md'],
+    ],
+    step1: 'Hermes delegated 2 concurrent child sub-agents on <code>mira</code>',
+    step4: 'Saved reusable <code>SKILL.md</code> playbook + indexed run in SQLite FTS5',
+    lead: 'Lead · vega (Sonnet 5.5 + Qwen4)',
+    reply: 'Captured the full workflow as <code>price-watch/SKILL.md</code> so future runs skip trial-and-error. Daily 07:00 UTC schedule is active on unlimited <code>mira</code>, with Telegram alerts on real diffs.',
+    badge: 'Hermes · mira + vega',
+  },
+  fx: {
+    files: [
+      ['fx.toml', '7 MiB Zig'],
+      ['timers/brief.timer', 'systemd'],
+      ['scripts/diff.sh', 'Unix pipe'],
+      ['mcp.json', 'Exa + Chrome'],
+    ],
+    step1: '<code>fx ask --json</code> forked 2 parallel workers on <code>mira</code> (0.4 ms start)',
+    step4: 'Enabled <code>brief.timer</code> (07:00 UTC) piping JSON diff to Telegram webhook',
+    lead: 'Lead · vega (Sonnet 5.5 + Qwen4)',
+    reply: 'Pipeline verified and committed under <code>/workspace/scripts/diff.sh</code>. Runs headless via <code>fx ask</code> every morning on unlimited <code>mira</code>, escalating to <code>vega</code> only when the JSON diff is non-empty.',
+    badge: 'fx (Zig) · mira + vega',
+  },
+};
+document.querySelectorAll('[data-orbit-demo]').forEach((win) => {
+  const tabs = [...win.querySelectorAll('[data-harness-tab]')];
+  const filesEl = win.querySelector('[data-orbit-files]');
+  const step1El = win.querySelector('[data-orbit-step1]');
+  const step4El = win.querySelector('[data-orbit-step4]');
+  const leadEl = win.querySelector('[data-orbit-lead]');
+  const replyEl = win.querySelector('[data-orbit-reply]');
+  const badgeEl = win.querySelector('[data-orbit-badge]');
+  const select = (key) => {
+    const d = ORBIT_HARNESSES[key];
+    if (!d) return;
+    tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.harnessTab === key)));
+    if (filesEl) filesEl.innerHTML = d.files.map(([f, m]) => `<div class="orbit-file"><code>${f}</code><em>${m}</em></div>`).join('');
+    if (step1El) step1El.innerHTML = d.step1;
+    if (step4El) step4El.innerHTML = d.step4;
+    if (leadEl) leadEl.textContent = d.lead;
+    if (replyEl) replyEl.innerHTML = d.reply;
+    if (badgeEl) badgeEl.textContent = d.badge;
+  };
+  tabs.forEach((t) => t.addEventListener('click', () => select(t.dataset.harnessTab)));
+});
+
+/* ---------- orbit: harness config tabs (bring your own harness) ---------- */
+document.querySelectorAll('[data-orbit-connect]').forEach((box) => {
+  const tabs = [...box.querySelectorAll('[role="tab"]')];
+  const select = (tab) => {
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      const panel = document.getElementById(t.getAttribute('aria-controls'));
+      if (panel) panel.hidden = !on;
+    });
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => select(t));
+    t.addEventListener('keydown', (e) => {
+      const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      e.preventDefault();
+      const next = tabs[(i + d + tabs.length) % tabs.length];
+      select(next); next.focus();
+    });
+  });
+});

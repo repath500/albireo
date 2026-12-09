@@ -962,5 +962,83 @@ main > .hero--plans:not(:has(.plans)) > .wrap { height: auto; }
   .footer--art .closing__cta.close--type > .btn--xl { width: 100%; min-width: 0; height: 52px; padding-inline: var(--s-5); }
 }
 
+/* ================= Albireo Orbit (24/7 Dedicated Agent VM) ================= */
+.mono-ic--accent { background: #1446b8; color: #f4efe6; }
+.orbit-win { margin-top: var(--s-7); background: #fff; border: 1px solid color-mix(in oklab, #111622 14%, transparent); border-radius: 12px; overflow: hidden; box-shadow: 0 40px 80px -48px rgba(11, 22, 46, .55); font-size: 14px; color: #111622; }
+.orbit-win__bar { flex-wrap: nowrap; }
+.orbit-tunnel { display: inline-flex; align-items: center; gap: 7px; font: 400 12px var(--font-mono); color: #0f5132; background: #e8f5ec; border: 1px solid #b8e0c7; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.orbit-tunnel i { width: 7px; height: 7px; border-radius: 50%; background: #1e874b; box-shadow: 0 0 0 3px rgba(30, 135, 75, .18); }
+.orbit-tabs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid #e0dacd; border-radius: 6px; background: #f3eee4; }
+.orbit-tabs button { border: 0; background: none; padding: 4px 10px; border-radius: 4px; font: 500 12px var(--font-mono); color: #5a606d; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.orbit-tabs button[aria-selected="true"] { background: #111622; color: #f4efe6; }
+.orbit-tabs button:hover:not([aria-selected="true"]) { color: #111622; }
+.orbit-win__body { height: 540px; }
+.orbit-files { display: grid; gap: 4px; }
+.orbit-file { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid #efeae0; font-size: 12px; }
+.orbit-file:last-child { border-bottom: 0; }
+.orbit-file em { font-style: normal; font-size: 11px; color: #5a606d; }
+.orbit-chans { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.orbit-chans span { font: 500 11px var(--font-mono); padding: 3px 7px; border-radius: 4px; border: 1px solid #e0dacd; background: #fff; color: #111622; }
+.orbit-specs { display: grid; gap: 8px; margin: 0 0 var(--s-4); padding-bottom: var(--s-4); border-bottom: 1px solid #ece7dd; }
+.orbit-specs > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; }
+.orbit-specs dt { color: #5a606d; }
+.orbit-specs dd { margin: 0; font: 500 12px var(--font-mono); color: #111622; }
+.orbit-meter-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 12px; color: #5a606d; }
+.orbit-meter-row b { font: 500 12px var(--font-mono); color: #111622; }
+.orbit-meter-row b.orbit-unlim { color: #0f5132; }
+.orbit-tool-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 0; border-bottom: 1px solid #efeae0; font-size: 13px; }
+.orbit-tool-row:last-child { border-bottom: 0; }
+.orbit-tool-row em { font-style: normal; font: 400 11px var(--font-mono); color: #5a606d; }
+
+.orbit-harnesses { margin-top: var(--s-7); row-gap: var(--s-5); }
+.orbit-hcard { display: grid; align-content: start; gap: var(--s-3); padding: var(--s-6); background: var(--p-surface); }
+.orbit-hcard__head { display: flex; align-items: center; gap: 10px; }
+.orbit-hcard__head b { font-size: 19px; font-weight: 500; }
+.orbit-tag { margin-left: auto; font: 500 11px/1 var(--font-mono); padding: 4px 8px; border-radius: 4px; background: color-mix(in oklab, #1446b8 8%, transparent); color: #1446b8; white-space: nowrap; }
+.orbit-hcard p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.orbit-meta-list { list-style: none; margin: var(--s-2) 0 0; padding: var(--s-3) 0 0; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; gap: 6px 14px; font: 400 12px var(--font-mono); color: var(--ink); }
+
+.cmp-table--light { border-top-color: var(--line); }
+.cmp-table--light .cmp-table__row { border-bottom-color: var(--line); }
+.cmp-table--light .cmp-table__row--head { color: var(--muted); }
+.cmp-table--light .cmp-k { color: #1446b8; }
+.cmp-table--orbit .cmp-table__row { grid-template-columns: 168px 1.35fr 1fr 1fr; }
+@media (max-width: 1023px) {
+  .orbit-win__body { height: 560px; }
+  .orbit-tunnel { display: none; }
+  .orbit-harnesses > .span-4 { grid-column: span 6; }
+  .cmp-table--orbit .cmp-table__row { grid-template-columns: 1fr; }
+  .cmp-table--orbit .cmp-table__row > :nth-child(2)::before { content: "Albireo Orbit: "; font-weight: 600; color: #1446b8; }
+  .cmp-table--orbit .cmp-table__row > :nth-child(3)::before { content: "Grok Bot: "; font-weight: 600; color: var(--muted); }
+  .cmp-table--orbit .cmp-table__row > :nth-child(4)::before { content: "ChatGPT Dots: "; font-weight: 600; color: var(--muted); }
+}
+@media (max-width: 639px) {
+  .orbit-harnesses > .span-4 { grid-column: span 12; }
+  .orbit-win__body { height: 530px; }
+  .orbit-tabs button { padding: 4px 7px; font-size: 11px; }
+}
+
+.orbit-price-card { display: grid; align-content: start; gap: var(--s-4); padding: var(--s-6); background: #fbf8f2; }
+.orbit-price-card .price .t-stat { font-family: var(--font-display); }
+.orbit-price-card .btn { justify-content: center; }
+.orbit-faq-h { margin: 0 0 var(--s-5); font-size: clamp(28px, 2.2vw + 8px, 40px); line-height: 1.12; }
+
 main > section#rates, main > section#constellations { height: auto; min-height: calc(var(--h, 1) * 100vh); min-height: calc(var(--h, 1) * 100svh); }
 main > section#rates > .wrap, main > section#constellations > .wrap { height: auto; min-height: 0; }
+
+/* Orbit: bring-your-own-harness (Albireo Key) */
+.orbit-paths { margin-top: var(--s-7); row-gap: var(--s-5); }
+.orbit-path { display: grid; align-content: start; gap: var(--s-3); padding: var(--s-6); background: var(--p-surface); }
+.orbit-path h3 { margin: 0; }
+.orbit-path p { margin: 0; color: var(--muted); }
+.orbit-path__k { font: 500 12px/1 var(--font-mono); color: #1446b8 !important; }
+.orbit-path__price b { font-family: var(--font-display); font-size: 28px; font-weight: 500; color: var(--ink); }
+.orbit-path .btn { justify-self: start; margin-top: var(--s-2); }
+.orbit-connect { margin-top: var(--s-6); display: grid; gap: var(--s-3); }
+.orbit-connect__tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.orbit-connect__tabs button { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--p-surface, #fff); color: var(--ink); font: 500 13px var(--font-mono); cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
+.orbit-connect__tabs button .lobe { width: 18px; height: 18px; }
+.orbit-connect__tabs button[aria-selected="true"] { border-color: #111622; box-shadow: inset 0 0 0 1px #111622; }
+.orbit-connect__tabs button:hover:not([aria-selected="true"]) { border-color: color-mix(in oklab, #111622 40%, transparent); }
+.orbit-connect .codeblock { font-size: 13px; }
+@media (max-width: 1023px) { .orbit-paths > .span-6 { grid-column: span 12; } }
