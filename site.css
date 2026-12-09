@@ -1042,3 +1042,14 @@ main > section#rates > .wrap, main > section#constellations > .wrap { height: au
 .orbit-connect__tabs button:hover:not([aria-selected="true"]) { border-color: color-mix(in oklab, #111622 40%, transparent); }
 .orbit-connect .codeblock { font-size: 13px; }
 @media (max-width: 1023px) { .orbit-paths > .span-6 { grid-column: span 12; } }
+
+/* Hero entrance failsafe (2026-12-09): Safari could leave the hero's words at the entrance's
+   opacity 0 (a :has() hold it never re-evaluated), so a text-only hero such as Compare showed
+   empty. Whatever the script does, a CSS animation brings them to full opacity 1.6 s after load;
+   the entrance's own script animations run above it and finish well before. */
+@keyframes hero-failsafe { to { opacity: 1; } }
+@media screen and (prefers-reduced-motion: no-preference) {
+  html.m-enter .hero[data-enter] :is(h1, h1 ~ *, :has(> h1) ~ *, :has(~ h1)) {
+    animation: hero-failsafe 1ms linear 1.6s forwards;
+  }
+}
