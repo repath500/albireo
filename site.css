@@ -1153,7 +1153,6 @@ main > section#rates > .wrap, main > section#constellations > .wrap { height: au
 .acct__facts dt { color: var(--muted); }
 .acct__facts dd { margin: 0; font-weight: 500; text-align: right; }
 .acct__plans a.btn { min-height: 44px; }
-
 /* ================= Live Coding Workspace (/app.html) — Devin / T3 Code / Cursor dark IDE ================= */
 body.ide-body {
   margin: 0; height: 100vh; overflow: hidden;
