@@ -312,6 +312,29 @@ if (acct) {
     });
   }
 
+  // Orbit card: status from GET /api/orbit/vm when the control plane is live; otherwise a plain invitation.
+  const orbitCard = $('[data-orbit-card]');
+  if (orbitCard) {
+    const NAMES = { openclaw: 'OpenClaw', hermes: 'Hermes Agent', goose: 'Goose', opencode: 'OpenCode', fx: 'fx', pi: 'Pi' };
+    const REGIONS = { eu: 'Europe', us: 'United States' };
+    const loadOrbit = async () => {
+      let r;
+      try { r = await api('/api/orbit/vm'); } catch { r = { ok: false, status: 0, data: null }; }
+      if (!r.ok || !r.data || !r.data.id) return; // none, signed out or API not deployed yet: keep the default invitation
+      const vm = r.data;
+      const state = vm.status === 'running' ? (vm.connected ? 'Running' : 'Running, connecting') : vm.status === 'provisioning' ? 'Starting' : vm.status;
+      $('[data-orbit-text]').textContent = `${vm.hostname || 'Your Orbit VM'} is ${state.toLowerCase()}.`;
+      $('[data-orbit-harness]').textContent = NAMES[vm.harness] || vm.harness || '—';
+      $('[data-orbit-region]').textContent = REGIONS[vm.region] || vm.region || '—';
+      $('[data-orbit-status]').textContent = state;
+      $('[data-orbit-facts]').hidden = false;
+      const main = $('[data-orbit-main]');
+      if (vm.status === 'running') { main.textContent = 'Open Orbit'; main.href = 'orbit-app.html'; }
+      else { main.textContent = 'See launch progress'; main.href = 'orbit-setup.html'; }
+    };
+    loadOrbit();
+  }
+
   $('[data-signout]').addEventListener('click', async () => { await api('/api/auth/sign-out', { method: 'POST', body: {} }); location.href = 'index.html'; });
 
   load();

@@ -23,17 +23,17 @@
       <div class="hero__head">
         <div>
           <h1 id="hero-h">Your own 24/7 agent VM. Your choice of harness.</h1>
-          <p class="hero__lead">Run OpenClaw, Hermes, <code class="inline-code">fx</code>, Goose or Pi on a dedicated cloud VM for <strong class="hl-save">$30 a month</strong>. Includes unlimited <code class="inline-code">mira</code>, +$15 on higher Fusion tiers, Exa.ai search, and zero chats stored on our servers.</p>
+          <p class="hero__lead">Run OpenClaw, Hermes, <code class="inline-code">fx</code>, Goose, OpenCode or Pi on a dedicated cloud VM for <strong class="hl-save">$30 a month</strong>. Includes unlimited <code class="inline-code">mira</code>, +$15 on higher Fusion tiers, Exa.ai search, and zero chats stored on our servers.</p>
         </div>
         <div class="btn-row">
-          <a class="btn btn--primary" href="signin.html#signup">Launch Orbit VM — $30/mo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+          <a class="btn btn--primary" href="orbit-setup.html">Launch Orbit VM — $30/mo<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
           <a class="btn btn--secondary" href="#connect">Already run Hermes? Use your key</a>
         </div>
       </div>
       <div class="hero__stage">
         <div class="stage-chips" aria-label="Supported harnesses and tools">
           <span class="chip">{{i:openclaw-color}}OpenClaw</span>
-          <span class="chip"><img class="lobe" src="assets/lobe/hermesagent.svg" alt="" aria-hidden="true">Hermes</span>
+          <span class="chip">{{i:hermesagent}}Hermes</span>
           <span class="chip">{{i:vercel}}fx (Zig)</span>
           <span class="chip">{{i:goose}}Goose</span>
           <span class="chip">{{i:opencode}}OpenCode</span>
@@ -62,12 +62,12 @@
           <span class="orbit-tunnel"><i aria-hidden="true"></i>Direct VM tunnel · 0 B on Albireo</span>
           <span class="ade__sp"></span>
           <div class="orbit-tabs" role="tablist" aria-label="Preview harness">
-            <button type="button" role="tab" aria-selected="true" data-harness-tab="openclaw">OpenClaw</button>
-            <button type="button" role="tab" aria-selected="false" data-harness-tab="hermes">Hermes</button>
-            <button type="button" role="tab" aria-selected="false" data-harness-tab="fx">fx</button>
+            <button type="button" role="tab" id="otab-openclaw" aria-selected="true" data-harness-tab="openclaw">OpenClaw</button>
+            <button type="button" role="tab" id="otab-hermes" aria-selected="false" tabindex="-1" data-harness-tab="hermes">Hermes</button>
+            <button type="button" role="tab" id="otab-fx" aria-selected="false" tabindex="-1" data-harness-tab="fx">fx</button>
           </div>
         </div>
-        <div class="ade__body orbit-win__body">
+        <div class="ade__body orbit-win__body" id="orbit-demo-panel" role="tabpanel" aria-labelledby="otab-openclaw">
           <aside class="ade__side">
             <p class="ade__label">Threads &amp; crons</p>
             <div class="ade__task is-on"><span class="ade__st ade__st--run"></span><span><b>Daily market &amp; AI brief</b><em>cron 07:00 · mira (free)</em></span></div>
@@ -147,28 +147,28 @@
           <ul class="orbit-meta-list"><li>SOUL.md + HEARTBEAT.md</li><li>Multi-channel gateway</li><li>Modular skills &amp; sub-agents</li></ul>
         </article>
         <article class="card orbit-hcard span-4">
-          <div class="orbit-hcard__head"><img class="lobe" src="assets/lobe/hermesagent.svg" alt="" aria-hidden="true"><b>Hermes Agent</b><span class="orbit-tag">Nous Research</span></div>
+          <div class="orbit-hcard__head">{{i:hermesagent}}<b>Hermes Agent</b><span class="orbit-tag">Nous Research</span></div>
           <p>The self-improving general assistant. Persists context in <code class="inline-code">MEMORY.md</code> and SQLite FTS5 session search, writes its own reusable <code class="inline-code">SKILL.md</code> playbooks, and spawns concurrent child sub-agents.</p>
           <ul class="orbit-meta-list"><li>Self-authored SKILL.md loop</li><li>SQLite FTS5 memory search</li><li>Native MCP &amp; cron tasks</li></ul>
         </article>
         <article class="card orbit-hcard span-4">
-          <div class="orbit-hcard__head">{{i:vercel}}<b>fx</b><span class="orbit-tag">Vercel Labs</span></div>
-          <p>An ultra-minimal 7 MiB native Zig harness with microsecond cold starts and clean Unix-shell ergonomics. Built for blazing-fast cron pipelines, JSON scripting (<code class="inline-code">fx ask</code>) and ACP integrations.</p>
-          <ul class="orbit-meta-list"><li>~7 MiB Zig binary</li><li>Microsecond cold start</li><li>Unix pipelines &amp; ACP</li></ul>
+          <div class="orbit-hcard__head">{{i:vercel}}<b>fx</b><span class="orbit-tag">Vercel Labs · experimental</span></div>
+          <p>A minimal, native coding agent written in Zig, shipped as one small binary with no runtime to install. Scriptable from the shell with <code class="inline-code">fx ask --json</code>, and it speaks ACP. Vercel labels it experimental, so expect rough edges.</p>
+          <ul class="orbit-meta-list"><li>Single native Zig binary</li><li>Near-instant start</li><li>Shell scripting &amp; ACP</li></ul>
         </article>
         <article class="card orbit-hcard span-4">
-          <div class="orbit-hcard__head">{{i:goose}}<b>Goose</b><span class="orbit-tag">Linux Foundation</span></div>
+          <div class="orbit-hcard__head">{{i:goose}}<b>Goose</b><span class="orbit-tag">Linux Foundation (AAIF)</span></div>
           <p>Portable Rust single binary built MCP-first. Ideal when your agent orchestrates dozens of external tools—Linear, Notion, GitHub, Postgres, Slack—through repeatable declarative recipes.</p>
           <ul class="orbit-meta-list"><li>Rust single binary</li><li>First-class MCP ecosystem</li><li>Declarative recipe crons</li></ul>
         </article>
         <article class="card orbit-hcard span-4">
           <div class="orbit-hcard__head">{{i:opencode}}<b>OpenCode</b><span class="orbit-tag">Engineering</span></div>
-          <p>Shared-server coding and workspace agent with SQLite sessions, Plan/Build modes and Code Mode tool chaining. Perfect when your 24/7 agent also maintains repositories and PRs.</p>
-          <ul class="orbit-meta-list"><li>Plan &amp; Build modes</li><li>Multi-client server</li><li>SQLite state &amp; MCP</li></ul>
+          <p>An open coding agent with Plan and Build agents, sub-agents and MCP, plus a headless server mode (<code class="inline-code">opencode serve</code>) that other clients can attach to. Perfect when your 24/7 agent also maintains repositories and PRs.</p>
+          <ul class="orbit-meta-list"><li>Plan &amp; Build agents</li><li>Headless server mode</li><li>Sub-agents &amp; MCP</li></ul>
         </article>
         <article class="card orbit-hcard span-4">
           <div class="orbit-hcard__head">{{i:pi}}<b>Pi &amp; Custom</b><span class="orbit-tag">Full control</span></div>
-          <p>Start with Mario Zechner's minimalist <code class="inline-code">pi</code> SDK—or SSH into your VM and deploy any custom Python, TypeScript or Go agent loop you like against your local Fusion endpoint.</p>
+          <p>Start with Mario Zechner's minimalist <code class="inline-code">pi</code> coding agent and SDK (the loop OpenClaw is built on)—or SSH into your VM and deploy any custom Python, TypeScript or Go agent loop you like against your local Fusion endpoint.</p>
           <ul class="orbit-meta-list"><li>Hackable minimalist SDK</li><li>Full shell &amp; SSH access</li><li>Bring any custom harness</li></ul>
         </article>
       </div>
@@ -194,7 +194,7 @@
             <li>Unlimited <code class="inline-code">mira</code> + $15/mo on higher tiers</li>
             <li>Exa.ai search, Chromium, crons and the clean chat UI</li>
           </ul>
-          <a class="btn btn--primary" href="signin.html#signup">Launch Orbit VM</a>
+          <a class="btn btn--primary" href="orbit-setup.html">Launch Orbit VM</a>
         </article>
         <article class="card orbit-path span-6">
           <p class="orbit-path__k">Option 2 · your own box</p>
@@ -204,7 +204,7 @@
           <ul class="checks">
             <li>Works with Free (<code class="inline-code">albireo/free</code>), credits, Pro or Ultra</li>
             <li>OpenAI- and Anthropic-compatible, so any harness can use it</li>
-            <li>Move to Orbit later: we import <code class="inline-code">~/.hermes</code> or <code class="inline-code">~/.openclaw</code> into <code class="inline-code">/workspace</code></li>
+            <li><strong>Coming soon:</strong> import your <code class="inline-code">~/.hermes</code> or <code class="inline-code">~/.openclaw</code> into <code class="inline-code">/workspace</code> when you move to Orbit</li>
           </ul>
           <a class="btn btn--secondary" href="account.html#keys">Create an API key</a>
         </article>
@@ -212,52 +212,63 @@
 
       <div class="orbit-connect" data-orbit-connect>
         <div class="orbit-connect__tabs" role="tablist" aria-label="Harness config">
-          <button role="tab" aria-selected="true" aria-controls="cfg-hermes" id="tab-hermes"><img class="lobe" src="assets/lobe/hermesagent.svg" alt="" aria-hidden="true">Hermes</button>
+          <button role="tab" aria-selected="true" aria-controls="cfg-hermes" id="tab-hermes">{{i:hermesagent}}Hermes</button>
           <button role="tab" aria-selected="false" aria-controls="cfg-openclaw" id="tab-openclaw" tabindex="-1">{{i:openclaw-color}}OpenClaw</button>
           <button role="tab" aria-selected="false" aria-controls="cfg-goose" id="tab-goose" tabindex="-1">{{i:goose}}Goose</button>
           <button role="tab" aria-selected="false" aria-controls="cfg-opencode" id="tab-opencode" tabindex="-1">{{i:opencode}}OpenCode</button>
           <button role="tab" aria-selected="false" aria-controls="cfg-any" id="tab-any" tabindex="-1">{{i:openai}}Any OpenAI client</button>
         </div>
-<pre class="codeblock" role="tabpanel" id="cfg-hermes" aria-labelledby="tab-hermes"><span class="c"># ~/.hermes/config.yaml</span>
+<pre class="codeblock" role="tabpanel" id="cfg-hermes" aria-labelledby="tab-hermes" tabindex="0"><span class="c"># ~/.hermes/config.yaml  (or run `hermes model` and pick "Custom endpoint")</span>
 model:
   provider: <span class="k">custom</span>
   base_url: <span class="k">"https://albireo.founder2app.workers.dev/v1"</span>
   default: <span class="k">"vega"</span>
+  api_key: <span class="k">${ALBIREO_KEY}</span>
 
-<span class="c"># ~/.hermes/.env  (keys stay out of config.yaml)</span>
-OPENAI_API_KEY=<span class="k">alb_…</span></pre>
-<pre class="codeblock" role="tabpanel" id="cfg-openclaw" aria-labelledby="tab-openclaw" hidden><span class="c">// ~/.openclaw/openclaw.json</span>
+<span class="c"># ~/.hermes/.env  (the key lives here, not in config.yaml)</span>
+ALBIREO_KEY=<span class="k">alb_…</span></pre>
+<pre class="codeblock" role="tabpanel" id="cfg-openclaw" aria-labelledby="tab-openclaw" tabindex="0" hidden><span class="c">// ~/.openclaw/openclaw.json  (export ALBIREO_KEY where the gateway runs)</span>
 {
   "models": { "providers": { "albireo": {
     "baseUrl": <span class="k">"https://albireo.founder2app.workers.dev/v1"</span>,
     "apiKey": <span class="k">"${ALBIREO_KEY}"</span>,
     "api": <span class="k">"openai-completions"</span>,
-    "models": [{ "id": <span class="k">"mira"</span> }, { "id": <span class="k">"vega"</span> }, { "id": <span class="k">"sky"</span> }]
+    "models": [
+      { "id": <span class="k">"mira"</span>, "name": <span class="k">"Albireo mira"</span> },
+      { "id": <span class="k">"vega"</span>, "name": <span class="k">"Albireo vega"</span> },
+      { "id": <span class="k">"sky"</span>,  "name": <span class="k">"Albireo sky"</span> }
+    ]
   } } },
   "agents": { "defaults": { "model": { "primary": <span class="k">"albireo/vega"</span> } } }
 }</pre>
-<pre class="codeblock" role="tabpanel" id="cfg-goose" aria-labelledby="tab-goose" hidden><span class="c"># Goose: OpenAI provider pointed at Albireo</span>
+<pre class="codeblock" role="tabpanel" id="cfg-goose" aria-labelledby="tab-goose" tabindex="0" hidden><span class="c"># Goose: the OpenAI provider pointed at Albireo.</span>
+<span class="c"># OPENAI_HOST is the bare host (no /v1); the path goes in OPENAI_BASE_PATH.</span>
 export GOOSE_PROVIDER=<span class="k">openai</span>
-export OPENAI_HOST=<span class="k">"https://albireo.founder2app.workers.dev"</span>
-export OPENAI_API_KEY=<span class="k">"$ALBIREO_KEY"</span>
 export GOOSE_MODEL=<span class="k">"vega"</span>
-goose session</pre>
-<pre class="codeblock" role="tabpanel" id="cfg-opencode" aria-labelledby="tab-opencode" hidden><span class="c">// opencode.json</span>
+export OPENAI_HOST=<span class="k">"https://albireo.founder2app.workers.dev"</span>
+export OPENAI_BASE_PATH=<span class="k">"v1/chat/completions"</span>
+export OPENAI_API_KEY=<span class="k">"$ALBIREO_KEY"</span>
+goose session start</pre>
+<pre class="codeblock" role="tabpanel" id="cfg-opencode" aria-labelledby="tab-opencode" tabindex="0" hidden><span class="c">// opencode.json (project root) or ~/.config/opencode/opencode.json</span>
+<span class="c">// V1 keys shown; OpenCode V2 still reads them (its own form is providers / package / settings).</span>
 {
+  "$schema": <span class="k">"https://opencode.ai/config.json"</span>,
   "provider": { "albireo": {
     "npm": <span class="k">"@ai-sdk/openai-compatible"</span>,
+    "name": <span class="k">"Albireo"</span>,
     "options": { "baseURL": <span class="k">"https://albireo.founder2app.workers.dev/v1"</span>, "apiKey": <span class="k">"{env:ALBIREO_KEY}"</span> },
-    "models": { "vega": {}, "sky": {} }
+    "models": { "vega": { "name": <span class="k">"vega"</span> }, "sky": { "name": <span class="k">"sky"</span> } }
   } },
   "model": <span class="k">"albireo/vega"</span>
 }</pre>
-<pre class="codeblock" role="tabpanel" id="cfg-any" aria-labelledby="tab-any" hidden><span class="c"># Anything that speaks OpenAI or Anthropic: Pi, fx, n8n, custom loops</span>
+<pre class="codeblock" role="tabpanel" id="cfg-any" aria-labelledby="tab-any" tabindex="0" hidden><span class="c"># Anything that honours the standard OpenAI or Anthropic SDK variables (scripts, n8n, custom loops)</span>
 export OPENAI_BASE_URL=<span class="k">"https://albireo.founder2app.workers.dev/v1"</span>
 export OPENAI_API_KEY=<span class="k">"$ALBIREO_KEY"</span>
-<span class="c"># or, for Anthropic-format harnesses</span>
+<span class="c"># or, for Anthropic-format clients such as Claude Code</span>
 export ANTHROPIC_BASE_URL=<span class="k">"https://albireo.founder2app.workers.dev"</span>
 export ANTHROPIC_AUTH_TOKEN=<span class="k">"$ALBIREO_KEY"</span>
-<span class="c"># model = any pair ID: mira, altair, vega, deneb, rigel, sirius, sky</span></pre>
+<span class="c"># model = any pair ID: mira, altair, vega, deneb, rigel, sirius, sky</span>
+<span class="c"># Pi and fx have their own provider settings: add Albireo as an OpenAI-compatible connection there.</span></pre>
         <p class="t-small muted">Exa.ai, the bundled Chromium, unlimited <code class="inline-code">mira</code> and the $15 allowance come with the Orbit VM. On your own box you bring your own tools and usage draws from your Albireo plan or credits.</p>
       </div>
     </div>
@@ -321,7 +332,7 @@ export ANTHROPIC_AUTH_TOKEN=<span class="k">"$ALBIREO_KEY"</span>
       <div class="grid">
         <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>side by side</p>
         <h2 class="span-8" id="cmp-h">Albireo Orbit vs. Grok Bot &amp; ChatGPT Dots.</h2>
-        <p class="span-7 t-lead">Grok Bot and ChatGPT Dots popularized always-on cloud agents—then locked them inside single-lab walled gardens. Orbit gives you a real 24/7 VM, any open harness, and multi-model Fusion at $30/month.</p>
+        <p class="span-7 t-lead">Grok Bot and ChatGPT Dots popularized always-on cloud agents, each tied to one lab's models and runtime. Orbit gives you a real 24/7 VM, any open harness, and multi-model Fusion at $30/month.</p>
       </div>
       <div class="cmp-table cmp-table--light cmp-table--orbit" role="table" aria-label="Comparison of Albireo Orbit, Grok Bot, and ChatGPT Dots">
         <div class="cmp-table__row cmp-table__row--head" role="row">
@@ -333,44 +344,44 @@ export ANTHROPIC_AUTH_TOKEN=<span class="k">"$ALBIREO_KEY"</span>
         <div class="cmp-table__row" role="row">
           <span role="cell" class="cmp-k">Price &amp; headroom</span>
           <span role="cell"><strong>$30/mo standalone</strong> — dedicated VM, unlimited <code class="inline-code">mira</code> + <strong>$15/mo</strong> higher tiers</span>
-          <span role="cell">$30/mo X Premium (shared weekly pool); <strong>$100–$200/mo</strong> Super / Ultra for heavy runs</span>
-          <span role="cell">Limited promo quota on $20 Plus; <strong>$100–$200/mo</strong> Pro or $25–$125/seat Business</span>
+          <span role="cell">Bundled into X / SuperGrok plans, from about $30/mo with a weekly usage cap; higher tiers cost more (check xAI for current prices)</span>
+          <span role="cell">Included with ChatGPT plans: Plus ($20) has daily limits, Pro starts at $100, plus Business and Enterprise seats</span>
         </div>
         <div class="cmp-table__row" role="row">
           <span role="cell" class="cmp-k">AI models</span>
           <span role="cell"><strong>30+ models &amp; Fusion pairs</strong> (Anthropic, OpenAI, Google, Meta, Z.ai, Qwen, MiniMax) + BYOK &amp; BYO-Sub</span>
-          <span role="cell">Locked to Grok models only</span>
-          <span role="cell">Locked to OpenAI models only</span>
+          <span role="cell">Grok models</span>
+          <span role="cell">OpenAI models</span>
         </div>
         <div class="cmp-table__row" role="row">
           <span role="cell" class="cmp-k">Agent harness</span>
           <span role="cell"><strong>Your choice:</strong> OpenClaw, Hermes, <code class="inline-code">fx</code>, Goose, OpenCode, Pi or custom</span>
-          <span role="cell">Closed proprietary multi-bot runtime</span>
-          <span role="cell">Closed proprietary Dot runtime</span>
+          <span role="cell">xAI-managed runtime (no harness choice)</span>
+          <span role="cell">OpenAI-managed runtime (no harness choice)</span>
         </div>
         <div class="cmp-table__row" role="row">
           <span role="cell" class="cmp-k">Where chats &amp; keys live</span>
           <span role="cell"><strong>100% on your dedicated VM</strong> (0 bytes of chat or API keys stored on Albireo servers)</span>
-          <span role="cell">Stored on xAI servers</span>
-          <span role="cell">Stored on OpenAI servers</span>
+          <span role="cell">Hosted in xAI's cloud</span>
+          <span role="cell">Hosted in OpenAI's cloud</span>
         </div>
         <div class="cmp-table__row" role="row">
           <span role="cell" class="cmp-k">Web search &amp; tools</span>
           <span role="cell"><strong>Exa.ai neural search</strong> (1,000/mo), local Chromium, shell, sub-agents &amp; unlimited MCP / API keys</span>
-          <span role="cell">X &amp; web search, managed browser, terminal</span>
-          <span role="cell">Hosted browser, Dotmail, curated app connectors</span>
+          <span role="cell">Persistent cloud computer with its own browser and app logins</span>
+          <span role="cell">Own cloud computer and browser, Dotmail address (Pro / Business), app connectors</span>
         </div>
         <div class="cmp-table__row" role="row">
           <span role="cell" class="cmp-k">Channels &amp; crons</span>
           <span role="cell"><strong>Clean web UI</strong> + Telegram, Slack, Discord, WhatsApp, email, cron &amp; heartbeats</span>
           <span role="cell">Grok app &amp; web</span>
-          <span role="cell">ChatGPT app, Dotmail, Slack / M365 / Google</span>
+          <span role="cell">ChatGPT web, mobile and desktop, Dotmail, Slack and Microsoft Teams</span>
         </div>
         <div class="cmp-table__row" role="row">
           <span role="cell" class="cmp-k">Ownership &amp; export</span>
           <span role="cell"><strong>Full SSH &amp; 1-click export</strong> of <code class="inline-code">/workspace</code>, skills and memory</span>
-          <span role="cell">Walled garden (no harness export)</span>
-          <span role="cell">Walled garden (no root VM or export)</span>
+          <span role="cell">Managed service (no harness or VM export)</span>
+          <span role="cell">Managed service (no root access or VM export)</span>
         </div>
       </div>
       <p class="byo-link"><a class="link" href="compare.html">Also compare Albireo Fusion vs. Devin, Copilot &amp; Sakana Fugu</a></p>
@@ -387,7 +398,7 @@ export ANTHROPIC_AUTH_TOKEN=<span class="k">"$ALBIREO_KEY"</span>
             <h3>Albireo Orbit</h3>
             <p class="plan__for">Standalone hosted 24/7 agent VM — no Pro/Ultra plan required</p>
             <p class="price"><span class="t-stat">$30</span><span class="muted">a month</span></p>
-            <a class="btn btn--primary" href="signin.html#signup">Launch your Orbit VM<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+            <a class="btn btn--primary" href="orbit-setup.html">Launch your Orbit VM<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
             <ul class="checks">
               <li>Dedicated 24/7 cloud VM (2 vCPU · 4 GB RAM · 40 GB NVMe)</li>
               <li>1-click OpenClaw, Hermes, <code class="inline-code">fx</code>, Goose, OpenCode or Pi</li>
@@ -424,7 +435,7 @@ export ANTHROPIC_AUTH_TOKEN=<span class="k">"$ALBIREO_KEY"</span>
             </div>
             <div class="faq__item">
               <h3>I already run Hermes or OpenClaw. Do I need Orbit?</h3>
-              <p>No. Create an Albireo API key and point your existing harness at it as a custom OpenAI-compatible provider. It works on every plan, including Free. Choose the Orbit VM when you want us to keep it running 24/7 with unlimited <code class="inline-code">mira</code>, Exa.ai and the clean chat UI included.</p>
+              <p>No. Create an Albireo API key and point your existing harness at it as a custom OpenAI-compatible provider. It works on every plan, including Free. Choose the Orbit VM when you want us to keep it running 24/7 with unlimited <code class="inline-code">mira</code>, Exa.ai and the clean chat UI included. <strong>Coming soon:</strong> a one-step import that copies your <code class="inline-code">~/.hermes</code> or <code class="inline-code">~/.openclaw</code> into the VM's <code class="inline-code">/workspace</code>, so memory, skills and crons carry over. Until it ships, a new VM starts empty.</p>
             </div>
             <div class="faq__item">
               <h3>Can I switch harnesses later without losing memory?</h3>

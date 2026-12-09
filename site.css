@@ -1042,3 +1042,47 @@ main > section#rates > .wrap, main > section#constellations > .wrap { height: au
 .orbit-connect__tabs button:hover:not([aria-selected="true"]) { border-color: color-mix(in oklab, #111622 40%, transparent); }
 .orbit-connect .codeblock { font-size: 13px; }
 @media (max-width: 1023px) { .orbit-paths > .span-6 { grid-column: span 12; } }
+
+/* ================= Orbit QA fixes (landing page) ================= */
+/* Lists that mix text, <strong> and <code>: flex turned every inline child into its own column. Use block + absolute marker. */
+:is(#stack, #connect, #pricing-orbit) :is(.checks, .facts) li { display: block; position: relative; padding-left: 26px; min-width: 0; overflow-wrap: anywhere; }
+:is(#stack, #connect, #pricing-orbit) .checks li::before { position: absolute; left: 0; top: .32em; margin: 0; }
+#stack .facts li { padding-left: 30px; }
+#stack .facts li::before { position: absolute; left: 0; top: .62em; margin: 0; transform: none; }
+/* check marks on the dark cards: blue on navy failed contrast */
+#stack .card--dark .checks li::before { color: #e3b35a; }
+#stack .card--dark h3 { margin-bottom: var(--s-3); }
+.orbit-hcard__head .lobe, .orbit-connect__tabs .lobe, .stage-chips .lobe { color: #111622; }
+/* Hermes logo is now an inline currentColor svg; keep it legible if the ground ever flips */
+.ground-inverse .orbit-hcard__head .lobe { color: var(--p-inv-ink); }
+.orbit-path, .orbit-hcard { min-width: 0; }
+/* demo window: let the thread define the height instead of clipping the reply and composer */
+.orbit-win__body { height: auto; min-height: 540px; }
+.orbit-win .ade__side, .orbit-win .ade__panel { overflow: hidden; }
+.orbit-win__bar .ade__crumb { white-space: nowrap; min-width: 0; }
+.orbit-win__bar .ade__crumb img { flex: none; }
+.orbit-tabs button { min-height: 28px; }
+.orbit-tabs button:focus-visible, .orbit-connect__tabs button:focus-visible { outline: 2px solid #1446b8; outline-offset: 2px; }
+.orbit-connect .codeblock:focus-visible { outline: 2px solid #e3b35a; outline-offset: 2px; }
+.orbit-connect__tabs button[aria-selected="true"] { background: #fff; }
+@media (max-width: 1023px) { .orbit-win__body { height: auto; min-height: 0; } }
+@media (max-width: 639px) {
+  .orbit-win__bar { gap: var(--s-2); padding: 0 var(--s-3); }
+  .orbit-win__bar .ui-dots { display: none; }
+  .orbit-win__bar .ade__crumb { font-size: 13px; }
+  .orbit-win__body { height: auto; }
+  .orbit-connect__tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  .orbit-connect__tabs button { flex: none; }
+  .stage-chips { position: static; padding: var(--s-4) 0 0; justify-content: flex-start; }
+}
+.orbit-win .ade__model { white-space: nowrap; flex: none; margin-left: var(--s-3); }
+.orbit-meter-row { flex-wrap: wrap; }
+.orbit-meter-row b { white-space: nowrap; }
+
+/* Orbit card on the account page */
+.acct__facts { margin: 0; display: grid; }
+.acct__facts > div { display: flex; justify-content: space-between; gap: var(--s-3); padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.acct__facts > div:last-child { border-bottom: 0; }
+.acct__facts dt { color: var(--muted); }
+.acct__facts dd { margin: 0; font-weight: 500; text-align: right; }
+.acct__plans a.btn { min-height: 44px; }
