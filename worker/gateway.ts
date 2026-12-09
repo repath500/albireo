@@ -16,8 +16,10 @@ export interface RouteDecision {
   reason:
     | "boundary_lead"
     | "boundary_sidekick"
+    | "exploration_lead"
     | "tool_continuation"
     | "stumble_escalation"
+    | "spin_escalation"
     | "sidekick_fallback"
     | "sidekick_budget"
     | "cache_guard_hold";
@@ -102,6 +104,8 @@ const ARCH_RE =
 // so we never run ERROR_RE on their content — only trust explicit `is_error: true`.
 const READ_ONLY_TOOL_RE =
   /^(read|read_file|view_file|cat|grep|grep_search|ripgrep|rg|glob|find|find_by_name|list_dir|ls|search_files|web_?fetch|web_?search|notebook_?read)$/i;
+const EDIT_TOOL_RE =
+  /^(edit|multiedit|write|str_replace_editor|str_replace_based_edit_tool|apply_patch|write_file|edit_file|replace_in_file|create_file|patch|search_replace)$/i;
 const SYS_REMINDER_RE = /<system-reminder>[\s\S]*?<\/system-reminder>/gi;
 
 function stripSystemReminders(text: string): string {
@@ -160,31 +164,66 @@ function isErrorText(txt: string): boolean {
 function isToolResultMessage(
   msg: Record<string, unknown>,
   toolNames: Map<string, string>,
-): { isTool: boolean; isError: boolean } {
+): { isTool: boolean; isError: boolean; allReadOnly: boolean } {
   if (msg.role === "tool" || msg.role === "function") {
     const toolId = typeof msg.tool_call_id === "string" ? msg.tool_call_id : "";
     const toolName = (typeof msg.name === "string" ? msg.name : "") || toolNames.get(toolId) || "";
     if (toolName && READ_ONLY_TOOL_RE.test(toolName)) {
-      return { isTool: true, isError: false };
+      return { isTool: true, isError: false, allReadOnly: true };
     }
-    return { isTool: true, isError: isErrorText(extractText(msg.content)) };
+    return { isTool: true, isError: isErrorText(extractText(msg.content)), allReadOnly: false };
   }
   if (msg.role === "user" && Array.isArray(msg.content)) {
     const toolResults = msg.content.filter(
       (b) => b && typeof b === "object" && (b as Record<string, unknown>).type === "tool_result",
     ) as Record<string, unknown>[];
     if (toolResults.length > 0) {
+      let allReadOnly = true;
       const hasErr = toolResults.some((b) => {
         if (b.is_error === true) return true;
         const toolId = typeof b.tool_use_id === "string" ? b.tool_use_id : "";
         const toolName = toolNames.get(toolId) || "";
         if (toolName && READ_ONLY_TOOL_RE.test(toolName)) return false;
+        allReadOnly = false;
         return isErrorText(extractText(b.content));
       });
-      return { isTool: true, isError: hasErr };
+      return { isTool: true, isError: hasErr, allReadOnly };
     }
   }
-  return { isTool: false, isError: false };
+  return { isTool: false, isError: false, allReadOnly: false };
+}
+
+function assistantCalledEdit(msg: Record<string, unknown>): boolean {
+  if (msg.role !== "assistant") return false;
+  if (Array.isArray(msg.tool_calls)) {
+    for (const tc of msg.tool_calls as Record<string, unknown>[]) {
+      const fn = tc?.function as Record<string, unknown> | undefined;
+      if (typeof fn?.name === "string" && EDIT_TOOL_RE.test(fn.name)) return true;
+    }
+  }
+  if (Array.isArray(msg.content)) {
+    for (const b of msg.content as Record<string, unknown>[]) {
+      if (b && (b.type === "tool_use" || b.type === "server_tool_use") && typeof b.name === "string" && EDIT_TOOL_RE.test(b.name)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function isLeadBoundaryPrompt(
+  promptText: string,
+  isFirstTurn: boolean,
+  effort: "low" | "medium" | "high",
+  dial: "eco" | "balanced" | "max",
+): boolean {
+  const charThreshold = dial === "eco" ? 1400 : dial === "max" || isFirstTurn ? 300 : 700;
+  return (
+    (dial === "max" && isFirstTurn) ||
+    (dial !== "eco" && ARCH_RE.test(promptText)) ||
+    promptText.length > charThreshold ||
+    (effort === "high" && isFirstTurn && dial !== "eco")
+  );
 }
 
 export function decideRoute(
@@ -215,8 +254,42 @@ export function decideRoute(
     return { pairId: pair.id, role: "lead", model: pair.lead, reason: "stumble_escalation", effort };
   }
 
-  // 2. Mechanical tool continuation: keep 0 ms routing on fast Sidekick.
+  // 2. Tool continuation: check Exploration-Phase Lead Stickiness & Spin Guard before handing to Sidekick.
   if (lastTool.isTool) {
+    // Locate the most recent human user prompt (skipping Anthropic tool_result user wrappers).
+    let lastHumanIdx = -1;
+    let humanCount = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].role === "user" && !isToolResultMessage(list[i], toolNames).isTool) {
+        lastHumanIdx = i;
+        humanCount++;
+      }
+    }
+    if (lastHumanIdx >= 0) {
+      const subSlice = list.slice(lastHumanIdx + 1);
+      const hasEdited = subSlice.some(assistantCalledEdit);
+      let assistantTurns = 0;
+      for (const m of subSlice) {
+        if (m.role === "assistant") assistantTurns++;
+      }
+      const humanPrompt = stripSystemReminders(extractText(list[lastHumanIdx].content));
+      const startedOnLead = isLeadBoundaryPrompt(humanPrompt, humanCount <= 1, effort, dial);
+
+      // 2a. Exploration-phase Lead stickiness: when a hard task starts on the Lead and the Lead
+      // has only run read/search tools so far (no edit yet), keep the Lead in control for up to
+      // 2 exploration turns (4 on max) so the Lead actually sees the code before diagnosing/editing.
+      const maxExploreTurns = dial === "max" ? 4 : dial === "balanced" ? 2 : 0;
+      if (startedOnLead && !hasEdited && lastTool.allReadOnly && assistantTurns <= maxExploreTurns) {
+        return { pairId: pair.id, role: "lead", model: pair.lead, reason: "exploration_lead", effort };
+      }
+
+      // 2b. Spin guard: if the agent has been looping for many tool turns without finishing,
+      // escalate periodically back to the Lead (every 5th turn on balanced, 7th on eco, 3rd on max).
+      const spinInterval = dial === "max" ? 3 : dial === "balanced" ? 5 : 7;
+      if (assistantTurns >= spinInterval && assistantTurns % spinInterval === 0) {
+        return { pairId: pair.id, role: "lead", model: pair.lead, reason: "spin_escalation", effort };
+      }
+    }
     return { pairId: pair.id, role: "sidekick", model: pair.sidekick, reason: "tool_continuation", effort };
   }
 
@@ -225,15 +298,7 @@ export function decideRoute(
   const promptText = stripSystemReminders(extractText(last.content));
   const humanUserTurns = list.filter((m) => m.role === "user" && !isToolResultMessage(m, toolNames).isTool).length;
   const isFirstTurn = humanUserTurns <= 1;
-  // Balanced: the first prompt of a task is planning, so anything beyond a short ask goes to the Lead.
-  // In the 8 Dec stress runs Qwen solved only 5 of 19 first-turn tasks alone (584 to 646 characters).
-  const charThreshold = dial === "eco" ? 1400 : dial === "max" || isFirstTurn ? 300 : 700;
-  if (
-    (dial === "max" && isFirstTurn) ||
-    (dial !== "eco" && ARCH_RE.test(promptText)) ||
-    promptText.length > charThreshold ||
-    (effort === "high" && isFirstTurn && dial !== "eco")
-  ) {
+  if (isLeadBoundaryPrompt(promptText, isFirstTurn, effort, dial)) {
     return { pairId: pair.id, role: "lead", model: pair.lead, reason: "boundary_lead", effort };
   }
 
