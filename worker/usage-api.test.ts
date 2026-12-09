@@ -146,9 +146,12 @@ test("ops telemetry: per-pair margin, loses-vs-baseline flag, percentiles, fallb
   assert.equal(vega.ttftSidekickMs.p50, 300);
   const rigel = o.pairs.find((p) => p.pair === "albireo/rigel")!;
   assert.equal(rigel.losesVsBaseline, true);
-  assert.equal(isAdmin("Ops@Albireo.dev", "ops@albireo.dev, x@y.z"), true);
-  assert.equal(isAdmin("someone@else.dev", "ops@albireo.dev"), false);
-  assert.equal(isAdmin("ops@albireo.dev", undefined), false);
+  assert.equal(isAdmin({ email: "Ops@Albireo.dev", emailVerified: true }, "ops@albireo.dev, x@y.z"), true);
+  assert.equal(isAdmin({ email: "Ops@Albireo.dev", emailVerified: false }, "ops@albireo.dev"), false);
+  assert.equal(isAdmin({ email: "someone@else.dev", emailVerified: true }, "ops@albireo.dev"), false);
+  assert.equal(isAdmin({ email: "ops@albireo.dev", emailVerified: true }, undefined), false);
+  assert.equal(isAdmin({ id: "u_123", email: "x@y.z", emailVerified: false }, undefined, "u_123"), true);
+  assert.equal(isAdmin(null, "ops@albireo.dev", "u_123"), false);
 });
 
 /* ---------- gateway: headers, SSE trailer, usage_log row ---------- */

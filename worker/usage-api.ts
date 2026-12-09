@@ -169,10 +169,22 @@ export async function usageCalls(db: D1Database, userId: string, cursorParam: st
 }
 
 /* ---------- GET /api/ops/telemetry?range= ---------- */
-export function isAdmin(email: string | null | undefined, adminEmails: string | undefined): boolean {
-  if (!email || !adminEmails) return false;
-  const list = adminEmails.split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
-  return list.includes(email.trim().toLowerCase());
+/**
+ * Ops access. Sign-up is email + password without verification, so an email
+ * match alone is not proof of identity: someone could register an admin address
+ * before its owner does. Admin = user id listed in ADMIN_USER_IDS (unforgeable),
+ * or a *verified* email listed in ADMIN_EMAILS.
+ */
+export function isAdmin(
+  user: { id?: string | null; email?: string | null; emailVerified?: boolean | null } | null | undefined,
+  adminEmails: string | undefined,
+  adminUserIds?: string | undefined,
+): boolean {
+  if (!user) return false;
+  const split = (s: string | undefined) => (s || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (user.id && split(adminUserIds).includes(user.id.toLowerCase())) return true;
+  if (!user.email || user.emailVerified !== true) return false;
+  return split(adminEmails).includes(user.email.trim().toLowerCase());
 }
 
 export async function opsTelemetry(db: D1Database, rangeParam: string | null, eurUsdRaw?: string, now = Date.now()) {

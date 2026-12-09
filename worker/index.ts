@@ -11,7 +11,8 @@ interface Env {
   BETTER_AUTH_SECRET: string;
   ENCRYPTION_KEY: string; // base64, 32 bytes
   OPENROUTER_API_KEY?: string;
-  ADMIN_EMAILS?: string; // comma-separated; gates /api/ops/*
+  ADMIN_EMAILS?: string; // comma-separated; gates /api/ops/* (verified emails only)
+  ADMIN_USER_IDS?: string; // comma-separated user ids; gates /api/ops/* (preferred)
   EUR_USD?: string; // ops margin conversion for published EUR rates (default in telemetry.ts)
   TELEMETRY_BASELINES?: string; // JSON {pairId: modelId} baseline overrides
 }
@@ -152,7 +153,7 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     return json(await usageCalls(env.DB, userId, url.searchParams.get("cursor"), url.searchParams.get("limit")));
   }
   if (path === "/api/ops/telemetry" && req.method === "GET") {
-    if (!isAdmin(session.user.email, env.ADMIN_EMAILS)) return json({ error: "forbidden" }, 403);
+    if (!isAdmin(session.user, env.ADMIN_EMAILS, env.ADMIN_USER_IDS)) return json({ error: "forbidden" }, 403);
     return json(await opsTelemetry(env.DB, url.searchParams.get("range"), env.EUR_USD));
   }
 
