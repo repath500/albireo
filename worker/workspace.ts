@@ -639,10 +639,10 @@ export async function handleWorkspace(
       let finished = false;
 
       for (let step = 0; step < MAX_AGENT_TURNS && !aborted; step++) {
-        const decision = decideRoute(llmMessages, pair, activeEffort);
+        const decision = decideRoute(llmMessages, pair, activeEffort as "low" | "medium" | "high");
         let chosenRole = decision.role;
         let chosenModel = decision.model;
-        let chosenReason = decision.reason;
+        let chosenReason: string = decision.reason;
         await emit({ type: "step", step, role: chosenRole, model: chosenModel, reason: chosenReason });
 
         const callUpstream = async (modelId: string) => {
