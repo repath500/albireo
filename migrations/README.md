@@ -13,8 +13,8 @@ parallel branches can't both create the same `000N_`.
 | 0005 | `0005_cache_metrics.sql` | main | applied 2026-12-08 |
 | 0006 | `0006_user_plans.sql` | plans / paid-plan gateway gate | applied 2026-12-09 20:31 UTC |
 | 0007 | `0007_workspace.sql` | live coding workspace | applied 2026-12-09 21:22 UTC |
-| 0008 | `0008_orbit.sql` | Orbit control plane | **not applied** |
-| 0009 | `0009_telemetry.sql` | gateway telemetry | **not applied** |
+| 0008 | `0008_orbit.sql` | Orbit control plane | applied 2026-12-09 21:39 UTC |
+| 0009 | `0009_telemetry.sql` | gateway telemetry | applied 2026-12-09 21:39 UTC |
 | 0010 | next free number | claim it here first | — |
 
 History: Orbit and telemetry were drafted as 0007/0008, but another session's
