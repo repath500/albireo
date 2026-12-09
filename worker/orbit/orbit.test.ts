@@ -9,7 +9,7 @@ import { mockChatFrames, mockRpcResult, OrbitTunnelCore } from "./tunnel";
 
 function makeD1(): D1Database {
   const sqlite = new DatabaseSync(":memory:");
-  for (const file of readdirSync("migrations").sort()) {
+  for (const file of readdirSync("migrations").filter((name) => name.endsWith(".sql")).sort()) {
     sqlite.exec(readFileSync(`migrations/${file}`, "utf8"));
   }
   const prepare = (sql: string, args: unknown[]) => ({
@@ -263,6 +263,12 @@ test("mock protocol helpers emit contract-shaped events", () => {
   const rpc = mockRpcResult({ id: 7, type: "rpc", method: "settings.get", params: {} }, "fx");
   assert.equal(rpc.type, "rpc.result");
   assert.equal(rpc.ok, true);
+  const threads = mockRpcResult({ id: 8, type: "rpc", method: "threads.list", params: {} }, "fx");
+  assert.ok(Array.isArray(threads.result));
+  const thread = mockRpcResult({ id: 9, type: "rpc", method: "threads.get", params: { threadId: "t1" } }, "fx");
+  assert.deepEqual(thread.result, { messages: [] });
+  const files = mockRpcResult({ id: 10, type: "rpc", method: "files.list", params: { path: "/workspace" } }, "fx");
+  assert.ok(Array.isArray(files.result));
   const frames = mockChatFrames({ type: "chat.send", text: "research", model: "albireo/vega", tools: { search: true } }, "hermes");
   assert.equal(frames[0].type, "run.start");
   assert.ok(frames.some((f) => (f.event as { kind?: string } | undefined)?.kind === "search.results"));

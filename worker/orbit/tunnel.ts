@@ -47,9 +47,9 @@ export function mockRpcResult(frame: Record<string, unknown>, harness: string): 
     case "secrets.list":
       return ok([]);
     case "threads.get":
-      return ok({ threadId: (frame.params as Record<string, unknown> | undefined)?.threadId ?? "mock", events: [] });
+      return ok({ messages: [] });
     case "files.list":
-      return ok({ path: (frame.params as Record<string, unknown> | undefined)?.path ?? "/workspace", entries: [] });
+      return ok([]);
     case "files.read":
       return fail("mock file does not exist");
     case "settings.get":
