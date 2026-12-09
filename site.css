@@ -1073,7 +1073,6 @@ main > section#rates > .wrap, main > section#constellations > .wrap { height: au
   .orbit-win__body { height: auto; }
   .orbit-connect__tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
   .orbit-connect__tabs button { flex: none; }
-  .stage-chips { position: static; padding: var(--s-4) 0 0; justify-content: flex-start; }
 }
 .orbit-win .ade__model { white-space: nowrap; flex: none; margin-left: var(--s-3); }
 .orbit-meter-row { flex-wrap: wrap; }
