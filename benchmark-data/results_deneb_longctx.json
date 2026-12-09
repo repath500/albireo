@@ -1,0 +1,1533 @@
+{
+  "started_utc": "2026-12-09T01:45:11.177529+00:00",
+  "finished_utc": "2026-12-09T01:48:38.540908+00:00",
+  "baseline": "google/gemini-4-neon",
+  "pair": "albireo/deneb",
+  "dial": "balanced",
+  "system_prompt_chars": 32365,
+  "summary": {
+    "solo": {
+      "tasks": 3,
+      "passed": 3,
+      "turns": 19,
+      "lead_turns": 19,
+      "sidekick_turns": 0,
+      "sidekick_share_pct": 0.0,
+      "prompt_tokens": 271867,
+      "cached_tokens": 212419,
+      "cache_hit_pct": 78.1,
+      "completion_tokens": 43485,
+      "total_cost_usd": 0.862481,
+      "cost_per_pass_usd": 0.287494,
+      "median_task_seconds": 143.61
+    },
+    "fusion": {
+      "tasks": 3,
+      "passed": 3,
+      "turns": 19,
+      "lead_turns": 6,
+      "sidekick_turns": 13,
+      "sidekick_share_pct": 68.4,
+      "prompt_tokens": 310725,
+      "cached_tokens": 226046,
+      "cache_hit_pct": 72.7,
+      "completion_tokens": 21861,
+      "total_cost_usd": 0.100857,
+      "cost_per_pass_usd": 0.033619,
+      "median_task_seconds": 30.01
+    }
+  },
+  "results": [
+    {
+      "task_id": "circuit_breaker_and_cod",
+      "arm": "fusion",
+      "passed": true,
+      "public_rc": 0,
+      "hidden_rc": 0,
+      "error": null,
+      "runtime_seconds": 30.014,
+      "turns": [
+        {
+          "turn": 1,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "boundary_lead",
+          "effort": "medium",
+          "cache_injected": "1",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 12.002,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 9699,
+            "completion_tokens": 38,
+            "total_tokens": 9737,
+            "cost": 0.029667,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.029667,
+              "upstream_inference_prompt_cost": 0.029097,
+              "upstream_inference_completions_cost": 0.00057
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 25,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 2,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "stumble_escalation",
+          "effort": "medium",
+          "cache_injected": "1",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 3.1,
+          "tool_calls": [
+            "read_file"
+          ],
+          "usage": {
+            "prompt_tokens": 10094,
+            "completion_tokens": 73,
+            "total_tokens": 10167,
+            "cost": 0.0095973,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 7642,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0095973,
+              "upstream_inference_prompt_cost": 0.0085023,
+              "upstream_inference_completions_cost": 0.001095
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 52,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 3,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 11.367,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 13818,
+            "completion_tokens": 3261,
+            "total_tokens": 17079,
+            "cost": 0.0037032,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0037032,
+              "upstream_inference_prompt_cost": 0.0020727,
+              "upstream_inference_completions_cost": 0.0016305
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 234,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 4,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 0.761,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 16857,
+            "completion_tokens": 24,
+            "total_tokens": 16881,
+            "cost": 0.00089703,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 13696,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00089703,
+              "upstream_inference_prompt_cost": 0.00088503,
+              "upstream_inference_completions_cost": 1.2e-05
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 5,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 1.703,
+          "tool_calls": [],
+          "usage": {
+            "prompt_tokens": 16996,
+            "completion_tokens": 291,
+            "total_tokens": 17287,
+            "cost": 0.00068274,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 16768,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00068274,
+              "upstream_inference_prompt_cost": 0.00053724,
+              "upstream_inference_completions_cost": 0.0001455
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 2,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "prompt_tokens": 67464,
+      "cached_tokens": 38106,
+      "completion_tokens": 3687,
+      "cost_usd": 0.044547
+    },
+    {
+      "task_id": "circuit_breaker_and_cod",
+      "arm": "solo",
+      "passed": true,
+      "public_rc": 0,
+      "hidden_rc": 0,
+      "error": null,
+      "runtime_seconds": 89.264,
+      "turns": [
+        {
+          "turn": 1,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google",
+          "latency_seconds": 5.15,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 9699,
+            "completion_tokens": 35,
+            "total_tokens": 9734,
+            "cost": 0.00860325,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 7375,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00860325,
+              "upstream_inference_prompt_cost": 0.00807825,
+              "upstream_inference_completions_cost": 0.000525
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 22,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 2,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google",
+          "latency_seconds": 4.453,
+          "tool_calls": [
+            "read_file"
+          ],
+          "usage": {
+            "prompt_tokens": 10094,
+            "completion_tokens": 80,
+            "total_tokens": 10174,
+            "cost": 0.0093204,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 7776,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0093204,
+              "upstream_inference_prompt_cost": 0.0081204,
+              "upstream_inference_completions_cost": 0.0012
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 59,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 3,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 63.309,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 11944,
+            "completion_tokens": 6869,
+            "total_tokens": 18813,
+            "cost": 0.11200575,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 9425,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.11200575,
+              "upstream_inference_prompt_cost": 0.00897075,
+              "upstream_inference_completions_cost": 0.103035
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 4563,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 4,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 2.828,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 14282,
+            "completion_tokens": 13,
+            "total_tokens": 14295,
+            "cost": 0.00899775,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 11945,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00899775,
+              "upstream_inference_prompt_cost": 0.00880275,
+              "upstream_inference_completions_cost": 0.000195
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 5,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 12.433,
+          "tool_calls": [],
+          "usage": {
+            "prompt_tokens": 14414,
+            "completion_tokens": 1597,
+            "total_tokens": 16011,
+            "cost": 0.03233295,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 12233,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.03233295,
+              "upstream_inference_prompt_cost": 0.00837795,
+              "upstream_inference_completions_cost": 0.023955
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1253,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "prompt_tokens": 60433,
+      "cached_tokens": 48754,
+      "completion_tokens": 8594,
+      "cost_usd": 0.17126
+    },
+    {
+      "task_id": "iceberg_stp_stop_limit",
+      "arm": "fusion",
+      "passed": true,
+      "public_rc": 0,
+      "hidden_rc": 0,
+      "error": null,
+      "runtime_seconds": 73.967,
+      "turns": [
+        {
+          "turn": 1,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "boundary_lead",
+          "effort": "medium",
+          "cache_injected": "1",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 5.662,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 9786,
+            "completion_tokens": 35,
+            "total_tokens": 9821,
+            "cost": 0.00785535,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 7729,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00785535,
+              "upstream_inference_prompt_cost": 0.00733035,
+              "upstream_inference_completions_cost": 0.000525
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 22,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 2,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "stumble_escalation",
+          "effort": "medium",
+          "cache_injected": "1",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 3.303,
+          "tool_calls": [
+            "read_file",
+            "read_file"
+          ],
+          "usage": {
+            "prompt_tokens": 10317,
+            "completion_tokens": 126,
+            "total_tokens": 10443,
+            "cost": 0.0092772,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 8268,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0092772,
+              "upstream_inference_prompt_cost": 0.0073872,
+              "upstream_inference_completions_cost": 0.00189
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 85,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 3,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 23.777,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 15861,
+            "completion_tokens": 4352,
+            "total_tokens": 20213,
+            "cost": 0.00455515,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00455515,
+              "upstream_inference_prompt_cost": 0.00237915,
+              "upstream_inference_completions_cost": 0.002176
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 1333,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 4,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 2.354,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 18893,
+            "completion_tokens": 200,
+            "total_tokens": 19093,
+            "cost": 0.00104467,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 15744,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00104467,
+              "upstream_inference_prompt_cost": 0.00094467,
+              "upstream_inference_completions_cost": 0.0001
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 173,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 5,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 12.414,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 19032,
+            "completion_tokens": 2915,
+            "total_tokens": 21947,
+            "cost": 0.00205438,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 18816,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00205438,
+              "upstream_inference_prompt_cost": 0.00059688,
+              "upstream_inference_completions_cost": 0.0014575
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 485,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 6,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 12.915,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 21474,
+            "completion_tokens": 2756,
+            "total_tokens": 24230,
+            "cost": 0.00232582,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 18944,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00232582,
+              "upstream_inference_prompt_cost": 0.00094782,
+              "upstream_inference_completions_cost": 0.001378
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 332,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 7,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 1.194,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 23910,
+            "completion_tokens": 90,
+            "total_tokens": 24000,
+            "cost": 0.00106638,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 21376,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00106638,
+              "upstream_inference_prompt_cost": 0.00102138,
+              "upstream_inference_completions_cost": 4.5e-05
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 63,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 8,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 10.947,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 24049,
+            "completion_tokens": 2468,
+            "total_tokens": 26517,
+            "cost": 0.00198439,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 23808,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00198439,
+              "upstream_inference_prompt_cost": 0.00075039,
+              "upstream_inference_completions_cost": 0.001234
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 89,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "prompt_tokens": 143322,
+      "cached_tokens": 114685,
+      "completion_tokens": 12942,
+      "cost_usd": 0.030163
+    },
+    {
+      "task_id": "iceberg_stp_stop_limit",
+      "arm": "solo",
+      "passed": true,
+      "public_rc": 0,
+      "hidden_rc": 0,
+      "error": null,
+      "runtime_seconds": 143.61,
+      "turns": [
+        {
+          "turn": 1,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google",
+          "latency_seconds": 3.172,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 9786,
+            "completion_tokens": 35,
+            "total_tokens": 9821,
+            "cost": 0.00785535,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 7729,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00785535,
+              "upstream_inference_prompt_cost": 0.00733035,
+              "upstream_inference_completions_cost": 0.000525
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 22,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 2,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 104.476,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 10317,
+            "completion_tokens": 13060,
+            "total_tokens": 23377,
+            "cost": 0.20482335,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 7729,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.20482335,
+              "upstream_inference_prompt_cost": 0.00892335,
+              "upstream_inference_completions_cost": 0.1959
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 11090,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 3,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 14.169,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 12319,
+            "completion_tokens": 2253,
+            "total_tokens": 14572,
+            "cost": 0.04389075,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 9425,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.04389075,
+              "upstream_inference_prompt_cost": 0.01009575,
+              "upstream_inference_completions_cost": 0.033795
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 4,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 12.755,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 14604,
+            "completion_tokens": 1911,
+            "total_tokens": 16515,
+            "cost": 0.037365,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 12320,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.037365,
+              "upstream_inference_prompt_cost": 0.0087,
+              "upstream_inference_completions_cost": 0.028665
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 5,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 3.087,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 16547,
+            "completion_tokens": 13,
+            "total_tokens": 16560,
+            "cost": 0.01405425,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 12555,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.01405425,
+              "upstream_inference_prompt_cost": 0.01385925,
+              "upstream_inference_completions_cost": 0.000195
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 6,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 4.738,
+          "tool_calls": [],
+          "usage": {
+            "prompt_tokens": 16679,
+            "completion_tokens": 476,
+            "total_tokens": 17155,
+            "cost": 0.0158577,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 14498,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0158577,
+              "upstream_inference_prompt_cost": 0.0087177,
+              "upstream_inference_completions_cost": 0.00714
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "prompt_tokens": 80252,
+      "cached_tokens": 64256,
+      "completion_tokens": 17748,
+      "cost_usd": 0.323846
+    },
+    {
+      "task_id": "idempotent_replay",
+      "arm": "fusion",
+      "passed": true,
+      "public_rc": 0,
+      "hidden_rc": 0,
+      "error": null,
+      "runtime_seconds": 26.009,
+      "turns": [
+        {
+          "turn": 1,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "boundary_lead",
+          "effort": "medium",
+          "cache_injected": "1",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 3.157,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 9727,
+            "completion_tokens": 69,
+            "total_tokens": 9796,
+            "cost": 0.0083565,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 7670,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0083565,
+              "upstream_inference_prompt_cost": 0.0073215,
+              "upstream_inference_completions_cost": 0.001035
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 56,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 2,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "stumble_escalation",
+          "effort": "medium",
+          "cache_injected": "1",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 3.554,
+          "tool_calls": [
+            "read_file",
+            "read_file",
+            "read_file"
+          ],
+          "usage": {
+            "prompt_tokens": 10265,
+            "completion_tokens": 96,
+            "total_tokens": 10361,
+            "cost": 0.01020735,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 7729,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.01020735,
+              "upstream_inference_prompt_cost": 0.00876735,
+              "upstream_inference_completions_cost": 0.00144
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 35,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 3,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 6.376,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 17208,
+            "completion_tokens": 1932,
+            "total_tokens": 19140,
+            "cost": 0.0035472,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0035472,
+              "upstream_inference_prompt_cost": 0.0025812,
+              "upstream_inference_completions_cost": 0.000966
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 88,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 4,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 8.801,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 19064,
+            "completion_tokens": 2841,
+            "total_tokens": 21905,
+            "cost": 0.00222186,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 17152,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00222186,
+              "upstream_inference_prompt_cost": 0.00080136,
+              "upstream_inference_completions_cost": 0.0014205
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 147,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 5,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 0.95,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 21770,
+            "completion_tokens": 24,
+            "total_tokens": 21794,
+            "cost": 0.00100422,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 18944,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00100422,
+              "upstream_inference_prompt_cost": 0.00099222,
+              "upstream_inference_completions_cost": 1.2e-05
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 6,
+          "model": "thinkingmachines/inkling-2-small",
+          "role": "sidekick",
+          "reason": "tool_continuation",
+          "effort": "low",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "PrimeIntellect",
+          "latency_seconds": 1.902,
+          "tool_calls": [],
+          "usage": {
+            "prompt_tokens": 21905,
+            "completion_tokens": 270,
+            "total_tokens": 22175,
+            "cost": 0.00080955,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 21760,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00080955,
+              "upstream_inference_prompt_cost": 0.00067455,
+              "upstream_inference_completions_cost": 0.000135
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 37,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "prompt_tokens": 99939,
+      "cached_tokens": 73255,
+      "completion_tokens": 5232,
+      "cost_usd": 0.026147
+    },
+    {
+      "task_id": "idempotent_replay",
+      "arm": "solo",
+      "passed": true,
+      "public_rc": 0,
+      "hidden_rc": 0,
+      "error": null,
+      "runtime_seconds": 207.35,
+      "turns": [
+        {
+          "turn": 1,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google",
+          "latency_seconds": 3.994,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 9727,
+            "completion_tokens": 50,
+            "total_tokens": 9777,
+            "cost": 0.029931,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 0,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.029931,
+              "upstream_inference_prompt_cost": 0.029181,
+              "upstream_inference_completions_cost": 0.00075
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 37,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 2,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 3.365,
+          "tool_calls": [
+            "read_file",
+            "read_file",
+            "read_file"
+          ],
+          "usage": {
+            "prompt_tokens": 10265,
+            "completion_tokens": 109,
+            "total_tokens": 10374,
+            "cost": 0.01040235,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 7729,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.01040235,
+              "upstream_inference_prompt_cost": 0.00876735,
+              "upstream_inference_completions_cost": 0.001635
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 48,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 3,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google",
+          "latency_seconds": 115.502,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 14968,
+            "completion_tokens": 9917,
+            "total_tokens": 24885,
+            "cost": 0.16679775,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 9425,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.16679775,
+              "upstream_inference_prompt_cost": 0.01804275,
+              "upstream_inference_completions_cost": 0.148755
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 8453,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 4,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google",
+          "latency_seconds": 18.889,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 16464,
+            "completion_tokens": 2131,
+            "total_tokens": 18595,
+            "cost": 0.04453785,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 12919,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.04453785,
+              "upstream_inference_prompt_cost": 0.01257285,
+              "upstream_inference_completions_cost": 0.031965
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 5,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google",
+          "latency_seconds": 1.876,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 18627,
+            "completion_tokens": 13,
+            "total_tokens": 18640,
+            "cost": 0.00915075,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 16465,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.00915075,
+              "upstream_inference_prompt_cost": 0.00895575,
+              "upstream_inference_completions_cost": 0.000195
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 6,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 55.236,
+          "tool_calls": [
+            "write_file"
+          ],
+          "usage": {
+            "prompt_tokens": 18903,
+            "completion_tokens": 4514,
+            "total_tokens": 23417,
+            "cost": 0.08175735,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 14969,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.08175735,
+              "upstream_inference_prompt_cost": 0.01404735,
+              "upstream_inference_completions_cost": 0.06771
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 2402,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 7,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 2.638,
+          "tool_calls": [
+            "run_tests"
+          ],
+          "usage": {
+            "prompt_tokens": 21047,
+            "completion_tokens": 13,
+            "total_tokens": 21060,
+            "cost": 0.0094596,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 18904,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0094596,
+              "upstream_inference_prompt_cost": 0.0092646,
+              "upstream_inference_completions_cost": 0.000195
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        },
+        {
+          "turn": 8,
+          "model": "google/gemini-4-neon",
+          "role": "lead",
+          "reason": "solo",
+          "effort": "medium",
+          "cache_injected": "0",
+          "fallback": null,
+          "provider": "Google AI Studio",
+          "latency_seconds": 4.441,
+          "tool_calls": [],
+          "usage": {
+            "prompt_tokens": 21181,
+            "completion_tokens": 396,
+            "total_tokens": 21577,
+            "cost": 0.0153387,
+            "is_byok": false,
+            "prompt_tokens_details": {
+              "cached_tokens": 18998,
+              "cache_write_tokens": 0,
+              "audio_tokens": 0,
+              "video_tokens": 0
+            },
+            "cost_details": {
+              "upstream_inference_cost": 0.0153387,
+              "upstream_inference_prompt_cost": 0.0093987,
+              "upstream_inference_completions_cost": 0.00594
+            },
+            "completion_tokens_details": {
+              "reasoning_tokens": 0,
+              "image_tokens": 0,
+              "audio_tokens": 0
+            }
+          }
+        }
+      ],
+      "prompt_tokens": 131182,
+      "cached_tokens": 99409,
+      "completion_tokens": 17143,
+      "cost_usd": 0.367375
+    }
+  ]
+}

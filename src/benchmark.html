@@ -378,6 +378,21 @@ curl https://openrouter.ai/api/v1/generation?id=<span class="k">gen-…</span> \
   </div>
 </section>
 
+<section class="bm-sec ground-inverse" id="long-context">
+  <div class="wrap">
+    <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>long-context multi-turn agent · deneb</p>
+    <h2>Real multi-file tool loops, 310k prompt tokens. <span class="muted">Deneb vs. Gemini 4 Neon alone.</span></h2>
+    <p class="bm-intro">A 6-file Python exchange engine (8,100-token starting codebase growing to 15k–30k tokens across up to 8 real <code>read_file</code>, <code>grep_search</code>, <code>write_file</code>, and Docker <code>run_tests</code> turns). Both arms passed <strong>3/3 (100%)</strong> on public and held-out hidden test suites.</p>
+    <dl class="bm-kpis">
+      <div><dt>Passed, both arms</dt><dd>3/3<em>public + hidden</em></dd></div>
+      <div class="is-gold"><dt>Lower billed cost</dt><dd>88.3%<em>$0.1009 vs $0.8625</em></dd></div>
+      <div><dt>Median task speed</dt><dd>4.8× faster<em>30 s vs 144 s</em></dd></div>
+      <div><dt>Cache &amp; Sidekick share</dt><dd>72.7%<em>68.4% Sidekick turns</em></dd></div>
+    </dl>
+    <div class="bm-hero__links" style="margin-top:24px"><a class="btn btn--primary" href="blog-deneb-long-context.html">Interactive turn-by-turn writeup<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="link" href="benchmark-data/results_deneb_longctx.json">Raw multi-turn JSON</a><a class="link" href="benchmark-data/long_context/run.py">Docker agent harness</a></div>
+  </div>
+</section>
+
 <section class="bm-sec" id="stress">
   <div class="wrap">
     <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>hard-task stress tests</p>

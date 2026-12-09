@@ -28,6 +28,7 @@ const env = {
   ENCRYPTION_KEY: "",
   BETTER_AUTH_URL: "https://albireo.founder2app.workers.dev",
   OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+  ALLOW_PLATFORM_KEY_PAID: "1",
 };
 const ctx = { waitUntil: (promise: Promise<unknown>) => void promise } as ExecutionContext;
 const server = createServer(async (incoming, outgoing) => {

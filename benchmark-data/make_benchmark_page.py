@@ -204,6 +204,10 @@ def copy_stress_data():
 
 ALT = json.loads((ROOT / "results_altair_eco_v3" / "summary.json").read_text())["summary"]
 MIRA = json.loads((ROOT / "results_mira_eco_v1" / "summary.json").read_text())["summary"]
+DENEB_LC = json.loads((ROOT / "results_deneb_longctx" / "summary.json").read_text())
+DENEB_SO, DENEB_FU = DENEB_LC["summary"]["solo"], DENEB_LC["summary"]["fusion"]
+deneb_cut = 100.0 * (1.0 - DENEB_FU["total_cost_usd"] / DENEB_SO["total_cost_usd"])
+deneb_speedx = DENEB_SO["median_task_seconds"] / DENEB_FU["median_task_seconds"]
 scale_a = max(SA["total_tokens"], FA["total_tokens"])
 run_date = A["date"].replace("T", " ").replace("Z", " UTC")
 
@@ -432,6 +436,21 @@ curl https://openrouter.ai/api/v1/generation?id=<span class="k">gen-…</span> \
   </div>
 </section>
 
+<section class="bm-sec ground-inverse" id="long-context">
+  <div class="wrap">
+    <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>long-context multi-turn agent · deneb</p>
+    <h2>Real multi-file tool loops, 310k prompt tokens. <span class="muted">Deneb vs. Gemini 4 Neon alone.</span></h2>
+    <p class="bm-intro">A 6-file Python exchange engine (8,100-token starting codebase growing to 15k–30k tokens across up to 8 real <code>read_file</code>, <code>grep_search</code>, <code>write_file</code>, and Docker <code>run_tests</code> turns). Both arms passed <strong>{DENEB_FU["passed"]}/{DENEB_FU["tasks"]} (100%)</strong> on public and held-out hidden test suites.</p>
+    <dl class="bm-kpis">
+      <div><dt>Passed, both arms</dt><dd>{DENEB_FU["passed"]}/{DENEB_FU["tasks"]}<em>public + hidden</em></dd></div>
+      <div class="is-gold"><dt>Lower billed cost</dt><dd>{deneb_cut:.1f}%<em>{money(DENEB_FU["total_cost_usd"], 4)} vs {money(DENEB_SO["total_cost_usd"], 4)}</em></dd></div>
+      <div><dt>Median task speed</dt><dd>{deneb_speedx:.1f}× faster<em>{DENEB_FU["median_task_seconds"]:.0f} s vs {DENEB_SO["median_task_seconds"]:.0f} s</em></dd></div>
+      <div><dt>Cache &amp; Sidekick share</dt><dd>{DENEB_FU["cache_hit_pct"]:.1f}%<em>{DENEB_FU["sidekick_share_pct"]:.1f}% Sidekick turns</em></dd></div>
+    </dl>
+    <div class="bm-hero__links" style="margin-top:24px"><a class="btn btn--primary" href="blog-deneb-long-context.html">Interactive turn-by-turn writeup<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="link" href="benchmark-data/results_deneb_longctx.json">Raw multi-turn JSON</a><a class="link" href="benchmark-data/long_context/run.py">Docker agent harness</a></div>
+  </div>
+</section>
+
 <section class="bm-sec" id="stress">
   <div class="wrap">
     <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>hard-task stress tests</p>
@@ -486,6 +505,11 @@ data.mkdir(exist_ok=True)
 for f in ("run_sol_luna_bench.py", "results_sol_luna.json", "results_inkling.json", "run_inkling_bench.py", "make_benchmark_page.py"):
     shutil.copy2(ROOT / f, data / f)
 copy_stress_data()
+shutil.copy2(ROOT / "results_deneb_longctx" / "summary.json", data / "results_deneb_longctx.json")
+lc_dest = data / "long_context"
+if lc_dest.exists():
+    shutil.rmtree(lc_dest)
+shutil.copytree(ROOT / "long_context", lc_dest, ignore=shutil.ignore_patterns("__pycache__", ".lc-*"))
 print("wrote site/src/benchmark.html")
 for k, s in (("Solo A", SA), ("Fusion A", FA), ("Solo B", SB), ("Fusion B", FB)):
     print(k, {x: (round(s[x], 6) if isinstance(s[x], float) else s[x]) for x in ("calls", "prompt", "cached", "completion", "reasoning", "billed", "list_with_cache", "cache_saved", "passed", "capped")})

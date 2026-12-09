@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Long-context multi-turn benchmark: Deneb vs. Gemini 4 Neon solo</title>
+<meta name="description" content="Multi-file, 310k-token Docker agent benchmark: Albireo Deneb (Gemini 4 Neon + Inkling-2-Small, Balanced) matches Gemini 4 Neon solo at 3/3 (100%) pass rate while cutting cost by 88.3% (8.6× cheaper) and running 4.8× faster.">
+<meta property="og:title" content="Long-context multi-turn benchmark: Deneb vs. Gemini 4 Neon">
+<meta property="og:description" content="3/3 pass rate on both, 88.3% lower cost ($0.1009 vs $0.8625), 4.8× faster median task (30s vs 144s), and 72.7% prompt cache hits across 19 real tool turns.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+<style>
+  .dn-hero-art {
+    margin: 28px 0 36px;
+    border: 1px solid rgba(17, 22, 34, 0.14);
+    background: #f4efe6;
+    overflow: hidden;
+  }
+  .dn-hero-art img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .dn-hero-art figcaption {
+    padding: 10px 14px;
+    font-size: 0.78rem;
+    color: var(--p-muted);
+    border-top: 1px solid rgba(17, 22, 34, 0.1);
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .dn-deck {
+    background: #111622;
+    color: #f4efe6;
+    padding: 28px;
+    margin: 28px 0 36px;
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgba(244, 239, 230, 0.12);
+  }
+  .dn-deck__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 22px;
+  }
+  .dn-deck__emblem {
+    width: 84px;
+    height: 84px;
+    flex: 0 0 auto;
+    filter: drop-shadow(0 8px 20px rgba(0,0,0,0.45));
+  }
+  .dn-deck__eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #e6b35a;
+    margin: 0 0 6px;
+  }
+  .dn-deck__title {
+    font-family: var(--font-display);
+    font-size: clamp(1.35rem, 2.4vw, 1.8rem);
+    font-weight: 400;
+    margin: 0;
+    line-height: 1.2;
+    color: #f4efe6;
+  }
+  .dn-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+  }
+  @media (max-width: 720px) {
+    .dn-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .dn-deck__emblem { width: 62px; height: 62px; }
+  }
+  .dn-kpi {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(244, 239, 230, 0.12);
+    padding: 14px 16px;
+  }
+  .dn-kpi dt {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #9ba3b4;
+    margin-bottom: 6px;
+  }
+  .dn-kpi dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 1.45rem;
+    font-weight: 600;
+    color: #f4efe6;
+    line-height: 1.1;
+  }
+  .dn-kpi.is-gold dd { color: #f0be63; }
+  .dn-kpi.is-blue dd { color: #7cb0ff; }
+  .dn-kpi em {
+    display: block;
+    font-style: normal;
+    font-family: var(--font-text);
+    font-size: 0.76rem;
+    font-weight: 400;
+    color: #9ba3b4;
+    margin-top: 5px;
+  }
+
+  /* Interactive Turn-by-Turn Relay Explorer */
+  .dn-explorer {
+    border: 1px solid rgba(17, 22, 34, 0.16);
+    background: #ffffff;
+    margin: 28px 0 36px;
+  }
+  .dn-tabs {
+    display: flex;
+    border-bottom: 1px solid rgba(17, 22, 34, 0.14);
+    background: #ede6d9;
+    overflow-x: auto;
+  }
+  .dn-tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 13px 18px;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    color: var(--p-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: color 0.15s, background 0.15s;
+  }
+  .dn-tab:hover { color: var(--p-ink); }
+  .dn-tab[aria-selected="true"] {
+    color: var(--p-ink);
+    background: #ffffff;
+    border-bottom-color: #1446b8;
+    font-weight: 600;
+  }
+  .dn-panel { padding: 22px; }
+  .dn-panel[hidden] { display: none; }
+  .dn-panel__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(17, 22, 34, 0.1);
+  }
+  .dn-panel__top h3 {
+    margin: 0 0 4px;
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 500;
+  }
+  .dn-panel__top p {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--p-muted);
+  }
+  .dn-delta-pill {
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    padding: 6px 10px;
+    background: #111622;
+    color: #f0be63;
+    white-space: nowrap;
+  }
+  .dn-bars {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  @media (max-width: 640px) { .dn-bars { grid-template-columns: 1fr; } }
+  .dn-bar-card {
+    background: #f8f5ef;
+    border: 1px solid rgba(17, 22, 34, 0.1);
+    padding: 14px;
+  }
+  .dn-bar-card__lbl {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--p-muted);
+    margin-bottom: 10px;
+  }
+  .dn-bar-row {
+    display: grid;
+    grid-template-columns: 92px 1fr 78px;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .dn-bar-row:last-child { margin-bottom: 0; }
+  .dn-bar-row span { font-size: 0.78rem; }
+  .dn-bar-row .n { font-family: var(--font-mono); font-size: 0.78rem; text-align: right; font-weight: 600; }
+  .dn-track { height: 14px; background: rgba(17, 22, 34, 0.08); overflow: hidden; }
+  .dn-fill { height: 100%; }
+  .dn-fill--deneb { background: #1446b8; }
+  .dn-fill--solo { background: #9aa0ad; }
+
+  .dn-trace-lbl {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--p-muted);
+    margin: 0 0 10px;
+  }
+  .dn-trace {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .dn-turn {
+    flex: 1 1 130px;
+    border: 1px solid rgba(17, 22, 34, 0.14);
+    padding: 10px 11px;
+    background: #ffffff;
+    font-size: 0.76rem;
+  }
+  .dn-turn--lead { border-top: 3px solid #d4962a; background: #fffdf7; }
+  .dn-turn--side { border-top: 3px solid #1446b8; background: #f6f9ff; }
+  .dn-turn__head {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    margin-bottom: 4px;
+  }
+  .dn-role-lead { color: #9c6508; font-weight: 600; }
+  .dn-role-side { color: #1446b8; font-weight: 600; }
+  .dn-turn__reason {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--p-ink);
+    margin-bottom: 4px;
+  }
+  .dn-turn__meta {
+    font-family: var(--font-mono);
+    font-size: 0.67rem;
+    color: var(--p-muted);
+  }
+  .dn-legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    font-size: 0.76rem;
+    color: var(--p-muted);
+  }
+  .dn-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 6px;
+    vertical-align: middle;
+  }
+  .dn-dot--lead { background: #d4962a; }
+  .dn-dot--side { background: #1446b8; }
+</style>
+</head>
+<body class="is-article">
+{{NAV}}
+<main id="top">
+  <article class="post">
+    <header class="wrap post__head">
+      <a class="link post__back" href="blog.html">← All notes</a>
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>long-context benchmark · 9 Dec 2026</p>
+      <h1>310,000 tokens, real Docker tool loops: Deneb matches Gemini 4 Neon solo at 88.3% lower cost and 4.8× faster</h1>
+      <p class="post__dek">Single-shot Python puzzles don't prove how a Lead + Sidekick pair behaves inside a real coding agent. So we built a 6-file, 8,100-token exchange engine repository and ran live multi-turn tool loops (<code>read_file</code>, <code>grep_search</code>, <code>write_file</code>, <code>run_tests</code>) in offline Docker sandboxes. Both arms passed <strong>3/3 (100%)</strong> on public and held-out hidden tests—and <strong>Deneb</strong> cost <strong>$0.1009 vs. $0.8625</strong>.</p>
+      <p class="post__by"><span>Albireo Engineering</span> · <span>albireo/deneb (Gemini 4 Neon + Inkling-2-Small) · Balanced dial · 19 real tool turns</span></p>
+    </header>
+
+    <div class="post__body">
+      <figure class="dn-hero-art">
+        <img src="img/blog-deneb-relay.jpg" alt="Copperplate engraving of a brass twin-star relay chronometer with a gold Lead sphere and a cobalt-blue Sidekick sphere gliding through calibrated relay rings above celestial scrolls" fetchpriority="high">
+        <figcaption>
+          <span>Lead sets the meridian; Sidekick runs the relay.</span>
+          <span>Artwork generated with <code>google/gemini-nano-banana-3</code></span>
+        </figcaption>
+      </figure>
+
+      <div class="dn-deck" aria-label="Deneb long-context benchmark summary">
+        <div class="dn-deck__head">
+          <div>
+            <p class="dn-deck__eyebrow">Helios Exchange Engine · Multi-Turn Docker Agent Suite</p>
+            <h2 class="dn-deck__title">Same 100% pass rate. 8.6× lower bill. 4.8× faster median task.</h2>
+          </div>
+          <img class="dn-deck__emblem" src="img/deneb-cache-emblem.png" alt="Engraved brass twin-star orbital astrolabe emblem">
+        </div>
+        <dl class="dn-kpis">
+          <div class="dn-kpi">
+            <dt>Pass Rate</dt>
+            <dd>3 / 3</dd>
+            <em>100% public + hidden on both arms</em>
+          </div>
+          <div class="dn-kpi is-gold">
+            <dt>Total Cost Cut</dt>
+            <dd>−88.3%</dd>
+            <em>$0.1009 vs $0.8625 (8.6× cheaper)</em>
+          </div>
+          <div class="dn-kpi is-blue">
+            <dt>Median Speed</dt>
+            <dd>30.0 s</dd>
+            <em>4.8× faster than 143.6 s solo</em>
+          </div>
+          <div class="dn-kpi">
+            <dt>Cache &amp; Relay</dt>
+            <dd>72.7%</dd>
+            <em>226k cached · 68.4% Sidekick turns</em>
+          </div>
+        </dl>
+      </div>
+
+      <h2>Why we built a harder, long-context multi-turn benchmark</h2>
+      <p>Our earlier single-shot benchmarks were useful for catching gateway bugs (moderation fallbacks, runaway reasoning, output caps), but they had a glaring blind spot: they never tested what actually happens in Claude Code, Cursor, or Codex CLI—<strong>long, multi-file repositories with real tool loops and growing prompt caches</strong>.</p>
+      <p>To measure real agent economics, we built the <strong>Helios Exchange Engine</strong>: a 6-file deterministic Python matching, WAL storage, and double-entry settlement codebase (<code>ARCHITECTURE.md</code>, <code>models.py</code>, <code>storage.py</code>, <code>matcher.py</code>, <code>settlement.py</code>, <code>api.py</code>). The starting system context alone is <strong>32,365 characters (~8,100 tokens)</strong>, growing to <strong>15k–30k tokens per turn</strong> across up to 8 tool-calling turns. Every <code>run_tests</code> call executes inside a network-isolated, read-only Docker container, and final grading runs both public and held-out hidden test suites.</p>
+
+      <h2>Interactive turn-by-turn relay inspector</h2>
+      <p>Select any of the three cross-file engineering tasks below to inspect how <code>albireo/deneb</code> on the <strong>Balanced</strong> dial handed control between <strong>Gemini 4 Neon</strong> (Lead, $3/$15 per 1M) and <strong>Inkling-2-Small</strong> (Sidekick, $0.15/$0.50 per 1M) turn by turn:</p>
+
+      <div class="dn-explorer" id="dn-explorer">
+        <div class="dn-tabs" role="tablist" aria-label="Benchmark tasks">
+          <button class="dn-tab" role="tab" aria-selected="true" aria-controls="panel-1" id="tab-1">01 · idempotent_replay</button>
+          <button class="dn-tab" role="tab" aria-selected="false" aria-controls="panel-2" id="tab-2">02 · iceberg_stp_stop_limit</button>
+          <button class="dn-tab" role="tab" aria-selected="false" aria-controls="panel-3" id="tab-3">03 · circuit_breaker_and_cod</button>
+        </div>
+
+        <div class="dn-panel" role="tabpanel" id="panel-1" aria-labelledby="tab-1">
+          <div class="dn-panel__top">
+            <div>
+              <h3>Idempotent settlement, reserve release &amp; corrupt-tail WAL compaction</h3>
+              <p>Cross-file fix across <code>storage.py</code> and <code>settlement.py</code> — both arms passed public + hidden tests (<code>exit 0</code>).</p>
+            </div>
+            <span class="dn-delta-pill">14.1× cheaper · 8.0× faster</span>
+          </div>
+          <div class="dn-bars">
+            <div class="dn-bar-card">
+              <div class="dn-bar-card__lbl">Total task cost (USD)</div>
+              <div class="dn-bar-row"><span>Deneb</span><div class="dn-track"><div class="dn-fill dn-fill--deneb" style="width:7.1%"></div></div><span class="n">$0.0261</span></div>
+              <div class="dn-bar-row"><span>Neon solo</span><div class="dn-track"><div class="dn-fill dn-fill--solo" style="width:100%"></div></div><span class="n">$0.3674</span></div>
+            </div>
+            <div class="dn-bar-card">
+              <div class="dn-bar-card__lbl">Wall-clock latency (seconds)</div>
+              <div class="dn-bar-row"><span>Deneb</span><div class="dn-track"><div class="dn-fill dn-fill--deneb" style="width:12.5%"></div></div><span class="n">26.0 s</span></div>
+              <div class="dn-bar-row"><span>Neon solo</span><div class="dn-track"><div class="dn-fill dn-fill--solo" style="width:100%"></div></div><span class="n">207.3 s</span></div>
+            </div>
+          </div>
+          <p class="dn-trace-lbl">Deneb routing trace · 6 turns · 73,255 / 99,939 prompt tokens cached (73.3%)</p>
+          <div class="dn-trace">
+            <div class="dn-turn dn-turn--lead"><div class="dn-turn__head"><span>T1</span><span class="dn-role-lead">LEAD</span></div><div class="dn-turn__reason">boundary_lead</div><div class="dn-turn__meta">Gemini 4 Neon · Plan &amp; read</div></div>
+            <div class="dn-turn dn-turn--lead"><div class="dn-turn__head"><span>T2</span><span class="dn-role-lead">LEAD</span></div><div class="dn-turn__reason">stumble_escalation</div><div class="dn-turn__meta">Gemini 4 Neon · Initial fail</div></div>
+            <div class="dn-turn dn-turn--side"><div class="dn-turn__head"><span>T3</span><span class="dn-role-side">SIDEKICK</span></div><div class="dn-turn__reason">tool_continuation</div><div class="dn-turn__meta">Inkling-2-Small · low effort</div></div>
+            <div class="dn-turn dn-turn--side"><div class="dn-turn__head"><span>T4</span><span class="dn-role-side">SIDEKICK</span></div><div class="dn-turn__reason">tool_continuation</div><div class="dn-turn__meta">Inkling-2-Small · write_file</div></div>
+            <div class="dn-turn dn-turn--side"><div class="dn-turn__head"><span>T5</span><span class="dn-role-side">SIDEKICK</span></div><div class="dn-turn__reason">tool_continuation</div><div class="dn-turn__meta">Inkling-2-Small · run_tests (0)</div></div>
+            <div class="dn-turn dn-turn--side"><div class="dn-turn__head"><span>T6</span><span class="dn-role-side">SIDEKICK</span></div><div class="dn-turn__reason">tool_continuation</div><div class="dn-turn__meta">Inkling-2-Small · final summary</div></div>
+          </div>
+          <div class="dn-legend"><span><i class="dn-dot dn-dot--lead"></i>Lead: Gemini 4 Neon ($3/$15)</span><span><i class="dn-dot dn-dot--side"></i>Sidekick: Inkling-2-Small ($0.15/$0.50)</span></div>
+        </div>
+
+        <div class="dn-panel" role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden>
+          <div class="dn-panel__top">
+            <div>
+              <h3>Iceberg replenishment priority, STP &amp; cascading stop-limit orders</h3>
+              <p>Complex matching-engine mechanics in <code>matcher.py</code> — both arms passed public + hidden tests (<code>exit 0</code>).</p>
+            </div>
+            <span class="dn-delta-pill">10.7× cheaper · 1.9× faster</span>
+          </div>
+          <div class="dn-bars">
+            <div class="dn-bar-card">
+              <div class="dn-bar-card__lbl">Total task cost (USD)</div>
+              <div class="dn-bar-row"><span>Deneb</span><div class="dn-track"><div class="dn-fill dn-fill--deneb" style="width:9.3%"></div></div><span class="n">$0.0302</span></div>
+              <div class="dn-bar-row"><span>Neon solo</span><div class="dn-track"><div class="dn-fill dn-fill--solo" style="width:100%"></div></div><span class="n">$0.3238</span></div>
+            </div>
+            <div class="dn-bar-card">
+              <div class="dn-bar-card__lbl">Wall-clock latency (seconds)</div>
+              <div class="dn-bar-row"><span>Deneb</span><div class="dn-track"><div class="dn-fill dn-fill--deneb" style="width:51.5%"></div></div><span class="n">74.0 s</span></div>
+              <div class="dn-bar-row"><span>Neon solo</span><div class="dn-track"><div class="dn-fill dn-fill--solo" style="width:100%"></div></div><span class="n">143.6 s</span></div>
+            </div>
+          </div>
+          <p class="dn-trace-lbl">Deneb routing trace · 8 turns · 114,685 / 143,322 prompt tokens cached (80.0%)</p>
+          <div class="dn-trace">
+            <div class="dn-turn dn-turn--lead"><div class="dn-turn__head"><span>T1</span><span class="dn-role-lead">LEAD</span></div><div class="dn-turn__reason">boundary_lead</div><div class="dn-turn__meta">Gemini 4 Neon · Plan</div></div>
+            <div class="dn-turn dn-turn--lead"><div class="dn-turn__head"><span>T2</span><span class="dn-role-lead">LEAD</span></div><div class="dn-turn__reason">stumble_escalation</div><div class="dn-turn__meta">Gemini 4 Neon · Diagnose</div></div>
+            <div class="dn-turn dn-turn--side"><div class="dn-turn__head"><span>T3–T8</span><span class="dn-role-side">SIDEKICK × 6</span></div><div class="dn-turn__reason">tool_continuation</div><div class="dn-turn__meta">Inkling-2-Small · 6 fast tool turns, 80% cache hit</div></div>
+          </div>
+          <div class="dn-legend"><span><i class="dn-dot dn-dot--lead"></i>Lead: 2 turns</span><span><i class="dn-dot dn-dot--side"></i>Sidekick: 6 turns (75% Sidekick share)</span></div>
+        </div>
+
+        <div class="dn-panel" role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden>
+          <div class="dn-panel__top">
+            <div>
+              <h3>Rolling notional velocity circuit breaker &amp; atomic cancel-on-disconnect</h3>
+              <p>Pre-trade risk checks + WAL-replayed session cancellation in <code>api.py</code> — both arms passed public + hidden tests (<code>exit 0</code>).</p>
+            </div>
+            <span class="dn-delta-pill">3.8× cheaper · 3.0× faster</span>
+          </div>
+          <div class="dn-bars">
+            <div class="dn-bar-card">
+              <div class="dn-bar-card__lbl">Total task cost (USD)</div>
+              <div class="dn-bar-row"><span>Deneb</span><div class="dn-track"><div class="dn-fill dn-fill--deneb" style="width:26.0%"></div></div><span class="n">$0.0445</span></div>
+              <div class="dn-bar-row"><span>Neon solo</span><div class="dn-track"><div class="dn-fill dn-fill--solo" style="width:100%"></div></div><span class="n">$0.1713</span></div>
+            </div>
+            <div class="dn-bar-card">
+              <div class="dn-bar-card__lbl">Wall-clock latency (seconds)</div>
+              <div class="dn-bar-row"><span>Deneb</span><div class="dn-track"><div class="dn-fill dn-fill--deneb" style="width:33.6%"></div></div><span class="n">30.0 s</span></div>
+              <div class="dn-bar-row"><span>Neon solo</span><div class="dn-track"><div class="dn-fill dn-fill--solo" style="width:100%"></div></div><span class="n">89.3 s</span></div>
+            </div>
+          </div>
+          <p class="dn-trace-lbl">Deneb routing trace · 5 turns · 38,106 / 67,464 prompt tokens cached (56.5%)</p>
+          <div class="dn-trace">
+            <div class="dn-turn dn-turn--lead"><div class="dn-turn__head"><span>T1</span><span class="dn-role-lead">LEAD</span></div><div class="dn-turn__reason">boundary_lead</div><div class="dn-turn__meta">Gemini 4 Neon · Plan</div></div>
+            <div class="dn-turn dn-turn--lead"><div class="dn-turn__head"><span>T2</span><span class="dn-role-lead">LEAD</span></div><div class="dn-turn__reason">stumble_escalation</div><div class="dn-turn__meta">Gemini 4 Neon · Diagnose</div></div>
+            <div class="dn-turn dn-turn--side"><div class="dn-turn__head"><span>T3–T5</span><span class="dn-role-side">SIDEKICK × 3</span></div><div class="dn-turn__reason">tool_continuation</div><div class="dn-turn__meta">Inkling-2-Small · Implement &amp; pass tests</div></div>
+          </div>
+          <div class="dn-legend"><span><i class="dn-dot dn-dot--lead"></i>Lead: 2 turns</span><span><i class="dn-dot dn-dot--side"></i>Sidekick: 3 turns (60% Sidekick share)</span></div>
+        </div>
+      </div>
+
+      <h2>Full metrics comparison</h2>
+      <div class="rate-table rate-table--light rate-table--catalog" role="table" aria-label="Deneb vs Gemini 4 Neon long-context metrics">
+        <div class="rate-table__row rate-table__row--head" role="row"><span role="columnheader">#</span><span role="columnheader">Metric</span><span role="columnheader">Notes</span><span role="columnheader">Gemini 4 Neon</span><span role="columnheader">Deneb (Balanced)</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">01</span><span role="cell">Pass Rate</span><span role="cell">Public + held-out hidden Docker suites</span><span role="cell" class="n">3/3 (100%)</span><span role="cell" class="n">3/3 (100%)</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">02</span><span role="cell">Total OpenRouter Cost</span><span role="cell">88.3% cheaper (8.55× lower)</span><span role="cell" class="n">$0.8625</span><span role="cell" class="n">$0.1009</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">03</span><span role="cell">Cost per Passing Task</span><span role="cell">Real billed upstream usage</span><span role="cell" class="n">$0.2875</span><span role="cell" class="n">$0.0336</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">04</span><span role="cell">Median Task Latency</span><span role="cell">4.79× faster end-to-end</span><span role="cell" class="n">143.6 s</span><span role="cell" class="n">30.0 s</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">05</span><span role="cell">Total Wall Time (3 tasks)</span><span role="cell">3.39× faster across all 19 turns</span><span role="cell" class="n">440.2 s</span><span role="cell" class="n">130.0 s</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">06</span><span role="cell">Prompt Cache Hit Rate</span><span role="cell">226,046 / 310,725 tokens on Deneb</span><span role="cell" class="n">78.1%</span><span role="cell" class="n">72.7%</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">07</span><span role="cell">Lead / Sidekick Split</span><span role="cell">Comfortably above 44% break-even</span><span role="cell" class="n">19 / 0 (0%)</span><span role="cell" class="n">6 / 13 (68.4%)</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">08</span><span role="cell">Completion Tokens</span><span role="cell">Sidekick avoids Lead output bloat</span><span role="cell" class="n">43,485</span><span role="cell" class="n">21,861</span></div>
+      </div>
+
+      <h2>Why the relay worked so cleanly here</h2>
+      <p><strong>1. The Lead did the architecture, not the typing.</strong> On every task, <code>boundary_lead</code> sent Turn 1 to Gemini 4 Neon to read the 8,100-token Helios spec and plan the cross-file fix, and <code>stumble_escalation</code> kept Turn 2 on Gemini 4 Neon when the first test run failed. Once the fix was clear, turns 3 through 8 stayed on <code>Inkling-2-Small</code> at <code>low</code> reasoning effort—cutting total completion tokens in half (21.8k vs. 43.5k) and slashing median task time from 143.6 s to <strong>30.0 s</strong>.</p>
+      <p><strong>2. Our P0 router fixes prevented false escalations.</strong> Because <code>models.py</code> literally contains <code>raise TypeError(...)</code>, an older regex router would have falsely escalated every <code>read_file</code> call back to the Lead. Mapping <code>tool_call_id</code> to read-only tool names kept all 13 mechanical tool turns cleanly on the Sidekick.</p>
+      <p><strong>3. Prompt caching stayed hot across the relay.</strong> Deneb achieved a <strong>72.7% cache hit rate</strong> (226,046 cached tokens out of 310,725 prompt tokens), peaking at <strong>80.0%</strong> on the 8-turn OrderBook task. And because 68.4% of turns ran on the 20×–30× cheaper Sidekick, Deneb stayed wildly profitable relative to its $1.75 / $8.55 list tier price.</p>
+
+      <div class="callout">
+        <span class="callout__dots" aria-hidden="true"><i></i><i></i></span>
+        <p><strong>Honest scope &amp; raw data:</strong> Three multi-file tasks is a focused pilot, not SWE-bench Verified. Every per-turn record, tool call, latency, cache count, and cost is published in <a class="link" href="benchmark-data/results_deneb_longctx.json">results_deneb_longctx.json</a>, alongside the full <a class="link" href="benchmark-data/long_context/run.py">Docker harness</a> and <a class="link" href="benchmark.html#long-context">benchmark page</a>.</p>
+      </div>
+    </div>
+
+    <div class="post__end">
+      <div class="post__cta">
+        <p>Run <code>albireo/deneb</code> (Gemini 4 Neon + Inkling-2-Small) in Claude Code, Cursor, or Codex CLI.</p>
+        <a class="btn btn--primary" href="account.html">Open Account</a>
+      </div>
+    </div>
+  </article>
+</main>
+<!--CLOSE h="Frontier planning, Sidekick speed" p="Start free with your OpenRouter key, or run albireo/deneb on the Balanced dial."-->
+{{FOOTER}}
+<script>
+(() => {
+  const tabs = Array.from(document.querySelectorAll('#dn-explorer [role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('#dn-explorer [role="tabpanel"]'));
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+      panels.forEach((p) => { p.hidden = p.id !== tab.getAttribute('aria-controls'); });
+    });
+  });
+})();
+</script>
+</body>
+</html>
