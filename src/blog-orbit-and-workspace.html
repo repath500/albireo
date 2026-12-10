@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Introducing Albireo Orbit and Albireo Workspace · Albireo blog</title>
+<meta name="description" content="Two new ways to run Albireo pairs in the cloud. Workspace is a coding agent in your browser, included with Pro and Ultra. Orbit is a 24/7 general agent on its own VM, a separate $30 subscription.">
+<meta property="og:title" content="Introducing Albireo Orbit and Albireo Workspace">
+<meta property="og:description" content="Workspace is a cloud coding agent, included with Pro and Ultra. Orbit is a 24/7 general agent on its own VM, a separate $30 subscription. Why we built both, and the specs.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="is-article">
+{{NAV}}
+<main id="top">
+  <article class="post">
+    <header class="post__head wrap">
+      <a class="post__back link" href="blog.html">All notes</a>
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>product · 10 Dec 2026 · 8 min read</p>
+      <h1>Introducing Albireo Orbit and Albireo Workspace</h1>
+      <p class="post__dek">Two ways to run Albireo pairs in the cloud. One writes code with you. The other keeps working when you close the tab.</p>
+      <p class="post__by"><img src="img/albireo-mark.svg" alt="" width="20" height="20">The Albireo team</p>
+    </header>
+    <figure class="post__cover wrap"><img src="img/orbit-station.jpg" alt="Engraving of a domed night-sky study with a brass orrery and chronometer beneath the gold and blue double star Albireo" fetchpriority="high"></figure>
+    <div class="post__body">
+<p>Until now, Albireo has been a base URL. You pointed Claude Code, Codex CLI or Cursor at it, and every request ran on a pair: a strong Lead that plans and reviews, and a fast Sidekick that does the reading and editing. That works well if you already live in a terminal. Many people asked for the same pairs without setting anything up, and for agents that keep running when their laptop is closed. So we built two products, and we kept them separate on purpose.</p>
+
+<h2>The short version</h2>
+<div class="bm-table-wrap"><table class="bm-table post-table">
+  <thead><tr><th scope="col"></th><th scope="col">Albireo Workspace</th><th scope="col">Albireo Orbit</th></tr></thead>
+  <tbody>
+    <tr><th scope="row">What it is</th><td>A coding agent in your browser</td><td>A general agent on its own VM, running 24/7</td></tr>
+    <tr><th scope="row">Best for</th><td>Building and changing code with you watching</td><td>Research, crons, inbox and chat-app work that runs unattended</td></tr>
+    <tr><th scope="row">Runs</th><td>While you work in a session</td><td>All the time, including on a schedule</td></tr>
+    <tr><th scope="row">Agent</th><td>Albireo's own Lead + Sidekick loop</td><td>The harness you pick: OpenClaw, Hermes, Goose, OpenCode, Pi, fx or our native agent</td></tr>
+    <tr><th scope="row">Where your data lives</th><td>Your sessions and files are kept in your Albireo account</td><td>On your VM. Chats, memory and tool keys never reach our servers</td></tr>
+    <tr><th scope="row">Price</th><td>Included with Pro (€35/mo) and Ultra (€75/mo)</td><td>Its own subscription: $30/mo, no Albireo plan needed</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Albireo Workspace: why we built it</h2>
+<p>Most of what a coding agent does is cheap work: listing files, reading them, making small edits, reading the result. A frontier model is good at the hard 10% of a task and overpriced for the other 90%. Fusion exists to split that work. But in a terminal tool you only see the split in your bill afterwards.</p>
+<p>Workspace puts the split on screen. You describe a change, pick a pair and a reasoning level, and watch each step: which model took it, which files it read and touched, and what it cost. The Sidekick handles the reads and edits. The Lead plans, steps in when something goes wrong, and reviews. The Metrics tab shows cost, cache hits and how much of the session ran on the Sidekick.</p>
+<p>We include it with Pro and Ultra because it runs on the same usage those plans already pay for. A Workspace session uses your monthly allowance (€100 on Pro, €300 on Ultra) at the same per-token rates as the API. There is no separate seat price and no second meter.</p>
+<figure class="pull"><blockquote>Workspace is Albireo with a window on it. Same pairs, same rates, and you can see every step and what it cost.</blockquote></figure>
+
+<h2>Albireo Orbit: why we built it</h2>
+<p>The second request was different. People wanted an agent that keeps going after the tab closes. It reads the news at 7am and sends a summary to Telegram. It watches a competitor's pricing page. It drafts replies in Slack. It remembers what you told it last week. The open-source harnesses that do this, like OpenClaw and Hermes, are very good. They also need a machine that is always on, a pile of API keys and a weekend of setup.</p>
+<p>Orbit is that machine, set up for you. You get a dedicated VM with the harness of your choice installed, wired to Albireo pairs, with web search and a browser already in place. You chat with it in a clean web app or from Telegram, Slack and Discord. You give it cron jobs, and it runs them.</p>
+<p>Two decisions shaped Orbit more than any others.</p>
+<p><strong>Your data stays on your VM.</strong> A general agent sees more of your life than a coding agent does: your inbox, your notes, your accounts. So Orbit's chat history, memory files, browser cookies and third-party keys live only on the VM's encrypted disk. Our servers create the VM, connect you to it and count model usage. The connection between your browser and the VM passes messages through without storing them.</p>
+<p><strong>It is a separate subscription.</strong> Orbit pays for a whole machine that runs all day, which a coding plan does not. Many of the people who want an always-on assistant will never open a code editor, and they should not have to buy a coding plan to get one. Orbit is $30 a month on its own. If you already have Albireo credits or a plan, your VM can draw on the same balance once its own allowance runs out.</p>
+
+<h2>Why not one product?</h2>
+<p>We tried to sketch it as one product, and every version got worse. A coding agent wants short, intense sessions you watch closely. An always-on assistant wants a persistent machine, memory and scheduling, and runs while you are away. They need different storage, different pricing and different promises about privacy. Combining them would have made Workspace more expensive for coders and Orbit less private for everyone else.</p>
+<p>They do share the core: Fusion pairs, cache-aware routing and the same per-call cost reporting. A Workspace session and an Orbit cron both show what they cost, how much came from cache, and what one model alone would have cost.</p>
+
+<h2>Tech specs: Workspace</h2>
+<div class="bm-table-wrap"><table class="bm-table post-table">
+  <tbody>
+    <tr><th scope="row">Access</th><td>In the browser at <a class="link" href="app.html">/app</a>, on desktop and phone</td></tr>
+    <tr><th scope="row">Plans</th><td>Pro: mira, altair and vega · Ultra: adds deneb · rigel and sirius from credits</td></tr>
+    <tr><th scope="row">Agent loop</th><td>Lead + Sidekick with separate contexts, up to 16 tool-calling turns per message, reasoning level low, medium or high</td></tr>
+    <tr><th scope="row">Tools</th><td>List, read, write, edit, delete and search files in the session's sandbox</td></tr>
+    <tr><th scope="row">Start from</th><td>A starter template, or a GitHub repo (up to 80 files; private repos once GitHub is connected)</td></tr>
+    <tr><th scope="row">Panels</th><td>Files with an editor, Changes (diff), Preview and Metrics</td></tr>
+    <tr><th scope="row">Telemetry</th><td>Per-turn model, latency and cost; input, cached and output tokens; savings against the Lead alone</td></tr>
+    <tr><th scope="row">Secrets</th><td>GitHub tokens, VM credentials and model keys stored AES-GCM encrypted</td></tr>
+    <tr><th scope="row">Next</th><td>Running commands and tests inside the sandbox, opening pull requests, and running sessions on your own VM (including Orbit)</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Tech specs: Orbit</h2>
+<div class="bm-table-wrap"><table class="bm-table post-table">
+  <tbody>
+    <tr><th scope="row">Machine</th><td>Dedicated VM: 2 vCPU, 4 GB RAM, 40 GB encrypted NVMe, EU or US region</td></tr>
+    <tr><th scope="row">Harnesses</th><td>OpenClaw, Hermes, Goose, OpenCode, Pi, fx, or Orbit's native agent</td></tr>
+    <tr><th scope="row">Models</th><td>Unlimited mira, plus $15 a month across the higher pairs and sky. Your own API keys at 0% markup, and your Claude or ChatGPT plan</td></tr>
+    <tr><th scope="row">Tools</th><td>Exa search and crawl (1,000 a month), a local Chromium browser, shell and files inside the VM, sub-agents</td></tr>
+    <tr><th scope="row">Scheduling</th><td>Cron jobs and a heartbeat that checks in and stays quiet when there is nothing to do</td></tr>
+    <tr><th scope="row">Channels</th><td>Orbit web chat, Telegram, Slack and Discord</td></tr>
+    <tr><th scope="row">Supervisor</th><td><code>orbitd</code>, a small Go daemon on the VM: threads, crons, skills, files, a secrets vault and the harness adapters</td></tr>
+    <tr><th scope="row">Storage</th><td>Threads and full event logs in SQLite on the VM. Keys in an encrypted vault on the VM</td></tr>
+    <tr><th scope="row">Connection</th><td>Outbound, encrypted tunnel from the VM. Our relay passes messages through and stores none</td></tr>
+    <tr><th scope="row">On our servers</th><td>Your account, VM metadata and usage counters. No chats, memory or tool keys</td></tr>
+    <tr><th scope="row">Add-ons</th><td>+8 GB RAM for $15 a month, a second VM for $25 a month, prepaid credits from $5</td></tr>
+  </tbody>
+</table></div>
+
+<h2>Already running Hermes or OpenClaw?</h2>
+<p>You don't need Orbit to use our pairs in an agent you already run. Paste an Albireo API key into Hermes, OpenClaw, Goose or OpenCode and set the model to a pair, such as <code>albireo/mira</code>. Usage comes out of the plan you already have, including the free tier. The <a class="link" href="orbit.html#connect">setup snippets</a> are on the Orbit page.</p>
+
+<div class="callout"><span class="callout__dots" aria-hidden="true"><i></i><i></i></span><p>Workspace is live today for Pro and Ultra. Orbit opens in waves, starting with the waitlist. Join it from the <a class="link" href="orbit-setup.html">Orbit setup page</a>.</p></div></div>
+    <aside class="post__end">
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>keep reading</p>
+      <div class="post-list"><a class="post-row" href="blog-fusion.html"><span class="post-row__meta">fusion · 7 Dec 2026</span><b>Why Albireo runs every coding request on two models</b><span class="post-row__go" aria-hidden="true">→</span></a><a class="post-row" href="blog-your-usage.html"><span class="post-row__meta">product · 7 Dec 2026</span><b>Use the plans and keys you already pay for</b><span class="post-row__go" aria-hidden="true">→</span></a></div>
+      <div class="post__cta"><p>Open the Workspace with Pro or Ultra, or get a 24/7 agent of your own with Orbit.</p><a class="btn btn--primary" href="orbit.html">Meet Orbit<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
+    </aside>
+  </article>
+</main>
+<!--CLOSE h="Two ways to run a pair in the cloud" p="Workspace is included with Pro and Ultra. Orbit is $30 a month, with its own 24/7 VM."-->
+{{FOOTER}}
+</body>
+</html>
