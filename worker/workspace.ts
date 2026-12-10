@@ -3,7 +3,15 @@ import { EFFORTS, PAIRS, SKY_CATALOG } from "./catalog";
 import { decideRoute, decryptSecret, type GatewayEnv, resolvePairForUser, sidekickFailure } from "./gateway";
 
 const PAID_PLANS = new Set(["starter", "pro", "ultra"]);
-const MAX_AGENT_TURNS = 16;
+// No cap on turns: a run continues until the agent finishes, the user presses Stop or the
+// client disconnects. Runs on the platform key are bounded by the plan's monthly allowance.
+/** Monthly Workspace usage included with each plan, in EUR (pricing page: Pro €100, Ultra €300). */
+const PLAN_ALLOWANCE_EUR: Record<string, number> = { starter: 15, pro: 100, ultra: 300 };
+/** Identical consecutive tool-call turns before a run is treated as stuck. */
+const STUCK_REPEATS = 4;
+/** Approximate context budget in characters before older tool output is trimmed (~150k tokens). */
+const CONTEXT_CHAR_BUDGET = 600_000;
+const KEEP_RECENT_MESSAGES = 16;
 
 const json = (data: unknown, status = 200) =>
   new Response(JSON.stringify(data), {
@@ -338,7 +346,7 @@ function estimateCostUsd(modelId: string, promptTok: number, compTok: number): n
   return (promptTok * found.inputUsd + compTok * found.outputUsd) / 1_000_000;
 }
 
-async function resolveUserOpenRouterKey(env: GatewayEnv, userId: string, isFreePair: boolean): Promise<{ key: string | null; error?: string; status?: number }> {
+async function resolveUserOpenRouterKey(env: GatewayEnv, userId: string, isFreePair: boolean): Promise<{ key: string | null; error?: string; status?: number; platform?: boolean; plan?: string }> {
   const pkRow = await env.DB.prepare(
     `SELECT ciphertext, iv FROM provider_key WHERE userId = ? AND provider = 'openrouter'`,
   ).bind(userId).first<{ ciphertext: string; iv: string }>();
@@ -352,7 +360,7 @@ async function resolveUserOpenRouterKey(env: GatewayEnv, userId: string, isFreeP
   const planRow = await env.DB.prepare(`SELECT plan FROM user_plan WHERE userId = ?`).bind(userId).first<{ plan: string }>();
   const hasPaidPlan = PAID_PLANS.has(planRow?.plan || "free");
   if (isFreePair || hasPaidPlan || env.ALLOW_PLATFORM_KEY_PAID === "1") {
-    if (env.OPENROUTER_API_KEY) return { key: env.OPENROUTER_API_KEY };
+    if (env.OPENROUTER_API_KEY) return { key: env.OPENROUTER_API_KEY, platform: true, plan: planRow?.plan || "free" };
     return { key: null, error: "Platform OpenRouter key is not configured. Save your own key on /account.html.", status: 503 };
   }
   return {
@@ -360,6 +368,31 @@ async function resolveUserOpenRouterKey(env: GatewayEnv, userId: string, isFreeP
     error: "This pair requires a paid tier or your own OpenRouter key saved at /account.html. You can also switch to albireo/free.",
     status: 402,
   };
+}
+
+/** Upstream spend this calendar month (UTC) across the user's workspace and API usage, in USD. */
+async function monthSpendUsd(env: GatewayEnv, userId: string): Promise<number> {
+  const d = new Date();
+  const monthStart = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
+  const row = await env.DB.prepare(`SELECT COALESCE(SUM(costUsd), 0) AS spent FROM usage_log WHERE userId = ? AND createdAt >= ?`)
+    .bind(userId, monthStart).first<{ spent: number }>();
+  return Number(row?.spent || 0);
+}
+
+/** Replace the oldest tool outputs with a stub once the conversation outgrows the context budget. */
+export function trimOldToolOutput(messages: Array<Record<string, unknown>>, budget = CONTEXT_CHAR_BUDGET, keepRecent = KEEP_RECENT_MESSAGES): number {
+  const size = () => messages.reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : 0) + (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 0);
+  let total = size();
+  let trimmed = 0;
+  const stub = "[older tool output trimmed to save context; call the tool again if you need it]";
+  for (let i = 0; i < messages.length - keepRecent && total > budget; i++) {
+    const m = messages[i];
+    if (m.role !== "tool" || typeof m.content !== "string" || m.content === stub) continue;
+    total -= m.content.length - stub.length;
+    m.content = stub;
+    trimmed++;
+  }
+  return trimmed;
 }
 
 /* ---------- Main Workspace Router ---------- */
@@ -577,6 +610,8 @@ export async function handleWorkspace(
     const keyRes = await resolveUserOpenRouterKey(env, userId, isFreePair);
     if (!keyRes.key) return json({ error: "no_key", message: keyRes.error }, keyRes.status || 402);
     const openRouterKey = keyRes.key;
+    const allowanceEur = keyRes.platform && !isFreePair ? PLAN_ALLOWANCE_EUR[keyRes.plan || ""] : undefined;
+    const eurUsd = Number(env.EUR_USD) || 1.16;
 
     const wantsStream = (req.headers.get("accept") || "").includes("application/x-ndjson");
     let aborted = false;
@@ -637,8 +672,17 @@ export async function handleWorkspace(
 
       let finalError: string | null = null;
       let finished = false;
+      let stopNote: string | null = null;
+      let spentUsd = allowanceEur !== undefined ? await monthSpendUsd(env, userId) : 0;
+      let lastCallsSig = "";
+      let repeats = 0;
 
-      for (let step = 0; step < MAX_AGENT_TURNS && !aborted; step++) {
+      for (let step = 0; !aborted; step++) {
+        if (allowanceEur !== undefined && spentUsd >= allowanceEur * eurUsd) {
+          stopNote = `Paused: this month's €${allowanceEur} Workspace allowance is used up. Save your own OpenRouter key on the account page, or add credits, to keep going.`;
+          break;
+        }
+        trimOldToolOutput(llmMessages);
         const decision = decideRoute(llmMessages, pair, activeEffort as "low" | "medium" | "high");
         let chosenRole = decision.role;
         let chosenModel = decision.model;
@@ -691,6 +735,7 @@ export async function handleWorkspace(
         const completionTokens = Number(usage.completion_tokens || 0);
         const cachedTokens = Number((usage.prompt_tokens_details as Record<string, unknown> | undefined)?.cached_tokens || 0);
         const costUsd = typeof usage.cost === "number" ? usage.cost : estimateCostUsd(chosenModel, promptTokens, completionTokens);
+        spentUsd += costUsd;
         const turnMeta = { turnCounted: true, promptTokens, completionTokens, cachedTokens, costUsd, latencyMs: attempt.ms };
 
         ctx.waitUntil(
@@ -712,6 +757,13 @@ export async function handleWorkspace(
           break;
         }
 
+        const callsSig = JSON.stringify(toolCalls.map((tc) => (tc.function as Record<string, unknown> | undefined) || {}));
+        repeats = callsSig === lastCallsSig ? repeats + 1 : 1;
+        lastCallsSig = callsSig;
+        if (repeats >= STUCK_REPEATS) {
+          stopNote = `Stopped: the agent made the same tool calls ${STUCK_REPEATS} times in a row without progress. Send a hint or “continue” to try again.`;
+          break;
+        }
         llmMessages.push({ role: "assistant", content: assistantText || null, tool_calls: toolCalls });
         let metaPending: Record<string, unknown> | null = turnMeta;
         if (assistantText) {
@@ -823,8 +875,8 @@ export async function handleWorkspace(
         }
       }
 
-      if (!finished && !finalError && !aborted) {
-        const note = await insertMsg("assistant", "lead", pair.lead, "turn_budget", `Paused after ${MAX_AGENT_TURNS} model turns. Send “continue” to keep going.`, null);
+      if (!finished && !finalError && stopNote) {
+        const note = await insertMsg("assistant", "lead", pair.lead, "paused", stopNote, null);
         await emit({ type: "message", message: note });
       }
       if (finalError) {

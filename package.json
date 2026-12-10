@@ -6,7 +6,7 @@
   "scripts": {
     "build:site": "python3 build.py",
     "typecheck": "tsc --noEmit",
-    "test": "esbuild worker/gateway.test.ts worker/telemetry.test.ts worker/usage-api.test.ts worker/orbit/orbit.test.ts --bundle --platform=node --format=esm --external:node:sqlite --outdir=.test-dist --out-extension:.js=.mjs --log-level=warning && node --test --no-warnings .test-dist/*.test.mjs .test-dist/orbit/*.test.mjs",
+    "test": "esbuild worker/gateway.test.ts worker/workspace.test.ts worker/telemetry.test.ts worker/usage-api.test.ts worker/orbit/orbit.test.ts --bundle --platform=node --format=esm --external:node:sqlite --outdir=.test-dist --out-extension:.js=.mjs --log-level=warning && node --test --no-warnings .test-dist/*.test.mjs .test-dist/orbit/*.test.mjs",
     "test:worker": "npm test"
   },
   "devDependencies": {

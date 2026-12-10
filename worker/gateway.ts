@@ -8,6 +8,7 @@ import { chargeOrbitUsage, incrementOrbitMira, orbitSpendableBalance } from "./o
 import { isMiraPair } from "./orbit/types";
 
 export interface GatewayEnv {
+  EUR_USD?: string;
   DB: D1Database;
   ENCRYPTION_KEY: string;
   BETTER_AUTH_URL: string;
