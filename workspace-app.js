@@ -312,8 +312,10 @@ function setView(mode) {
     rightEl.classList.add('is-collapsed');
     renderTasks();
     homePromptEl?.focus();
-  } else {
+  } else if (!isMobile()) {
     rightEl.classList.remove('is-collapsed');
+  } else {
+    rightEl.classList.add('is-collapsed');
   }
 }
 
@@ -337,10 +339,42 @@ $('[data-ws-toggle-side]')?.addEventListener('click', (e) => {
   e.currentTarget.classList.toggle('is-on', !collapsed);
 });
 document.querySelectorAll('[data-ws-toggle-right]').forEach((b) => {
-  b.addEventListener('click', () => rightEl.classList.toggle('is-collapsed'));
+  b.addEventListener('click', () => {
+    rightEl.classList.toggle('is-collapsed');
+    if (isMobile()) setDrawer(false);
+  });
+});
+$('[data-ws-close-right]')?.addEventListener('click', () => rightEl.classList.add('is-collapsed'));
+document.querySelectorAll('[data-ws-go-home], [data-ws-new]').forEach((b) => {
+  b.addEventListener('click', () => setDrawer(false));
 });
 document.querySelectorAll('[data-ws-go-home]').forEach((b) => {
   b.addEventListener('click', () => setView('home'));
+});
+
+// Phone layout: the sessions list is an off-canvas drawer and the inspector a full-screen sheet.
+
+const mobileMq = window.matchMedia('(max-width: 1023px)');
+function isMobile() { return window.matchMedia('(max-width: 1023px)').matches; }
+function setDrawer(open) {
+  const scrimEl = $('[data-ws-scrim]');
+  const menuBtn = $('[data-ws-menu]');
+  const on = open && isMobile();
+  sideEl.classList.toggle('is-open', on);
+  if (scrimEl) scrimEl.hidden = !on;
+  menuBtn?.setAttribute('aria-expanded', String(on));
+  document.body.classList.toggle('ide-lock', on);
+}
+$('[data-ws-menu]')?.addEventListener('click', () => setDrawer(!sideEl.classList.contains('is-open')));
+$('[data-ws-scrim]')?.addEventListener('click', () => setDrawer(false));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !isMobile()) return;
+  if (sideEl.classList.contains('is-open')) setDrawer(false);
+  else if (!rightEl.classList.contains('is-collapsed')) rightEl.classList.add('is-collapsed');
+});
+mobileMq.addEventListener('change', (e) => {
+  if (!e.matches) setDrawer(false);
+  else if (!homeEl.hidden) rightEl.classList.add('is-collapsed');
 });
 
 function renderTasks() {
@@ -644,6 +678,7 @@ function renderPreview() {
 }
 
 async function selectTask(taskId) {
+  setDrawer(false);
   const r = await api(`/api/workspace/tasks/${taskId}`);
   if (!r.ok || !r.data) return;
   state.activeTask = r.data.task;
