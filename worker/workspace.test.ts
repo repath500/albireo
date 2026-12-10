@@ -166,7 +166,7 @@ test("buildLlmRequest sends reasoning effort, streaming, usage and Sidekick poli
 
   const inkling = buildLlmRequest({ role: "sidekick", model: "thinkingmachines/inkling-2-mini", requestedEffort: "medium", system: "S", tools: [], messages: [{ role: "user", content: "x" }] });
   assert.equal(inkling.idleTimeoutMs, 60_000);
-  assert.deepEqual((inkling.body.provider as Record<string, unknown>).order, ["primeintellect", "deepinfra"]);
+  assert.deepEqual(inkling.body.provider, { sort: "throughput", allow_fallbacks: true });
 
   const qwen = buildLlmRequest({ role: "sidekick", model: "qwen/qwen4-35b-a3b", requestedEffort: "medium", system: "S", tools: [], messages: [{ role: "user", content: "x" }] });
   assert.deepEqual((qwen.body.provider as Record<string, unknown>).ignore, ["morph", "akashml"]);
