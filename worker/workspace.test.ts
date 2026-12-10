@@ -1366,7 +1366,7 @@ test("routes: a chat session creates zero files and no runtime, runs with auto w
   assert.equal((await call(env, "POST", `/api/workspace/tasks/${id}/exec`, { command: "ls" })).status, 409);
 
   const code = (await (await call(env, "POST", "/api/workspace/tasks", { template: "blank" })).json()) as { task: Record<string, unknown> };
-  assert.deepEqual([code.task.mode, code.task.webSearch], ["code", "auto"], "existing behaviour defaults to code");
+  assert.deepEqual([code.task.mode, code.task.webSearch, code.task.pair], ["code", "auto", "albireo/mira"], "existing behaviour defaults to code + mira");
 
   const hosts: string[] = [];
   const bodies: Array<Record<string, unknown>> = [];
@@ -1374,11 +1374,22 @@ test("routes: a chat session creates zero files and no runtime, runs with auto w
   globalThis.fetch = (async (u: string | URL | Request, init?: RequestInit) => {
     const url = String(u);
     hosts.push(new URL(url).hostname);
-    if (url.includes("duckduckgo")) {
-      return new Response(`<div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fblog.cloudflare.com%2Fworkers%2F">Workers update</a><a class="result__snippet">New things.</a></div>`, { headers: { "content-type": "text/html" } });
-    }
-    bodies.push(JSON.parse(String(init?.body)));
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    bodies.push(body);
     const usage = '"usage":{"prompt_tokens":800,"completion_tokens":40,"prompt_tokens_details":{"cached_tokens":400}}';
+    // Built-in OpenRouter web search call routed through our Fusion Sidekick (`plugins: [{ id: "web" }]`).
+    if (Array.isArray(body.plugins) && (body.plugins[0] as Record<string, unknown>)?.id === "web") {
+      return new Response(JSON.stringify({
+        choices: [{
+          message: {
+            content: "Cloudflare Workers shipped new features.",
+            annotations: [{ type: "url_citation", url_citation: { url: "https://blog.cloudflare.com/workers/", title: "Workers update", content: "New things." } }],
+          },
+          finish_reason: "stop",
+        }],
+        usage: { prompt_tokens: 120, completion_tokens: 30 },
+      }), { headers: { "content-type": "application/json" } });
+    }
     if (bodies.length === 1) {
       return sseResponse([`data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"s1","function":{"name":"web_search","arguments":${JSON.stringify(JSON.stringify({ query: "cloudflare workers news" }))}}}]},"finish_reason":"tool_calls"}],${usage}}\n`]);
     }
@@ -1392,7 +1403,8 @@ test("routes: a chat session creates zero files and no runtime, runs with auto w
     assert.equal(done.runtime.kind, "none");
     assert.ok(events.some((e) => e.type === "runtime"));
     assert.ok(!hosts.some((h) => /e2b|daytona/.test(h)), "no VM provisioned");
-    assert.equal(bodies.length, 2);
+    assert.equal(bodies.length, 3, "turn 1 + OpenRouter built-in web search + turn 2");
+    assert.deepEqual(bodies[1].plugins, [{ id: "web", max_results: 5 }], "web_search uses OpenRouter built-in web plugin via Fusion");
     assert.deepEqual((bodies[0].tools as ToolDef[]).map((t) => t.function.name), ["web_search", "web_fetch"]);
     const last = done.messages[done.messages.length - 1];
     assert.equal(last.kind, "assistant");
@@ -1403,8 +1415,42 @@ test("routes: a chat session creates zero files and no runtime, runs with auto w
 
     const patched = (await (await call(env, "PATCH", `/api/workspace/tasks/${id}`, { webSearch: "off", runtime: "e2b" })).json()) as { task: Record<string, unknown> };
     assert.deepEqual([patched.task.webSearch, patched.task.runtime], ["off", "none"]);
-    const boot = (await (await call(env, "GET", "/api/workspace/bootstrap")).json()) as { tasks: Array<{ id: string; mode: string }> };
+    const boot = (await (await call(env, "GET", "/api/workspace/bootstrap")).json()) as { tasks: Array<{ id: string; mode: string }>; pairs: Array<{ id: string }> };
     assert.equal(boot.tasks.find((t) => t.id === id)?.mode, "chat");
+    assert.equal(boot.pairs[0].id, "albireo/mira", "Mira is the first featured default pair");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("Mira default for free users + OpenRouter built-in web plugin directly on Fusion chat turns", async () => {
+  const env = await wsEnv();
+  // Downgrade u1 to free plan with no BYOK key: Mira must still be allowed on the platform key.
+  await env.DB.prepare(`UPDATE user_plan SET plan = 'free' WHERE userId = 'u1'`).run();
+  const created = await call(env, "POST", "/api/workspace/tasks", { mode: "chat", webSearch: "always", prompt: "Latest TypeScript release?" });
+  assert.equal(created.status, 201);
+  const cj = (await created.json()) as { task: Record<string, unknown> };
+  assert.equal(cj.task.pair, "albireo/mira");
+  const id = String(cj.task.id);
+
+  const bodies: Array<Record<string, unknown>> = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (_u: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    bodies.push(body);
+    return sseResponse([
+      `data: {"choices":[{"delta":{"content":"TypeScript 5.9 is out.","annotations":[{"type":"url_citation","url_citation":{"url":"https://devblogs.microsoft.com/typescript/","title":"TypeScript Blog"}}]},"finish_reason":"stop"}],"usage":{"prompt_tokens":200,"completion_tokens":20}}\n`,
+    ]);
+  }) as typeof fetch;
+  try {
+    const run = await call(env, "POST", `/api/workspace/tasks/${id}/run`, { prompt: "Latest TypeScript release?" }, { accept: "application/x-ndjson" });
+    const events = await readNdjson(run);
+    const done = events.find((e) => e.type === "done")! as Record<string, unknown> & { messages: Array<{ kind: string; metaJson: string }> };
+    assert.equal(done.ok, true);
+    assert.equal(bodies.length, 1, "single grounded Fusion turn with OpenRouter web plugin");
+    assert.deepEqual(bodies[0].plugins, [{ id: "web", max_results: 5 }]);
+    const last = done.messages[done.messages.length - 1];
+    assert.equal(JSON.parse(last.metaJson).sources[0].domain, "devblogs.microsoft.com");
   } finally {
     globalThis.fetch = realFetch;
   }

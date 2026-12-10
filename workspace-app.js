@@ -2029,7 +2029,7 @@ modalForm.addEventListener('submit', async (e) => {
       title: fd.title || '',
       template: fd.template || 'web',
       repo: fd.repo || '',
-      pair: state.pairCtrl?.value || state.homePairCtrl?.value || 'albireo/vega',
+      pair: state.pairCtrl?.value || state.homePairCtrl?.value || 'albireo/mira',
       effort: state.effortCtrl?.value || state.homeEffortCtrl?.value || 'medium',
       runtime: 'auto',
     },
@@ -2164,7 +2164,7 @@ async function launchFromHome(promptText, tplOverride = null) {
     const webSearch = state.homeWebCtrl?.value || 'auto';
     const rc = await api('/api/workspace/tasks', {
       method: 'POST',
-      body: { mode: 'chat', prompt: text, webSearch, pair: state.homePairCtrl?.value || 'albireo/vega', effort: state.homeEffortCtrl?.value || 'medium' },
+      body: { mode: 'chat', prompt: text, webSearch, pair: state.homePairCtrl?.value || 'albireo/mira', effort: state.homeEffortCtrl?.value || 'medium' },
     });
     if (!rc.ok || !rc.data?.task) { homePromptEl.value = text; return; }
     state.tasks.unshift(rc.data.task);
@@ -2174,7 +2174,7 @@ async function launchFromHome(promptText, tplOverride = null) {
   }
   const r = await api('/api/workspace/tasks', {
     method: 'POST',
-    body: { title, template: tpl, pair: state.homePairCtrl?.value || 'albireo/vega', effort: state.homeEffortCtrl?.value || 'medium', subagentPolicy: state.homePolicyCtrl?.value || 'auto', runtime: 'auto' },
+    body: { title, template: tpl, pair: state.homePairCtrl?.value || 'albireo/mira', effort: state.homeEffortCtrl?.value || 'medium', subagentPolicy: state.homePolicyCtrl?.value || 'auto', runtime: 'auto' },
   });
   if (!r.ok || !r.data?.task) { homePromptEl.value = text; return; }
   state.tasks.unshift(r.data.task);
@@ -2319,11 +2319,11 @@ async function boot() {
     const res = await api(taskUrl(), { method: 'PATCH', body });
     if (res.ok) mergeTask(res.data.task);
   };
-  state.pairCtrl = mountSelect($('[data-cselect="pair"]'), pairItems, 'albireo/vega', (v) => patchTask({ pair: v }));
+  state.pairCtrl = mountSelect($('[data-cselect="pair"]'), pairItems, 'albireo/mira', (v) => patchTask({ pair: v }));
   state.effortCtrl = mountSelect($('[data-cselect="effort"]'), EFFORT_OPTIONS, 'medium', (v) => patchTask({ effort: v }));
   state.policyCtrl = mountSelect($('[data-cselect="policy"]'), POLICY_OPTIONS, 'auto', (v) => patchTask({ subagentPolicy: v }));
   state.policyCtrl2 = mountSelect($('[data-cselect="policy2"]'), POLICY_OPTIONS, 'auto', (v) => patchTask({ subagentPolicy: v }));
-  state.homePairCtrl = mountSelect($('[data-cselect="homePair"]'), pairItems, 'albireo/vega');
+  state.homePairCtrl = mountSelect($('[data-cselect="homePair"]'), pairItems, 'albireo/mira');
   state.homeEffortCtrl = mountSelect($('[data-cselect="homeEffort"]'), EFFORT_OPTIONS, 'medium');
   state.homePolicyCtrl = mountSelect($('[data-cselect="homePolicy"]'), POLICY_OPTIONS, 'auto');
   state.webCtrl = mountSelect($('[data-cselect="web"]'), WEB_OPTIONS, 'auto', async (v) => { await patchTask({ webSearch: v }); syncSubtitle(); });

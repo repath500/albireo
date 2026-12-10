@@ -299,7 +299,7 @@ export async function handleWorkspace(
       providers[r.provider] = { last4: r.last4, updatedAt: r.updatedAt };
     }
 
-    const featuredPairs = ["albireo/vega", "albireo/rigel", "albireo/deneb", "albireo/altair", "albireo/mira", "albireo/sirius", "albireo/free"]
+    const featuredPairs = ["albireo/mira", "albireo/vega", "albireo/rigel", "albireo/deneb", "albireo/altair", "albireo/sirius", "albireo/free"]
       .map((id) => id.replace("albireo/", ""))
       .filter((key) => PAIRS[key])
       .map((key) => ({ id: PAIRS[key].id, label: PAIRS[key].label, group: PAIRS[key].group, lead: PAIRS[key].lead, sidekick: PAIRS[key].sidekick }));
@@ -337,7 +337,7 @@ export async function handleWorkspace(
       const prompt = typeof body.prompt === "string" ? body.prompt : "";
       const explicit = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "";
       const title = explicit || (prompt.trim() ? autoTitle(prompt) : CHAT_DEFAULT_TITLE);
-      const pair = String(body.pair || "albireo/vega").trim();
+      const pair = String(body.pair || "albireo/mira").trim();
       const effort = EFFORTS.has(String(body.effort || "medium").toLowerCase()) ? String(body.effort).toLowerCase() : "medium";
       const webSearch = asWebSearch(body.webSearch);
       const spendCap = numOrNull(body.spendCapUsd);
@@ -371,7 +371,7 @@ export async function handleWorkspace(
     }
 
     const title = String(body.title || defaultTitle).trim().slice(0, 80) || defaultTitle;
-    const pair = String(body.pair || "albireo/vega").trim();
+    const pair = String(body.pair || "albireo/mira").trim();
     const effort = EFFORTS.has(String(body.effort || "medium").toLowerCase()) ? String(body.effort).toLowerCase() : "medium";
     const runtime = typeof body.runtime === "string" && RUNTIME_PREFS.has(body.runtime as RuntimePreference) ? body.runtime : "auto";
     const policy = asPolicy(body.subagentPolicy);

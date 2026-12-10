@@ -2,7 +2,7 @@
 // Exa (user `exa` key or env.EXA_API_KEY) → Brave (env.BRAVE_API_KEY) → zero-key DuckDuckGo HTML with
 // a Wikipedia OpenSearch fallback. `web_fetch` reads one public page behind an SSRF guard. Everything
 // takes an injected `fetch`, so it is unit-tested without the network.
-import type { FetchLike, ToolDef } from "./fusion";
+import { buildLlmRequest, callLlm, type FetchLike, type ToolDef } from "./fusion";
 
 export type WebSearchMode = "auto" | "always" | "off";
 export const WEB_SEARCH_MODES = new Set<WebSearchMode>(["auto", "always", "off"]);
@@ -32,7 +32,7 @@ export interface FetchedPage {
   truncated: boolean;
 }
 
-export type SearchBackend = "exa" | "brave" | "duckduckgo" | "wikipedia";
+export type SearchBackend = "openrouter" | "exa" | "brave" | "duckduckgo" | "wikipedia";
 
 export interface SearchClient {
   readonly backend: SearchBackend;
@@ -296,17 +296,67 @@ export async function wikipediaSearch(f: FetchLike, query: string, max: number):
   return titles.map((t, i) => ({ title: `${t} — Wikipedia`, url: String(j[3]?.[i] || ""), snippet: String(j[2]?.[i] || ""), domain: "en.wikipedia.org" }));
 }
 
+/**
+ * Runs OpenRouter's built-in web search plugin (`plugins: [{ id: "web" }]`) through our Fusion
+ * request builder on the pair's Sidekick model, returning structured citations + snippets.
+ */
+export async function openRouterWebSearch(
+  f: FetchLike,
+  apiKey: string,
+  model: string,
+  query: string,
+  max: number,
+  referer?: string,
+): Promise<SearchResult[]> {
+  const plan = buildLlmRequest({
+    role: "sidekick",
+    model,
+    requestedEffort: "low",
+    system: "You are a web search assistant. Search the web for the user's query and return a concise, factual summary with inline citations. Do not invent URLs.",
+    tools: [],
+    messages: [{ role: "user", content: query }],
+    stream: false,
+    webPlugin: { maxResults: max },
+  });
+  delete plan.body.tools;
+  delete plan.body.tool_choice;
+  delete plan.body.parallel_tool_calls;
+  plan.body.max_tokens = 1024;
+  const res = await callLlm(f, apiKey, plan, () => undefined, { referer, title: "Albireo Fusion Web Search" });
+  if (!res.ok) throw new Error(res.error || `OpenRouter web search failed (${res.status})`);
+  const out: SearchResult[] = [];
+  for (const a of res.annotations || []) {
+    out.push({
+      title: a.title || a.domain || a.url,
+      url: a.url,
+      snippet: (a.content || res.text || "").trim().slice(0, 400),
+      domain: a.domain || domainOf(a.url),
+    });
+  }
+  if (!out.length && res.text.trim()) {
+    const mdLinks = [...res.text.matchAll(/\[([^\]]{1,120})\]\((https?:\/\/[^\s)]+)\)/g)];
+    for (const m of mdLinks) {
+      out.push({ title: m[1].trim(), url: m[2].trim(), snippet: res.text.trim().slice(0, 320), domain: domainOf(m[2].trim()) });
+    }
+  }
+  return uniq(out, max);
+}
+
 /* ---------- Client ---------- */
 
 export interface SearchClientOptions {
   fetch?: FetchLike;
+  openRouterKey?: string | null;
+  openRouterModel?: string | null;
+  referer?: string;
   exaKey?: string | null;
   braveKey?: string | null;
 }
 
 export function createSearchClient(o: SearchClientOptions = {}): SearchClient {
   const f: FetchLike = o.fetch || ((u, i) => fetch(u, i));
-  const backend: SearchBackend = o.exaKey ? "exa" : o.braveKey ? "brave" : "duckduckgo";
+  const orModel = o.openRouterModel || "thinkingmachines/inkling-2-mini";
+  const backend: SearchBackend = o.openRouterKey ? "openrouter" : o.exaKey ? "exa" : o.braveKey ? "brave" : "duckduckgo";
   return {
     backend,
     async search(query, maxResults) {
@@ -314,6 +364,7 @@ export function createSearchClient(o: SearchClientOptions = {}): SearchClient {
       if (!q) return { results: [], backend };
       const max = clampMax(maxResults);
       const chain: Array<[SearchBackend, () => Promise<SearchResult[]>]> = [];
+      if (o.openRouterKey) chain.push(["openrouter", () => openRouterWebSearch(f, o.openRouterKey!, orModel, q, max, o.referer)]);
       if (o.exaKey) chain.push(["exa", () => exaSearch(f, o.exaKey!, q, max)]);
       if (o.braveKey) chain.push(["brave", () => braveSearch(f, o.braveKey!, q, max)]);
       chain.push(["duckduckgo", () => duckDuckGoSearch(f, q, max)]);

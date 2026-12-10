@@ -31,8 +31,8 @@ export interface LiveSession {
 }
 
 export const PAID_PLANS = new Set(["starter", "pro", "ultra"]);
-/** Monthly Workspace usage included with each plan, in EUR (pricing page: Pro €100, Ultra €300). */
-export const PLAN_ALLOWANCE_EUR: Record<string, number> = { starter: 15, pro: 100, ultra: 300 };
+/** Monthly Workspace usage included with each plan, in EUR (pricing page: Pro €100, Ultra €300; Free gets Mira). */
+export const PLAN_ALLOWANCE_EUR: Record<string, number> = { free: 2, starter: 15, pro: 100, ultra: 300 };
 export const RUNTIME_PREFS = new Set<RuntimePreference>(["auto", "virtual", "e2b", "daytona", "orbit"]);
 
 export const now = () => new Date().toISOString();
@@ -383,7 +383,8 @@ export async function prepareRun(env: WorkspaceEnv, task: TaskRow, body: { pair?
   const pair = await resolvePairForUser(env, task.userId, pairId);
   if (!pair) return { ok: false, status: 400, error: "bad_pair", message: `Unknown pair: ${pairId}` };
   const isFreePair = pair.id === "albireo/free" || pair.id.startsWith("albireo/free-");
-  const keyRes = await resolveUserOpenRouterKey(env, task.userId, isFreePair);
+  const isIncludedDefault = isFreePair || pair.id === "albireo/mira";
+  const keyRes = await resolveUserOpenRouterKey(env, task.userId, isIncludedDefault);
   if (!keyRes.key) return { ok: false, status: keyRes.status || 402, error: "no_key", message: keyRes.error || "No model key." };
   const allowanceEur = keyRes.platform && !isFreePair ? PLAN_ALLOWANCE_EUR[keyRes.plan || ""] : undefined;
   const dial: Dial = task.dial === "eco" || task.dial === "max" ? task.dial : pair.dial;
@@ -554,7 +555,16 @@ async function runChatTask(
   let monthSpent = prep.allowanceEur !== undefined ? await monthSpendUsd(env, task.userId) : 0;
   const fetchImpl: FetchLike = p.fetch || ((u, i) => fetch(u, i));
   const exaKey = webSearch === "off" ? null : (await getUserProviderSecret(env, task.userId, "exa")) || env.EXA_API_KEY || null;
-  const search = webSearch === "off" ? null : createSearchClient({ fetch: fetchImpl, exaKey, braveKey: env.BRAVE_API_KEY || null });
+  const search = webSearch === "off"
+    ? null
+    : createSearchClient({
+      fetch: fetchImpl,
+      openRouterKey: prep.key,
+      openRouterModel: prep.pair.sidekick,
+      referer: env.BETTER_AUTH_URL,
+      exaKey,
+      braveKey: env.BRAVE_API_KEY || null,
+    });
 
   const session = createChatSession(
     {
@@ -564,6 +574,7 @@ async function runChatTask(
       effort: prep.effort,
       dial: prep.pair.dial,
       webSearch,
+      useOpenRouterWebPlugin: true,
       telemetryPair: { id: prep.pair.id, lead: prep.pair.lead },
       baselineOverrides: parseBaselineEnv(env.TELEMETRY_BASELINES),
     },

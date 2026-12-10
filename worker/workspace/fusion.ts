@@ -63,6 +63,15 @@ export interface LlmCallPlan {
   cacheBreakpoints: number;
 }
 
+export interface WebAnnotation {
+  url: string;
+  title: string;
+  content: string;
+  domain: string;
+}
+
+export type WebPluginOption = boolean | { maxResults?: number; engine?: "native" | "exa" };
+
 export interface BuildRequestInput {
   role: FusionRole;
   model: string;
@@ -71,6 +80,8 @@ export interface BuildRequestInput {
   tools: ToolDef[];
   messages: ChatMessage[];
   stream?: boolean;
+  /** Enable OpenRouter's built-in web search plugin (`plugins: [{ id: "web", ... }]`) on this Fusion call. */
+  webPlugin?: WebPluginOption;
 }
 
 const EPHEMERAL = { type: "ephemeral" } as const;
@@ -158,6 +169,12 @@ export function buildLlmRequest(input: BuildRequestInput): LlmCallPlan {
     usage: { include: true },
   };
   if (stream) body.stream_options = { include_usage: true };
+  if (input.webPlugin) {
+    const cfg = typeof input.webPlugin === "object" ? input.webPlugin : {};
+    const plugin: Record<string, unknown> = { id: "web", max_results: Math.max(1, Math.min(10, Math.round(cfg.maxResults ?? 5))) };
+    if (cfg.engine) plugin.engine = cfg.engine;
+    body.plugins = [plugin];
+  }
 
   let headerTimeoutMs = LEAD_HEADER_TIMEOUT_MS;
   let idleTimeoutMs = LEAD_IDLE_TIMEOUT_MS;
@@ -198,10 +215,31 @@ export class ChatStreamAccumulator {
   usage: UpstreamUsage = emptyUsage();
   text = "";
   reasoning = "";
+  annotations: WebAnnotation[] = [];
   finishReason: string | null = null;
   error: string | null = null;
   private calls: AccumulatedToolCall[] = [];
   private buf = "";
+
+  private absorbAnnotations(raw: unknown): void {
+    if (!Array.isArray(raw)) return;
+    for (const item of raw) {
+      if (!item || typeof item !== "object") continue;
+      const a = item as Record<string, unknown>;
+      const cit = (a.url_citation && typeof a.url_citation === "object" ? a.url_citation : a) as Record<string, unknown>;
+      const url = typeof cit.url === "string" ? cit.url.trim() : "";
+      if (!url || !/^https?:\/\//i.test(url)) continue;
+      if (this.annotations.some((x) => x.url === url)) continue;
+      let domain = "";
+      try { domain = new URL(url).hostname.replace(/^www\./, ""); } catch { /* ignore */ }
+      this.annotations.push({
+        url,
+        title: (typeof cit.title === "string" && cit.title.trim()) || domain || url,
+        content: typeof cit.content === "string" ? cit.content.trim().slice(0, 600) : "",
+        domain,
+      });
+    }
+  }
 
   /** Feeds raw SSE text; returns the user-visible deltas it contained. */
   push(chunk: string): StreamDelta[] {
@@ -241,6 +279,7 @@ export class ChatStreamAccumulator {
     const m = (c?.message || {}) as Record<string, unknown>;
     if (typeof m.content === "string") this.text += m.content;
     if (typeof m.reasoning === "string") this.reasoning += m.reasoning;
+    this.absorbAnnotations(m.annotations);
     if (Array.isArray(m.tool_calls)) {
       for (const tc of m.tool_calls as Array<Record<string, unknown>>) {
         const fn = (tc.function || {}) as Record<string, unknown>;
@@ -288,6 +327,8 @@ export class ChatStreamAccumulator {
       this.reasoning += d.reasoning;
       out.push({ kind: "reasoning", text: d.reasoning });
     }
+    this.absorbAnnotations(d.annotations);
+    if (c.message && typeof c.message === "object") this.absorbAnnotations((c.message as Record<string, unknown>).annotations);
     if (Array.isArray(d.tool_calls)) {
       for (const raw of d.tool_calls as Array<Record<string, unknown>>) {
         const idx = typeof raw.index === "number" ? raw.index : this.calls.length;
@@ -316,6 +357,7 @@ export interface LlmResult {
   text: string;
   reasoning: string;
   toolCalls: AccumulatedToolCall[];
+  annotations?: WebAnnotation[];
   usage: UpstreamUsage;
   finishReason: string | null;
   ms: number;
@@ -348,7 +390,9 @@ export async function callLlm(
   };
   const result = (over: Partial<LlmResult>): LlmResult => ({
     ok: false, status: 0, failure: null, error: null,
-    text: acc.text, reasoning: acc.reasoning, toolCalls: acc.toolCalls(), usage: acc.usage,
+    text: acc.text, reasoning: acc.reasoning, toolCalls: acc.toolCalls(),
+    ...(acc.annotations.length ? { annotations: acc.annotations } : {}),
+    usage: acc.usage,
     finishReason: acc.finishReason, ms: Date.now() - t0, ttftMs: acc.usage.ttftMs, ...over,
   });
   try {

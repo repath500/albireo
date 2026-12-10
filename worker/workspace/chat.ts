@@ -56,6 +56,8 @@ export interface ChatOptions {
   effort: Effort;
   dial: Dial;
   webSearch: WebSearchMode;
+  /** Attach OpenRouter's built-in `plugins: [{ id: "web" }]` directly on Fusion turns when webSearch === "always". */
+  useOpenRouterWebPlugin?: boolean;
   /** YYYY-MM-DD shown in the system prompt (defaults to today, UTC). */
   today?: string;
   telemetryPair?: { id: string; lead: string };
@@ -207,8 +209,10 @@ export async function runChat(o: ChatOptions, d: ChatDeps): Promise<HarnessResul
     await d.emit({ type: "search", phase: "end", sources: sources.slice(0, 12) });
   };
 
-  // "always": search the user's message up front, as if the model had called web_search itself.
-  if (webOn && o.webSearch === "always") {
+  // "always": when using OpenRouter's built-in web plugin directly on the Fusion turn, skip the extra
+  // pre-search round-trip (OpenRouter grounds the first Fusion turn directly and returns annotations).
+  const nativeAlwaysWeb = webOn && o.webSearch === "always" && Boolean(o.useOpenRouterWebPlugin);
+  if (webOn && o.webSearch === "always" && !nativeAlwaysWeb) {
     const id = "auto_search_0";
     const call: AccumulatedToolCall = { id, type: "function", function: { name: "web_search", arguments: JSON.stringify({ query: o.prompt.slice(0, 300), max_results: 5 }) } };
     context.push({ role: "assistant", content: null, tool_calls: [call] });
@@ -263,7 +267,10 @@ export async function runChat(o: ChatOptions, d: ChatDeps): Promise<HarnessResul
 
     const allowTools = tools.length > 0 && toolRounds < maxToolSteps;
     const mkPlan = (r: FusionRole, model: string) => {
-      const plan = buildLlmRequest({ role: r, model, requestedEffort: o.effort, system, tools, messages: context });
+      const plan = buildLlmRequest({
+        role: r, model, requestedEffort: o.effort, system, tools, messages: context,
+        ...(nativeAlwaysWeb && step === 0 ? { webPlugin: { maxResults: 5 } } : {}),
+      });
       if (!tools.length) {
         delete plan.body.tools;
         delete plan.body.tool_choice;
@@ -297,6 +304,10 @@ export async function runChat(o: ChatOptions, d: ChatDeps): Promise<HarnessResul
       break;
     }
     step++;
+    if (res.annotations?.length) {
+      addSources(res.annotations.map((a) => ({ title: a.title, url: a.url, domain: a.domain })));
+      if (nativeAlwaysWeb && searches === 0) searches++;
+    }
     const text = res.text.trim();
     const calls = allowTools ? res.toolCalls.filter((c) => c.function.name === "web_search" || c.function.name === "web_fetch") : [];
 
