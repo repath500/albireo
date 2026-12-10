@@ -19,7 +19,7 @@
   </div>
 </div>
 
-<div class="ide" data-ws-app hidden>
+<div class="ide" data-ws-app data-view="home" hidden>
   <!-- Far-left slim icon rail (Devin / Cursor style) -->
   <nav class="ide-rail" aria-label="Workspace navigation">
     <a class="ide-rail__logo" href="index.html" title="Albireo Home">
@@ -77,74 +77,89 @@
 
   <!-- Center pane: Home launcher OR Active session -->
   <main class="ide-center">
-    <header class="ide-top">
+    <header class="ide-top" data-ws-top>
       <div class="ide-top__left">
         <button class="ide-iconbtn ide-menubtn" type="button" data-ws-menu aria-label="Open sessions" aria-expanded="false">
-          <svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
+          <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg>
         </button>
-        <span class="ide-top__icon" aria-hidden="true">
-          <svg viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h7M3 11.5h5"/></svg>
-        </span>
-        <span class="ide-top__title" data-ws-crumb>New session</span>
+        <button class="ide-iconbtn ide-backbtn" type="button" data-ws-go-home aria-label="Back to home" title="Home">
+          <svg viewBox="0 0 16 16"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
+        </button>
+        <button class="ide-iconbtn ide-top__search" type="button" data-ws-palette-open aria-label="Search (⌘K)" title="Search sessions, files and actions (⌘K)">
+          <svg viewBox="0 0 16 16"><circle cx="7.2" cy="7.2" r="4.2"/><path d="m10.4 10.4 3.1 3.1"/></svg>
+        </button>
+        <div class="ide-top__titles">
+          <span class="ide-top__title" data-ws-crumb>New session</span>
+          <span class="ide-top__sub" data-ws-sub></span>
+        </div>
         <span class="ide-top__repo" data-ws-repo hidden></span>
       </div>
       <div class="ide-top__right">
-        <button class="ide-chipbtn" type="button" data-ws-env title="Runtime, VMs & GitHub">
-          <span class="ide-dot ide-dot--ok" data-ws-env-dot aria-hidden="true"></span>
-          <span data-ws-env-label>Instant Sandbox</span>
+        <button class="ide-envbtn" type="button" data-ws-env title="Runtime, VMs &amp; GitHub" aria-label="Environment &amp; runtimes">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 12.5h6.9a2.8 2.8 0 0 0 .4-5.6 4 4 0 0 0-7.7-.4 2.9 2.9 0 0 0 .4 6z"/></svg>
+          <span class="ide-envbtn__label" data-ws-env-label>Instant Sandbox</span>
+          <span class="ide-dot ide-dot--ok" data-ws-env-dot aria-hidden="true" hidden></span>
         </button>
-        <button class="ide-stat-pill" type="button" data-ws-stat-pill data-ws-open-tab="telemetry" title="Cost, savings and cache (Metrics)" hidden>
-          <b data-st-cost>$0.0000</b>
-          <span>·</span>
-          <span data-st-cache>—</span>
-        </button>
-        <button class="ide-iconbtn" type="button" data-ws-toggle-right title="Toggle inspector (⌘\)" aria-label="Toggle inspector" aria-expanded="false">
-          <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.8"/><path d="M10 3v10"/></svg>
-        </button>
+        <div class="ide-top__group">
+          <button class="ide-stat-pill" type="button" data-ws-stat-pill data-ws-open-tab="telemetry" title="Cost, savings and cache (Metrics)" hidden>
+            <b data-st-cost>$0.0000</b>
+            <span>·</span>
+            <span data-st-cache>—</span>
+          </button>
+          <button class="ide-iconbtn" type="button" data-ws-toggle-right title="Changes, subagents, terminal &amp; files (⌘\)" aria-label="Toggle inspector" aria-expanded="false">
+            <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></svg>
+          </button>
+        </div>
+        <a class="ide-iconbtn ide-top__acct" href="account.html" title="Account &amp; API keys" aria-label="Account &amp; API keys">
+          <svg viewBox="0 0 16 16"><circle cx="8" cy="6" r="2.6"/><path d="M3.4 13.3c.7-2.3 2.5-3.5 4.6-3.5s3.9 1.2 4.6 3.5"/></svg>
+        </a>
       </div>
     </header>
 
-    <!-- HOME / NEW SESSION LAUNCHER (Devin-style centered start screen) -->
+    <!-- HOME: context row, one composer, starters and the recent sessions feed -->
     <section class="ide-home" data-ws-home>
       <div class="ide-home__in">
-        <div class="ide-home__brand">
-          <img src="img/albireo-mark.svg" alt="" width="28" height="28">
-          <h1>Albireo</h1>
+        <div class="ide-ctx" role="group" aria-label="Session context">
+          <button class="ide-ctxbtn" type="button" data-ws-new title="Pick a starter or import a GitHub repo">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></svg>
+            <span data-home-tpl-label>Web App</span>
+            <svg class="ide-ctxbtn__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
+          </button>
+          <button class="ide-ctxbtn" type="button" data-ws-env title="Environment &amp; runtimes">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 12.5h6.9a2.8 2.8 0 0 0 .4-5.6 4 4 0 0 0-7.7-.4 2.9 2.9 0 0 0 .4 6z"/></svg>
+            <span data-ws-env-pill>Instant Sandbox</span>
+            <span class="ide-dot ide-dot--ok" data-ws-env-pill-dot aria-hidden="true" hidden></span>
+            <svg class="ide-ctxbtn__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
+          </button>
         </div>
-        <form class="ide-box" data-ws-home-form>
-          <textarea id="ws-home-prompt" name="prompt" rows="3" placeholder="Ask Albireo to build features, fix bugs, or work on your code…"></textarea>
+        <form class="ide-box ide-box--home" data-ws-home-form>
+          <label class="ide-visually-hidden" for="ws-home-prompt">What should Albireo build?</label>
+          <textarea id="ws-home-prompt" name="prompt" rows="3" placeholder="Plan, build, or fix code… (⌘↵)"></textarea>
           <div class="ide-box__bar">
             <div class="ide-box__left">
-              <button class="ide-pillbtn" type="button" data-ws-new title="Pick template or GitHub repo">
+              <button class="ide-plusbtn" type="button" data-ws-new title="Import a GitHub repo or pick a starter" aria-label="Import a GitHub repo or pick a starter">
                 <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
-                <span data-home-tpl-label>Web App</span>
               </button>
-              <div class="cselect cselect--dark cselect--compact" data-cselect="homePair" data-id="ws-home-pair"></div>
             </div>
-            <div class="ide-box__right">
+            <div class="ide-box__right ide-chips">
+              <div class="cselect cselect--dark cselect--compact" data-cselect="homePair" data-id="ws-home-pair"></div>
               <div class="cselect cselect--dark cselect--compact cselect--effort" data-cselect="homeEffort" data-id="ws-home-effort"></div>
+              <div class="cselect cselect--dark cselect--compact cselect--policy" data-cselect="homePolicy" data-id="ws-home-policy"></div>
               <button class="ide-sendbtn" type="submit" data-ws-home-send title="Start session (⌘↵)" aria-label="Start session">
                 <svg viewBox="0 0 16 16"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
               </button>
             </div>
           </div>
         </form>
-        <div class="ide-home__envbar">
-          <button class="ide-envpill" type="button" data-ws-env>
-            <span class="ide-dot ide-dot--ok"></span>
-            <span data-ws-env-pill>Cloud Sandbox · Instant</span>
-            <svg viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3"/></svg>
-          </button>
-          <button class="ide-envpill" type="button" data-ws-new>
-            {{i:github}}
-            <span>Import GitHub repo</span>
-          </button>
-        </div>
-        <div class="ide-home__starters">
-          <button type="button" class="ide-starter" data-home-quick="Build a clean interactive Pomodoro timer with dark mode, custom intervals, and a session log.">Pomodoro timer app</button>
+        <div class="ide-home__starters" data-ws-starters>
+          <button type="button" class="ide-starter" data-home-quick="Build a clean interactive Pomodoro timer with dark mode, custom intervals, and a session log.">Pomodoro timer</button>
           <button type="button" class="ide-starter" data-home-quick="Implement exponential backoff with jitter and unit tests in src/retry.ts and test/retry.test.ts." data-home-tpl="ts">Webhook retry + tests</button>
-          <button type="button" class="ide-starter" data-home-quick="Build a live JSON formatter & diff tool in index.html, style.css, and app.js.">JSON formatter tool</button>
+          <button type="button" class="ide-starter" data-home-quick="Build a live JSON formatter &amp; diff tool in index.html, style.css, and app.js.">JSON formatter</button>
         </div>
+        <section class="ide-feed" data-ws-feed-wrap aria-label="Recent sessions" hidden>
+          <p class="ide-feed__label">Recent</p>
+          <ul class="ide-feed__list" data-ws-feed></ul>
+        </section>
       </div>
     </section>
 
@@ -176,15 +191,17 @@
         </div>
         <form class="ide-box ide-box--dock" data-ws-form>
           <label class="ide-visually-hidden" for="ws-prompt">Message Albireo</label>
-          <textarea id="ws-prompt" name="prompt" rows="2" enterkeyhint="send" placeholder="Ask Albireo to build features, fix bugs, or work on your code… (⌘↵)"></textarea>
+          <textarea id="ws-prompt" name="prompt" rows="2" enterkeyhint="send" placeholder="Ask for changes, fixes or a follow-up… (⌘↵)"></textarea>
           <div class="ide-box__bar">
-            <div class="ide-box__left ide-chips">
+            <div class="ide-box__left">
+              <button class="ide-plusbtn" type="button" data-ws-attach title="Add a file" aria-label="Add a file">
+                <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
+              </button>
+            </div>
+            <div class="ide-box__right ide-chips">
               <div class="cselect cselect--dark cselect--compact" data-cselect="pair" data-id="ws-pair"></div>
               <div class="cselect cselect--dark cselect--compact cselect--effort" data-cselect="effort" data-id="ws-effort"></div>
               <div class="cselect cselect--dark cselect--compact cselect--policy" data-cselect="policy" data-id="ws-policy"></div>
-            </div>
-            <div class="ide-box__right">
-              <span class="ide-kbd" aria-hidden="true">⌘↵</span>
               <button class="ide-sendbtn" type="submit" data-ws-send title="Send (⌘↵)" aria-label="Send">
                 <svg class="ic-up" viewBox="0 0 16 16"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
                 <svg class="ic-steer" viewBox="0 0 16 16" hidden><path d="M3 8h8M8 4.5 11.5 8 8 11.5"/></svg>
