@@ -24,6 +24,15 @@ const relTime = (iso) => {
   return `${Math.floor(diff / 86400)}d ago`;
 };
 
+// Pairs use the Fusion tier icons from /brand (lab logos are for single models only).
+const tierIconHtml = (name) => {
+  const el = document.querySelector(`[data-ws-tier-icons] [data-tier="${name}"]`);
+  return el ? el.innerHTML.trim() : '';
+};
+const pairIconHtml = (pairId, leadModel) => {
+  const key = String(pairId || '').replace(/^albireo\//, '').split('/')[0];
+  return tierIconHtml(key.startsWith('sky') ? 'sky' : key) || modelIconHtml(leadModel, key);
+};
 const modelIconHtml = (id, name = '') => {
   const s = (id || '').toLowerCase();
   const img = (src, extra = '') => `<img class="lobe${extra ? ' ' + extra : ''}" src="${src}" alt="" aria-hidden="true">`;
@@ -1113,13 +1122,13 @@ async function boot() {
   if (pairs?.length) {
     pairItems.push({ group: 'Albireo pairs' });
     pairs.forEach((p) => {
-      pairItems.push({ value: p.id, label: p.id.replace('albireo/', ''), meta: p.label, icon: modelIconHtml(p.lead, p.id) });
+      pairItems.push({ value: p.id, label: p.id.replace('albireo/', ''), meta: p.label, icon: pairIconHtml(p.id, p.lead) });
     });
   }
   if (skyPairs?.length) {
     pairItems.push({ group: 'Your Sky pairs' });
     skyPairs.forEach((s) => {
-      pairItems.push({ value: `sky/${s.slug}`, label: `sky/${s.slug}`, meta: s.dial, icon: modelIconHtml(s.leadModel, s.slug) });
+      pairItems.push({ value: `sky/${s.slug}`, label: `sky/${s.slug}`, meta: s.dial, icon: tierIconHtml('sky') || modelIconHtml(s.leadModel, s.slug) });
     });
   }
 

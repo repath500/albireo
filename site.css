@@ -1393,6 +1393,7 @@ body.ide-body {
 .cselect--dark .cselect__ic .lobe,
 .cselect--dark .cselect__ic .lobe--img,
 .cselect--dark .cselect__ic .mono-ic { width: 15px; height: 15px; }
+.cselect--dark .cselect__ic .tier-ic { width: 17px; height: 17px; margin: 0; vertical-align: 0; color: #c8cdd6; --tier-blue: #5b86f0; }
 .cselect--dark .cselect__meta { color: #7e8490; font-size: 11px; }
 .cselect--dark .cselect__chev { color: #7e8490; width: 11px; height: 11px; }
 .cselect--dark .cselect__menu {
