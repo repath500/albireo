@@ -69,6 +69,10 @@ const EFFORT_OPTIONS = [
 const openSelects = new Set();
 const closeAllSelects = (except = null) => openSelects.forEach((c) => { if (c !== except) c.close(); });
 document.addEventListener('click', (e) => { if (!e.target.closest('.cselect')) closeAllSelects(); });
+// Phones: pickers open as a bottom sheet portalled to <body>, so no scrolling or clipping container can cut them off.
+const sheetMQ = window.matchMedia('(max-width: 639px)');
+sheetMQ.addEventListener?.('change', () => closeAllSelects());
+const SELECT_TITLES = { pair: 'Model', homePair: 'Model', effort: 'Reasoning effort', homeEffort: 'Reasoning effort', policy: 'Subagents', policy2: 'Subagents' };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllSelects(); });
 
 function mountSelect(root, items, initialValue, onChange) {
@@ -125,6 +129,29 @@ function mountSelect(root, items, initialValue, onChange) {
   });
 
   root.append(input, trigger, menu);
+  const title = SELECT_TITLES[name] || 'Choose';
+  let sheet = null;
+  const openSheet = () => {
+    sheet = document.createElement('div');
+    sheet.className = 'cselect cselect--dark cselect-sheet';
+    const panel = document.createElement('div');
+    panel.className = 'cselect-sheet__panel';
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', title);
+    const head = document.createElement('div'); head.className = 'cselect-sheet__head';
+    head.innerHTML = `<span class="cselect-sheet__grip" aria-hidden="true"></span><span class="cselect-sheet__title"></span>`;
+    head.querySelector('.cselect-sheet__title').textContent = title;
+    panel.append(head, menu);
+    sheet.append(panel);
+    sheet.addEventListener('click', (e) => { if (e.target === sheet) { e.stopPropagation(); ctrl.close(); } });
+    document.body.append(sheet);
+    document.documentElement.classList.add('has-cselect-sheet');
+  };
+  const closeSheet = () => {
+    if (!sheet) return;
+    root.append(menu);
+    sheet.remove(); sheet = null;
+    document.documentElement.classList.remove('has-cselect-sheet');
+  };
 
   const syncTrigger = () => {
     if (!current) return;
@@ -133,6 +160,8 @@ function mountSelect(root, items, initialValue, onChange) {
     trigLabel.textContent = current.label;
     trigMeta.textContent = current.meta || '';
     trigMeta.hidden = !current.meta;
+    trigger.setAttribute('aria-label', `${title}: ${current.label}`);
+    trigger.title = `${title}: ${current.label}`;
     optEls.forEach((el, i) => el.setAttribute('aria-selected', String(flatOptions[i].value === current.value)));
   };
   const setActive = (idx) => {
@@ -154,14 +183,18 @@ function mountSelect(root, items, initialValue, onChange) {
     set value(v) { select(v, false); },
     open() {
       closeAllSelects(ctrl);
-      const rect = trigger.getBoundingClientRect();
-      root.classList.toggle('cselect--up', (window.innerHeight - rect.bottom) < 260 && rect.top > 200);
+      if (sheetMQ.matches) openSheet();
+      else {
+        const rect = trigger.getBoundingClientRect();
+        root.classList.toggle('cselect--up', (window.innerHeight - rect.bottom) < 260 && rect.top > 200);
+      }
       root.classList.add('is-open'); menu.hidden = false; trigger.setAttribute('aria-expanded', 'true');
       openSelects.add(ctrl); setActive(current ? flatOptions.indexOf(current) : 0);
     },
     close() {
       if (!root.classList.contains('is-open')) return;
       root.classList.remove('is-open', 'cselect--up'); menu.hidden = true; trigger.setAttribute('aria-expanded', 'false');
+      closeSheet();
       openSelects.delete(ctrl);
     },
     toggle() { root.classList.contains('is-open') ? ctrl.close() : ctrl.open(); },
@@ -1666,6 +1699,11 @@ function autoGrow() {
   promptEl.style.height = `${Math.min(promptEl.scrollHeight, Math.round(window.innerHeight * 0.4))}px`;
 }
 promptEl.addEventListener('input', autoGrow);
+// Touch keyboards have no ⌘↵: drop the shortcut hint from the placeholders there.
+if (window.matchMedia('(pointer: coarse)').matches) {
+  promptEl.placeholder = 'Ask Albireo to build, fix, or change something…';
+  const hp = $('#ws-home-prompt'); if (hp) hp.placeholder = 'What should Albireo build?';
+}
 $('[data-ws-form]').addEventListener('submit', (e) => { e.preventDefault(); runPrompt(); });
 promptEl.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); runPrompt(); }
