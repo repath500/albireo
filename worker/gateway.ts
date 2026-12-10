@@ -46,7 +46,7 @@ interface AuthCacheEntry {
   expiresAt: number;
 }
 const PAID_PLANS = new Set(["starter", "pro", "ultra"]);
-interface SessionAffinity {
+export interface SessionAffinity {
   role: "lead" | "sidekick";
   model: string;
   approxTokens: number;

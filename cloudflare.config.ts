@@ -15,6 +15,7 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: "albireo-db" }),
       ORBIT_TUNNEL: bindings.durableObject({ worker: "albireo", exportName: "OrbitTunnel" }),
+      WORKSPACE_SESSION: bindings.durableObject({ worker: "albireo", exportName: "WorkspaceSession" }),
       ORBIT_PROVIDER: bindings.text("mock"),
       BETTER_AUTH_URL: bindings.text("https://albireo.founder2app.workers.dev"),
       BETTER_AUTH_SECRET: bindings.secret(),
@@ -23,6 +24,7 @@ export default defineConfig({
     },
     exports: {
       OrbitTunnel: exports.durableObject({ storage: "sqlite" }),
+      WorkspaceSession: exports.durableObject({ storage: "sqlite" }),
     },
   },
 });

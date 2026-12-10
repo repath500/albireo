@@ -5,6 +5,7 @@ import { handleGateway, invalidateAuthCacheForUser, runAccountTest } from "./gat
 import { isAdmin, opsTelemetry, usageCalls, usageSummary } from "./usage-api";
 import { handleOrbitApi, type OrbitEnv } from "./orbit/routes";
 export { OrbitTunnel } from "./orbit/tunnel-do";
+export { WorkspaceSession } from "./workspace/session-do";
 import { handleWorkspace } from "./workspace";
 
 interface Env extends OrbitEnv {
@@ -16,9 +17,11 @@ interface Env extends OrbitEnv {
   ADMIN_USER_IDS?: string; // comma-separated user ids; gates /api/ops/* (preferred)
   EUR_USD?: string; // ops margin conversion for published EUR rates (default in telemetry.ts)
   TELEMETRY_BASELINES?: string; // JSON {pairId: modelId} baseline overrides
+  WORKSPACE_SESSION?: DurableObjectNamespace; // durable Workspace runs (worker/workspace/session-do.ts)
+  E2B_API_KEY?: string; // platform E2B key for managed microVMs (users can also save their own)
 }
 
-const PLANS = new Set(["starter", "pro", "ultra", "credits", "orbit"]);
+const PLANS = new Set(["starter", "pro", "ultra", "zenith", "credits", "orbit", "orbit-pro", "orbit-ultra"]);
 const PROVIDERS = new Set(["openrouter", "github", "e2b", "daytona", "vm_url"]);
 
 function makeAuth(env: Env) {

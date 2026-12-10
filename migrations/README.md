@@ -15,7 +15,8 @@ parallel branches can't both create the same `000N_`.
 | 0007 | `0007_workspace.sql` | live coding workspace | applied 2026-12-09 21:22 UTC |
 | 0008 | `0008_orbit.sql` | Orbit control plane | applied 2026-12-09 21:39 UTC |
 | 0009 | `0009_telemetry.sql` | gateway telemetry | applied 2026-12-09 21:39 UTC |
-| 0010 | next free number | claim it here first | — |
+| 0010 | `0010_workspace_v2.sql` | workspace v2 (VM, subagents, dual-context) | applied 2026-12-10 06:46 UTC |
+| 0011 | next free number | claim it here first | — |
 
 History: Orbit and telemetry were drafted as 0007/0008, but another session's
 `0007_workspace.sql` reached remote D1 first, so they were renumbered to 0008/0009

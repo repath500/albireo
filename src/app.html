@@ -2,7 +2,7 @@
 <html lang="en" data-type="software" data-radius="sharp" data-ground="sand">
 <head>
 <title>Albireo Workspace</title>
-<meta name="description" content="Cloud coding workspace powered by Albireo Lead + Sidekick pairs.">
+<meta name="description" content="Chat-first cloud coding agent: Lead + Sidekick Fusion, VM sandboxes, subagents and live steering.">
 <meta name="robots" content="noindex">
 {{HEAD}}
 <link rel="stylesheet" href="site.css">
@@ -34,7 +34,10 @@
     <button class="ide-rail__btn" type="button" data-ws-env title="Environment, VMs & GitHub" aria-label="Environment, VMs & GitHub">
       <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="10" rx="2"/><path d="M7 17h6M10 14v3"/></svg>
     </button>
-    <button class="ide-rail__btn" type="button" data-ws-toggle-right title="Toggle inspector (Files, Changes, Preview)" aria-label="Toggle inspector">
+    <button class="ide-rail__btn" type="button" data-ws-palette-open title="Command palette (⌘K)" aria-label="Command palette">
+      <svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg>
+    </button>
+    <button class="ide-rail__btn" type="button" data-ws-toggle-right title="Toggle inspector (⌘\)" aria-label="Toggle inspector">
       <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12.5 4v12"/></svg>
     </button>
     <div class="ide-rail__sp"></div>
@@ -86,16 +89,16 @@
         <span class="ide-top__repo" data-ws-repo hidden></span>
       </div>
       <div class="ide-top__right">
-        <button class="ide-chipbtn" type="button" data-ws-env title="Configure Sandbox, VMs & GitHub">
-          <span class="ide-dot ide-dot--ok" aria-hidden="true"></span>
-          <span data-ws-env-label>Cloud Sandbox</span>
+        <button class="ide-chipbtn" type="button" data-ws-env title="Runtime, VMs & GitHub">
+          <span class="ide-dot ide-dot--ok" data-ws-env-dot aria-hidden="true"></span>
+          <span data-ws-env-label>Instant Sandbox</span>
         </button>
-        <span class="ide-stat-pill" data-ws-stat-pill hidden>
+        <button class="ide-stat-pill" type="button" data-ws-stat-pill data-ws-open-tab="telemetry" title="Cost, savings and cache (Metrics)" hidden>
           <b data-st-cost>$0.0000</b>
           <span>·</span>
           <span data-st-cache>—</span>
-        </span>
-        <button class="ide-iconbtn" type="button" data-ws-toggle-right title="Toggle right pane" aria-label="Toggle right pane">
+        </button>
+        <button class="ide-iconbtn" type="button" data-ws-toggle-right title="Toggle inspector (⌘\)" aria-label="Toggle inspector" aria-expanded="false">
           <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.8"/><path d="M10 3v10"/></svg>
         </button>
       </div>
@@ -145,25 +148,46 @@
       </div>
     </section>
 
-    <!-- ACTIVE SESSION TIMELINE + FLOATING COMPOSER -->
+    <!-- ACTIVE SESSION: chat timeline + sticky composer with live steering -->
     <section class="ide-session" data-ws-session hidden>
       <div class="ide-thread" data-ws-thread></div>
       <div class="ide-dock">
         <p class="ide-err" data-ws-err hidden role="alert"></p>
+        <div class="ide-spendbar" data-ws-spendbar hidden role="alert">
+          <span class="ide-spendbar__txt" data-ws-spend-text>Paused at the spend cap.</span>
+          <button class="ide-btn ide-btn--primary ide-btn--sm" type="button" data-ws-approve>Approve &amp; continue</button>
+        </div>
+        <div class="ide-steer" data-ws-steer hidden>
+          <span class="ide-steer__status">
+            <span class="ide-dot ide-dot--run" data-ws-steer-dot aria-hidden="true"></span>
+            <span class="ide-steer__label" data-ws-steer-label>Working…</span>
+          </span>
+          <div class="ide-steer__acts" role="group" aria-label="Run controls">
+            <button class="ide-steerbtn" type="button" data-ws-pause title="Pause before the next model call">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5v9M10.5 3.5v9"/></svg><span>Pause</span>
+            </button>
+            <button class="ide-steerbtn" type="button" data-ws-promote title="Hand the current step to the Lead model">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 12.5V3.5M4.5 7 8 3.5 11.5 7"/></svg><span>Promote</span>
+            </button>
+            <button class="ide-steerbtn ide-steerbtn--stop" type="button" data-ws-stop title="Stop the run">
+              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.2"/></svg><span>Stop</span>
+            </button>
+          </div>
+        </div>
         <form class="ide-box ide-box--dock" data-ws-form>
-          <textarea id="ws-prompt" name="prompt" rows="2" placeholder="Ask Albireo to build features, fix bugs, or work on your code… (⌘↵)"></textarea>
+          <label class="ide-visually-hidden" for="ws-prompt">Message Albireo</label>
+          <textarea id="ws-prompt" name="prompt" rows="2" enterkeyhint="send" placeholder="Ask Albireo to build features, fix bugs, or work on your code… (⌘↵)"></textarea>
           <div class="ide-box__bar">
-            <div class="ide-box__left">
-              <button class="ide-iconbtn" type="button" data-ws-newfile title="Create new file" aria-label="Create new file">
-                <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
-              </button>
+            <div class="ide-box__left ide-chips">
               <div class="cselect cselect--dark cselect--compact" data-cselect="pair" data-id="ws-pair"></div>
+              <div class="cselect cselect--dark cselect--compact cselect--effort" data-cselect="effort" data-id="ws-effort"></div>
+              <div class="cselect cselect--dark cselect--compact cselect--policy" data-cselect="policy" data-id="ws-policy"></div>
             </div>
             <div class="ide-box__right">
-              <div class="cselect cselect--dark cselect--compact cselect--effort" data-cselect="effort" data-id="ws-effort"></div>
+              <span class="ide-kbd" aria-hidden="true">⌘↵</span>
               <button class="ide-sendbtn" type="submit" data-ws-send title="Send (⌘↵)" aria-label="Send">
                 <svg class="ic-up" viewBox="0 0 16 16"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
-                <svg class="ic-stop" viewBox="0 0 16 16" hidden><rect x="4.5" y="4.5" width="7" height="7" rx="1.2" fill="currentColor" stroke="none"/></svg>
+                <svg class="ic-steer" viewBox="0 0 16 16" hidden><path d="M3 8h8M8 4.5 11.5 8 8 11.5"/></svg>
               </button>
             </div>
           </div>
@@ -172,17 +196,27 @@
     </section>
   </main>
 
-  <!-- Right inspector pane (Devin / Cursor style) -->
-  <aside class="ide-right" data-ws-right>
-    <div class="ide-right__tabs" role="tablist">
-      <button class="ide-tab" type="button" role="tab" aria-selected="true" data-ws-tab="files">
-        <svg viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4v-11z"/></svg>
-        <span>Files</span>
-      </button>
-      <button class="ide-tab" type="button" role="tab" aria-selected="false" data-ws-tab="diff">
+  <!-- Inspector drawer: collapsed by default, resizable on desktop, a slide-over sheet on phones -->
+  <aside class="ide-right is-collapsed" data-ws-right aria-label="Inspector">
+    <div class="ide-resizer" data-ws-resizer role="separator" aria-orientation="vertical" aria-label="Resize inspector" tabindex="0"></div>
+    <div class="ide-right__tabs" role="tablist" aria-label="Inspector tabs">
+      <button class="ide-tab" type="button" role="tab" aria-selected="true" data-ws-tab="diff">
         <svg viewBox="0 0 16 16"><path d="M5 4v8M3 6h4M11 4v8M9 10h4"/></svg>
         <span>Changes</span>
         <span class="ide-tab__n" data-diff-count hidden>0</span>
+      </button>
+      <button class="ide-tab" type="button" role="tab" aria-selected="false" data-ws-tab="agents">
+        <svg viewBox="0 0 16 16"><circle cx="8" cy="3.8" r="1.8"/><circle cx="3.8" cy="12.2" r="1.8"/><circle cx="12.2" cy="12.2" r="1.8"/><path d="M8 5.6v2.6M8 8.2 4.6 10.6M8 8.2l3.4 2.4"/></svg>
+        <span>Subagents</span>
+        <span class="ide-tab__n ide-tab__n--run" data-agents-count hidden>0</span>
+      </button>
+      <button class="ide-tab" type="button" role="tab" aria-selected="false" data-ws-tab="terminal">
+        <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.6"/><path d="M4.8 6.5 6.8 8l-2 1.5M8.5 10h3"/></svg>
+        <span>Terminal</span>
+      </button>
+      <button class="ide-tab" type="button" role="tab" aria-selected="false" data-ws-tab="files">
+        <svg viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4v-11z"/></svg>
+        <span>Files</span>
       </button>
       <button class="ide-tab" type="button" role="tab" aria-selected="false" data-ws-tab="preview">
         <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="1.6"/><path d="M2 6h12"/></svg>
@@ -192,17 +226,55 @@
         <svg viewBox="0 0 16 16"><path d="M3 12V8M8 12V4M13 12V6"/></svg>
         <span>Metrics</span>
       </button>
-      <button class="ide-iconbtn ide-right__close" type="button" data-ws-close-right aria-label="Close inspector">
+      <button class="ide-iconbtn ide-right__close" type="button" data-ws-close-right aria-label="Close inspector (Esc)">
         <svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>
       </button>
     </div>
 
-    <!-- Files & Code Editor -->
-    <div class="ide-pane" data-ws-pane="files">
+    <!-- Changes: per-file diffs, revert, push / PR (host-side GitHub proxy) -->
+    <div class="ide-pane" data-ws-pane="diff">
+      <div class="ide-panebar">
+        <span class="ide-panebar__txt" data-diff-summary>No changes yet</span>
+        <div class="ide-edbar__acts">
+          <a class="ide-smbtn ide-smbtn--link" data-ws-pr-link href="#" target="_blank" rel="noopener" hidden>View PR ↗</a>
+          <button class="ide-smbtn" type="button" data-ws-push disabled title="Push the changes to a new branch">Push branch</button>
+          <button class="ide-smbtn ide-smbtn--primary" type="button" data-ws-pr disabled title="Open a pull request">Open PR</button>
+        </div>
+      </div>
+      <p class="ide-panenote" data-diff-note hidden></p>
+      <div class="ide-diff" data-ws-diff></div>
+    </div>
+
+    <!-- Subagents: trace tree with per-subagent controls -->
+    <div class="ide-pane" data-ws-pane="agents" hidden>
+      <div class="ide-panebar">
+        <div class="cselect cselect--dark cselect--compact cselect--policy" data-cselect="policy2" data-id="ws-policy-2"></div>
+        <label class="ide-inline">Max parallel
+          <select class="ide-select" data-ws-conc aria-label="Maximum parallel subagents">
+            <option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option>
+          </select>
+        </label>
+      </div>
+      <div class="ide-agents" data-ws-agents></div>
+    </div>
+
+    <!-- Terminal: agent + user commands in the VM -->
+    <div class="ide-pane" data-ws-pane="terminal" hidden>
+      <div class="ide-term" data-ws-term role="log" aria-live="polite"></div>
+      <form class="ide-term__form" data-ws-term-form>
+        <span class="ide-term__ps" aria-hidden="true">$</span>
+        <label class="ide-visually-hidden" for="ws-term-input">Command</label>
+        <input id="ws-term-input" name="cmd" type="text" placeholder="Run a command in the VM…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <button class="ide-smbtn" type="submit" data-ws-term-run>Run</button>
+      </form>
+    </div>
+
+    <!-- Files: read-only viewer with Quick Edit -->
+    <div class="ide-pane" data-ws-pane="files" hidden>
       <div class="ide-files-split">
         <div class="ide-tree">
           <div class="ide-tree__head">
-            <input class="ide-tree__filter" type="search" placeholder="Filter files… (⌘P)" data-file-filter>
+            <input class="ide-tree__filter" type="search" placeholder="Filter files… (⌘P)" data-file-filter aria-label="Filter files">
             <button class="ide-iconbtn" type="button" data-ws-newfile title="New file" aria-label="New file">
               <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
             </button>
@@ -214,35 +286,41 @@
             <code data-ed-path>Select a file</code>
             <div class="ide-edbar__acts">
               <span class="ide-saved" data-ed-status></span>
-              <button class="ide-smbtn" type="button" data-ed-save disabled>Save</button>
+              <button class="ide-smbtn" type="button" data-ed-edit disabled>Quick Edit</button>
+              <button class="ide-smbtn" type="button" data-ed-cancel hidden>Cancel</button>
+              <button class="ide-smbtn ide-smbtn--primary" type="button" data-ed-save hidden>Save</button>
               <button class="ide-smbtn ide-smbtn--danger" type="button" data-ed-del disabled>Delete</button>
             </div>
           </div>
           <div class="ide-edbody">
             <pre class="ide-gutter" data-ed-gutter aria-hidden="true">1</pre>
-            <textarea class="ide-editor" data-ed-text spellcheck="false" placeholder="Select or create a file…"></textarea>
+            <textarea class="ide-editor" data-ed-text spellcheck="false" readonly aria-label="File contents" placeholder="Select a file…"></textarea>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Changes / Diff -->
-    <div class="ide-pane" data-ws-pane="diff" hidden>
-      <div class="ide-diff" data-ws-diff></div>
-    </div>
-
-    <!-- Live Preview -->
+    <!-- Preview: srcdoc on the instant sandbox, a forwarded port on VMs -->
     <div class="ide-pane" data-ws-pane="preview" hidden>
       <div class="ide-edbar">
-        <span class="ide-urlpill">sandbox://index.html</span>
-        <button class="ide-smbtn" type="button" data-prev-reload>Reload</button>
+        <span class="ide-urlpill" data-prev-url>sandbox://index.html</span>
+        <div class="ide-edbar__acts">
+          <label class="ide-inline" data-prev-port-wrap hidden>Port <input class="ide-portin" type="number" min="1" max="65535" value="3000" data-prev-port inputmode="numeric" aria-label="Preview port"></label>
+          <a class="ide-smbtn ide-smbtn--link" data-prev-open href="#" target="_blank" rel="noopener" hidden>Open ↗</a>
+          <button class="ide-smbtn" type="button" data-prev-reload>Reload</button>
+        </div>
       </div>
-      <iframe class="ide-preview" data-ws-preview sandbox="allow-scripts" title="Workspace live preview"></iframe>
+      <iframe class="ide-preview" data-ws-preview sandbox="allow-scripts allow-forms allow-same-origin" title="Workspace live preview"></iframe>
     </div>
 
-    <!-- Metrics / Telemetry -->
+    <!-- Metrics: Lead-only savings, cost split, cache, spend cap, runtime -->
     <div class="ide-pane" data-ws-pane="telemetry" hidden>
       <div class="ide-metrics">
+        <div class="ide-savings">
+          <span>Saved vs Lead-only</span>
+          <b data-m-saved>—</b>
+          <em data-m-saved-sub>Runs priced against the pair's Lead model at list price.</em>
+        </div>
         <div class="ide-mgrid">
           <div class="ide-mcard"><span>Session cost</span><b data-m-cost>$0.0000</b></div>
           <div class="ide-mcard"><span>Model turns</span><b data-m-turns>0</b></div>
@@ -250,8 +328,30 @@
           <div class="ide-mcard"><span>Cache hit rate</span><b data-m-cache>—</b></div>
         </div>
         <div class="ide-mbar">
-          <div class="ide-mbar__head"><span>Lead vs Sidekick split</span><span data-m-split>0L / 0S</span></div>
+          <div class="ide-mbar__head"><span>Lead vs Sidekick</span><span data-m-split>0 Lead · 0 Sidekick</span></div>
           <div class="ide-mbar__track"><i data-m-side-bar style="width:0%"></i></div>
+          <div class="ide-mbar__legend"><span><i class="ide-dot ide-dot--lead"></i>Lead <b data-m-lead-cost>$0</b></span><span><i class="ide-dot ide-dot--side"></i>Sidekick <b data-m-side-cost>$0</b></span><span data-m-tokens></span></div>
+        </div>
+        <form class="ide-mbar ide-capform" data-ws-cap-form>
+          <div class="ide-mbar__head"><label for="ws-cap">Spend cap per run</label><span data-m-cap-state>No cap</span></div>
+          <div class="ide-capform__row">
+            <span class="ide-capform__cur" aria-hidden="true">$</span>
+            <input id="ws-cap" name="cap" type="number" min="0" step="0.05" inputmode="decimal" placeholder="e.g. 2.00">
+            <button class="ide-smbtn ide-smbtn--primary" type="submit">Set cap</button>
+            <button class="ide-smbtn" type="button" data-ws-cap-clear>Clear</button>
+          </div>
+          <p class="ide-envhint">The run soft-pauses at the cap; Approve &amp; continue raises it.</p>
+        </form>
+        <label class="ide-toggle">
+          <input type="checkbox" data-ws-signoff>
+          <span><b>Lead sign-off on multi-file changes</b><em>The Lead reviews the Sidekick's diff before the run ends.</em></span>
+        </label>
+        <div class="ide-mbar">
+          <div class="ide-mbar__head"><span>Runtime</span><span data-m-runtime>Instant Sandbox</span></div>
+          <div class="ide-capform__row">
+            <button class="ide-smbtn" type="button" data-ws-env>Change runtime</button>
+            <button class="ide-smbtn" type="button" data-ws-pause-vm hidden>Pause VM</button>
+          </div>
         </div>
         <div class="ide-mfiles">
           <p class="ide-side__label">Changed files</p>
@@ -260,6 +360,7 @@
       </div>
     </div>
   </aside>
+  <div class="ide-scrim ide-scrim--right" data-ws-right-scrim hidden></div>
 </div>
 
 <!-- New session / Import GitHub modal -->
@@ -303,16 +404,30 @@
     <div class="ide-modal__head">
       <div>
         <h2>Environment &amp; Runtimes</h2>
-        <p>Connect GitHub, VMs (E2B, Daytona, Coder, Orbit), and model keys. All tokens are AES-GCM encrypted.</p>
+        <p>Connect GitHub, VMs (E2B, Daytona, Orbit) and model keys. Keys are AES-GCM encrypted and stay on Albireo's servers; GitHub tokens never enter a VM.</p>
       </div>
       <button class="ide-iconbtn" type="button" data-ws-env-close aria-label="Close">✕</button>
     </div>
 
     <div class="ide-envlist">
+      <div class="ide-envcard" data-ws-runtime-card hidden>
+        <div class="ide-envcard__head">
+          <span class="ide-envcard__ic"><svg class="cselect__svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
+          <div><b>This session's runtime</b><span data-ws-runtime-sub>Where commands, tests and git run</span></div>
+        </div>
+        <div class="ide-rtpick" role="radiogroup" aria-label="Session runtime" data-ws-runtime-pick>
+          <label><input type="radio" name="rt" value="auto"><span><b>Auto</b><em>Best connected VM, else Instant</em></span></label>
+          <label><input type="radio" name="rt" value="virtual"><span><b>Instant</b><em>Files only, no shell</em></span></label>
+          <label><input type="radio" name="rt" value="e2b"><span><b>E2B</b><em>Firecracker microVM</em></span></label>
+          <label><input type="radio" name="rt" value="daytona"><span><b>Daytona</b><em>Stateful sandbox</em></span></label>
+          <label><input type="radio" name="rt" value="orbit"><span><b>Orbit / VM</b><em>Your dedicated VM</em></span></label>
+        </div>
+      </div>
+
       <div class="ide-envcard">
         <div class="ide-envcard__head">
           <span class="ide-envcard__ic"><img class="lobe" src="img/albireo-mark.svg" alt="" aria-hidden="true"></span>
-          <div><b>Albireo Cloud Sandbox</b><span>Instant file sandbox, real diffing, and live HTML/CSS/JS preview</span></div>
+          <div><b>Albireo Instant Sandbox</b><span>Always available: files, diffs, live HTML/CSS/JS preview. Connect a VM below for a real shell, tests and git.</span></div>
           <span class="ide-badge ide-badge--ok">Active</span>
         </div>
       </div>
@@ -389,6 +504,15 @@
       <a class="ide-btn" href="account.html">Account &amp; API keys →</a>
       <button class="ide-btn ide-btn--primary" type="button" data-ws-env-close>Done</button>
     </div>
+  </div>
+</dialog>
+
+<!-- Command palette (⌘K): sessions, files and actions -->
+<dialog class="ide-modal ide-palette" data-ws-palette aria-label="Command palette">
+  <div class="ide-palette__in">
+    <input class="ide-palette__q" type="search" data-ws-palette-q placeholder="Search sessions, files and actions…" aria-label="Search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="ws-palette-list">
+    <ul class="ide-palette__list" id="ws-palette-list" data-ws-palette-list role="listbox"></ul>
+    <p class="ide-palette__foot"><span>↑↓ to move</span><span>↵ to run</span><span>Esc to close</span></p>
   </div>
 </dialog>
 
