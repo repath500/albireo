@@ -1455,9 +1455,13 @@ body.ide-body {
 }
 .ide-code code { background: none; padding: 0; }
 
-.ide-role { font: 600 10.5px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; padding: 3px 6px; border-radius: 4px; }
-.ide-role--lead { background: rgba(227, 179, 90, .16); color: #e3b35a; }
-.ide-role--side { background: rgba(110, 160, 255, .16); color: #7eb0ff; }
+.ide-role {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 7px; border-radius: 999px;
+  font: 500 11.5px/1.1 var(--font-text); white-space: nowrap;
+}
+.ide-role::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.ide-role--lead { background: rgba(227, 179, 90, .1); color: #e8c47c; }
+.ide-role--side { background: rgba(110, 160, 255, .1); color: #9ec0ff; }
 .ide-reason { font: 400 11px/1 var(--font-mono); color: #7e8490; }
 
 /* Devin-style collapsible "Worked for Xs · N steps" group */
@@ -1940,13 +1944,18 @@ button.ide-stat-pill:hover { border-color: rgba(255, 255, 255, .18); color: #c8c
 .ide-vchip--type_error, .ide-vchip--collection_error, .ide-vchip--missing_test { background: rgba(227, 179, 90, .15); color: #e3b35a; }
 
 .ide-card {
-  margin-left: 40px; padding: 10px 12px; border-radius: 10px; display: grid; gap: 6px;
+  margin-left: 40px; padding: 12px 14px; border-radius: 12px; display: grid; gap: 8px;
   background: #16181d; border: 1px solid rgba(255, 255, 255, .08); color: #dfe3ea; font-size: 13px;
 }
 .ide-card__head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12.5px; }
 .ide-card__head b { font-weight: 600; color: #eceef2; }
-.ide-card__arrow { color: #676d79; }
-.ide-card__status { margin-left: auto; font: 400 11px/1 var(--font-mono); color: #9ea4b0; text-transform: capitalize; }
+.ide-card__arrow { color: #565c68; font-size: 12px; }
+.ide-card__head b { margin-left: 2px; }
+.ide-card__status {
+  margin-left: auto; padding: 3px 8px; border-radius: 999px;
+  font: 500 11.5px/1.1 var(--font-text); color: #9ea4b0; background: rgba(255, 255, 255, .05); text-transform: capitalize;
+}
+.ide-card--receipt.is-warn .ide-card__status { color: #e8c47c; background: rgba(227, 179, 90, .1); }
 .ide-card__goal { margin: 0; line-height: 1.5; }
 .ide-card__list { margin: 0; padding-left: 18px; display: grid; gap: 2px; color: #b9bfca; }
 .ide-card__files { margin: 0; display: flex; flex-wrap: wrap; gap: 5px; }
@@ -1954,10 +1963,6 @@ button.ide-stat-pill:hover { border-color: rgba(255, 255, 255, .18); color: #c8c
 .ide-card__files code:hover { background: rgba(110, 160, 255, .18); }
 .ide-card__meta { margin: 0; font: 400 11.5px/1.4 var(--font-mono); color: #8b909a; }
 .ide-card__meta code { color: #c8cdd6; }
-.ide-card--brief { border-left: 3px solid #e3b35a; }
-.ide-card--receipt { border-left: 3px solid #6ea0ff; }
-.ide-card--receipt.is-warn { border-left-color: #e3b35a; }
-.ide-card--pr { border-left: 3px solid #3dd68c; }
 .ide-card__ic { width: 15px; height: 15px; fill: none; stroke: #3dd68c; stroke-width: 1.5; }
 .ide-card__link { color: #7eb0ff; font: 400 12px var(--font-mono); text-decoration: none; }
 .ide-card__link:hover { text-decoration: underline; }
