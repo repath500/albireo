@@ -1,6 +1,10 @@
 # Albireo Orbit — what was built and how it fits together
 
-Orbit is a standalone **$30/month hosted 24/7 general agent**: each user gets a
+Orbit is a **$30/month hosted 24/7 general agent** (standalone; **$20/month**
+with a Go plan, **$10/month** with Max, and **included in Power**, the $150/month
+plan, where the VM is 3x (6 vCPU, 12 GB, 80 GB) and the higher-tier allowance is
+2x, +$30). Marketing pricing only so far: the worker does not yet meter or bill
+these tiers, see "Pricing tiers" below. Each user gets a
 dedicated VM running the open harness they pick (OpenClaw, Hermes, Goose,
 OpenCode, Pi, fx, or Orbit's built-in `native` agent). AI comes from Albireo
 Fusion: **unlimited `mira`** plus **$15/month** on higher tiers, BYOK and
@@ -121,3 +125,27 @@ python3 build.py && python3 -m http.server -d public 8000
 - The `~/.hermes` / `~/.openclaw` import into `/workspace` is marked "coming soon" and isn't built.
 - Harness adapters fall back to plain text where a harness has no structured output; see `orbitd/HARNESSES.md`.
 - Replace the placeholder contact email; the `workers.dev` URL is hardcoded in the Albireo Key snippets.
+
+## Pricing tiers (marketing, 10 Dec 2026)
+
+The site now advertises these; the control plane and gateway still implement the
+single $30 / $15 shape and need work before billing opens.
+
+| | Orbit alone | with Go ($35) | with Max ($75) | Power ($150) |
+|---|---|---|---|---|
+| Orbit price | $30 | $20 | $10 | included |
+| VM | 2 vCPU, 4 GB, 40 GB | same | same | 6 vCPU, 12 GB, 80 GB |
+| Higher-tier allowance | +$15 | +$15 | +$15 | +$30 |
+| Exa searches / month | 1,000 | 1,000 | 1,000 | unlimited |
+| Images / month | pay as you go | | | 200 Nano Banana 3 + 500 Flux 3.1 |
+
+Plan usage: Go $100, Max $275, Power $600 (Power also: higher `mira` rate limits
+and a faster VM for Workspace sessions). To do: `power`, `orbit-go`, `orbit-max`
+are accepted by `/api/waitlist` already; add them to `PAID_PLANS` in `worker/gateway.ts`,
+plan-aware VM sizing in `worker/orbit/`, the $30 allowance, image metering and the
+Orbit add-on discount.
+
+Plans were renamed on 10 Dec 2026: Pro is **Go**, Ultra is **Max**, Zenith is **Power** (internal plan IDs
+remain `pro`/`ultra`; `power`, `orbit-go`, `orbit-max` are new). Power also gets unlimited Exa searches,
+beta access and the Power-only `antares` pair (Fable 5.2 + Gemini 4 Carbon, $4/$20 per 1M for Carbon;
+published at €5.00 / €25.00). `antares` is marketing-only: it is not in `worker/catalog.ts` and nothing gates it yet.

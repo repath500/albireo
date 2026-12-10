@@ -21,7 +21,7 @@ interface Env extends OrbitEnv {
   E2B_API_KEY?: string; // platform E2B key for managed microVMs (users can also save their own)
 }
 
-const PLANS = new Set(["starter", "pro", "ultra", "zenith", "credits", "orbit", "orbit-pro", "orbit-ultra"]);
+const PLANS = new Set(["starter", "pro", "ultra", "power", "credits", "orbit", "orbit-go", "orbit-max"]);
 const PROVIDERS = new Set(["openrouter", "github", "e2b", "daytona", "vm_url"]);
 
 function makeAuth(env: Env) {

@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
 <head>
-<title>Albireo pricing: free, credits, Pro and Ultra</title>
-<meta name="description" content="Albireo has a free tier. Credits from €5, Pro at €35 a month with €100 of usage, Ultra at €75 with €300. Rates from €0.25 per million input tokens.">
+<title>Albireo pricing: free, credits, Go, Max and Power</title>
+<meta name="description" content="Albireo has a free tier. Credits from €5, Go at $35 a month with $100 of usage, Max at $75 with $275, and Power at $150 with $600 of usage and Orbit included. Rates from €0.25 per million input tokens.">
 <meta property="og:title" content="Albireo pricing">
-<meta property="og:description" content="A free tier, credits from €5, Pro €35, Ultra €75.">
+<meta property="og:description" content="A free tier, credits from €5, Go $35, Max $75, and Power at $150 with $600 of usage and Orbit included.">
 {{HEAD}}
 <link rel="stylesheet" href="site.css">
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
@@ -19,7 +19,7 @@
     <div class="wrap"><div class="hero-text">
       <div class="plans-head">
         <h1 id="hero-h">Prices for paired coding models</h1>
-        <p class="hero__lead">Start on the free tier. Pay per token from €5, or take a monthly plan with usage and the Cloud workspace included.</p>
+        <p class="hero__lead">Start on the free tier. Pay per token from €5, or take a monthly plan: up to $4 of usage for every $1, the Cloud workspace included, and Orbit, your own 24/7 agent VM, bundled at the top.</p>
       </div>
       <h2 class="sr-only" id="plans-h">Plans</h2>
       <div class="grid plans">
@@ -44,37 +44,136 @@
             <li>All six pairs, plus sky</li>
             <li>Cloud workspace, billed from credits</li>
             <li>No API key to set up</li>
+            <li>Orbit VM on its own, $30/mo</li>
             <li>Credits last 12 months</li>
           </ul>
         </article>
         <article class="card card--plan span-3">
-          <h3>Pro</h3>
+          <h3>Go</h3>
           <p class="plan__for">For daily solo coding</p>
-          <p class="price"><span class="t-stat">€35</span><span class="muted">a month</span></p>
-          <a class="btn btn--outline" href="account.html#plans">Request Pro</a>
+          <p class="price"><span class="t-stat">$35</span><span class="muted">a month</span></p>
+          <a class="btn btn--outline" href="account.html#plans">Request Go</a>
           <ul class="checks">
-            <li>€100 of usage each month</li>
+            <li><strong>$100 of usage</strong> each month (2.9× value)</li>
             <li>mira, altair and vega</li>
             <li>Cloud workspace included</li>
-            <li>More usage from credits</li>
+            <li>Add Orbit for <strong>$20/mo</strong>, not $30</li>
           </ul>
         </article>
         <article class="card card--plan span-3">
-          <h3>Ultra</h3>
+          <h3>Max</h3>
           <p class="plan__for">For long agent runs</p>
-          <p class="price"><span class="t-stat">€75</span><span class="muted">a month</span></p>
-          <a class="btn btn--outline" href="account.html#plans">Request Ultra</a>
+          <p class="price"><span class="t-stat">$75</span><span class="muted">a month</span></p>
+          <a class="btn btn--outline" href="account.html#plans">Request Max</a>
           <ul class="checks">
-            <li>€300 of usage each month</li>
-            <li>Everything in Pro, plus deneb</li>
+            <li><strong>$275 of usage</strong> each month (3.7× value)</li>
+            <li>Everything in Go, plus deneb</li>
             <li>Priority sandboxes</li>
-            <li>rigel and sirius from credits</li>
+            <li>Add Orbit for just <strong>$10/mo</strong></li>
           </ul>
+        </article>
+        <article class="card card--plan card--power ground-inverse span-12" id="power">
+          <div class="power__main">
+            <p class="power__tag">Best value · Orbit included</p>
+            <h3>Power</h3>
+            <p class="plan__for">Workspace, Orbit and the strongest pair, with the limits lifted</p>
+            <p class="price"><span class="t-stat">$150</span><span class="muted">a month</span></p>
+            <p class="power__sum"><strong>$600 of usage every month.</strong> That is $4 of usage for every $1, and at pair rates it covers up to <strong>$1,667 of Lead-alone API spend</strong>.</p>
+            <a class="btn btn--primary" href="account.html#plans">Request Power</a>
+          </div>
+          <div class="power__cols">
+            <div>
+              <h4>Orbit, included and bigger</h4>
+              <ul class="checks">
+                <li><strong>Orbit VM included</strong>, a $30 value</li>
+                <li><strong>3× the VM:</strong> 6 vCPU, 12 GB RAM</li>
+                <li><strong>2× the higher-tier allowance:</strong> +$30 a month, up from +$15</li>
+                <li><strong>Unlimited Exa.ai searches</strong>, plus unlimited <code class="inline-code">mira</code> and Chromium</li>
+              </ul>
+            </div>
+            <div>
+              <h4>A faster coding workspace</h4>
+              <ul class="checks">
+                <li><strong>Higher rate limits on <code class="inline-code">mira</code></strong> for long, parallel agent runs</li>
+                <li><strong>Faster VM</strong> for every coding session</li>
+                <li>Everything in Max: deneb and priority parallel sandboxes</li>
+              </ul>
+            </div>
+            <div>
+              <h4>Paid extras, free on us</h4>
+              <ul class="checks">
+                <li><strong>200 images a month</strong> with Nano Banana 3</li>
+                <li><strong>500 images a month</strong> with Flux 3.1</li>
+                <li><strong>2× the storage</strong>: 80 GB on your Orbit VM</li>
+                <li><strong>Unlimited Exa searches</strong>, up from 1,000 a month</li>
+              </ul>
+            </div>
+            <div>
+              <h4>Only on Power</h4>
+              <ul class="checks">
+                <li><strong><code class="inline-code">antares</code></strong>: Fable 5.2 + Gemini 4 Carbon, our highest tier</li>
+                <li><strong>Beta access</strong> to new models, pairs and features before anyone else</li>
+              </ul>
+            </div>
+          </div>
         </article>
       </div>
     </div></div>
   </section>
 
+  <section class="section" id="value" aria-labelledby="value-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>value</p>
+          <h2 id="value-h">Every plan dollar buys more than a dollar. <span class="muted">Power buys the most.</span></h2>
+          <p class="t-lead">Included usage is billed at pair rates, which already run 37 to 65% under the Lead model alone. Stack the two and a $150 plan covers what would cost over $1,600 on the direct API.</p>
+          <ul class="facts">
+            <li>Go: $1 buys $2.90 of usage</li>
+            <li>Max: $1 buys $3.67 of usage</li>
+            <li>Power: $1 buys $4.00 of usage, plus Orbit included</li>
+          </ul>
+          <p class="t-small muted">Lead-alone value is the usage divided by (1 minus the pair's saving) at list rates, before cache discounts: mira −65%, vega −64%, deneb −64%. Rounded to the nearest dollar. Plan usage covers the pairs your plan includes; Go covers mira, altair and vega.</p>
+        </div>
+        <div class="span-6 start-7">
+          <div class="bm-table-wrap bm-table-wrap--flush"><table class="bm-table value-table">
+            <caption class="sr-only">Direct-API value of each plan's monthly usage, by pair</caption>
+            <thead><tr><th scope="col">Same work, billed direct</th><th scope="col">Go<br><span class="muted">$35</span></th><th scope="col">Max<br><span class="muted">$75</span></th><th scope="col" class="is-power">Power<br><span>$150</span></th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Monthly usage included</th><td>$100</td><td>$275</td><td class="is-power"><b>$600</b></td></tr>
+              <tr><th scope="row">On <code class="inline-code">mira</code> vs. MiniMax M4 alone</th><td>$286</td><td>$786</td><td class="is-power"><b>$1,714</b></td></tr>
+              <tr><th scope="row">On <code class="inline-code">vega</code> vs. Sonnet 5.5 alone</th><td>$278</td><td>$764</td><td class="is-power"><b>$1,667</b></td></tr>
+              <tr><th scope="row">On <code class="inline-code">deneb</code> vs. Gemini 4 Neon alone</th><td>·</td><td>$764</td><td class="is-power"><b>$1,667</b></td></tr>
+              <tr><th scope="row">Direct value per $1 you pay (vega)</th><td>7.9×</td><td>10.2×</td><td class="is-power"><b>11.1×</b></td></tr>
+              <tr><th scope="row">Orbit 24/7 VM</th><td>+$20/mo</td><td>+$10/mo</td><td class="is-power"><b>Included</b></td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section ground-inverse" id="orbit-bundle" aria-labelledby="orbit-bundle-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Albireo Orbit</p>
+          <h2 id="orbit-bundle-h">Your own 24/7 agent VM. <span class="muted">Cheaper with every plan.</span></h2>
+          <p class="t-lead">Just want Orbit? It is still <strong>$30 a month</strong> on its own, no plan needed. Hold a plan and it drops to $20 on Go and $10 on Max. On Power it is included, with a VM three times the size.</p>
+          <p><a class="btn btn--primary" href="orbit.html">See what Orbit does</a> <a class="btn btn--secondary" href="orbit-setup.html">Launch an Orbit VM</a></p>
+        </div>
+        <div class="span-6 start-7">
+          <ul class="rows orbit-ladder">
+            <li><span class="rows__name">Orbit alone</span><p>No plan needed. 2 vCPU, 4 GB, unlimited <code class="inline-code">mira</code> and +$15 on higher tiers</p><span class="rows__value">$30</span></li>
+            <li><span class="rows__name">With Go</span><p>The same VM, $10 off</p><span class="rows__value">$20 <em class="save">−33%</em></span></li>
+            <li><span class="rows__name">With Max</span><p>The same VM, $20 off</p><span class="rows__value">$10 <em class="save">−67%</em></span></li>
+            <li class="is-hl"><span class="rows__name">With Power</span><p>6 vCPU, 12 GB, 80 GB storage, +$30 on higher tiers, free image credits, unlimited Exa searches, <code class="inline-code">antares</code> and beta access</p><span class="rows__value">Included</span></li>
+          </ul>
+          <p class="t-small rates__how">Orbit on Go or Max is the standard VM, billed as an add-on to your plan. Power's bigger VM and extras come only with Power.</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
   <section class="section" id="savings" aria-labelledby="savings-h">
     <div class="wrap">
@@ -94,6 +193,7 @@
               <label><input type="radio" name="pair" value="deneb">{{t:deneb}}deneb</label>
               <label><input type="radio" name="pair" value="rigel">{{t:rigel}}rigel</label>
               <label><input type="radio" name="pair" value="sirius">{{t:sirius}}sirius</label>
+              <label><input type="radio" name="pair" value="antares">{{t:antares}}antares</label>
             </div>
             <div class="calc__field"><label for="c-in">Input tokens a month</label><output id="c-in-o">50M</output><input id="c-in" name="in" type="range" min="5" max="500" step="5" value="50"></div>
             <div class="calc__field"><label for="c-out">Output tokens a month</label><output id="c-out-o">10M</output><input id="c-out" name="out" type="range" min="1" max="100" step="1" value="10"></div>
@@ -148,8 +248,10 @@
         <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:deneb}}deneb</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Neon</span><span role="cell" class="m">{{p:thinkingmachines}}Inkling-2-Small</span><span role="cell">1M context, images</span><span role="cell" class="sv">−64%</span><span role="cell" class="n">€1.00</span><span role="cell" class="n">€4.65</span></div>
         <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:rigel}}rigel</span><span role="cell" class="m">{{i:claude-color}}Opus 5.5</span><span role="cell" class="m">{{i:zai}}GLM 5.4</span><span role="cell">Top quality</span><span role="cell" class="sv">−51%</span><span role="cell" class="n">€1.95</span><span role="cell" class="n">€8.40</span></div>
         <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:sirius}}sirius</span><span role="cell" class="m">{{i:claude-color}}Fable 5.2</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Neon</span><span role="cell">Strongest pair</span><span role="cell" class="sv">−37%</span><span role="cell" class="n">€4.35</span><span role="cell" class="n">€21.65</span></div>
+        <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:antares}}antares</span><span role="cell" class="m">{{i:claude-color}}Fable 5.2</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Carbon</span><span role="cell">Power plan only</span><span role="cell" class="sv">−28%</span><span role="cell" class="n">€5.00</span><span role="cell" class="n">€25.00</span></div>
         <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:sky}}sky</span><span role="cell">Any Lead</span><span role="cell">Any Sidekick</span><span role="cell">Custom pair</span><span role="cell" class="sv">·</span><span role="cell" class="n">Per model</span><span role="cell" class="n">Per model</span></div>
       </div>
+      <p class="t-small rates__how" id="power-pair"><code class="inline-code">antares</code> pairs Fable 5.2 with Gemini 4 Carbon ($4 / $20 per million tokens) and is available on the Power plan only. Its rate is the same 30/70 formula as the other pairs.</p>
       <p class="t-small rates__how" id="reasoning">Every pair runs at low, medium or high reasoning, with no reasoning-off mode. Reasoning tokens bill as output at the pair's rate.</p>
     </div>
   </section>
@@ -190,7 +292,7 @@
           <ul class="facts">
             <li><strong>Per-turn billing + 10–12% margin:</strong> You pay for whichever model actually ran on each turn—zero 30/70 split risk.</li>
             <li><strong>Mix sources per slot:</strong> e.g. Opus 5.5 on your own Claude Max plan via <code class="inline-code">albireo-connect</code> + a cheap Sidekick on credits.</li>
-            <li><strong>Plans:</strong> Available on all paid credits, plus Ultra's included €300 (for Ultra-tier models). Off Free so saved pairs stay stable.</li>
+            <li><strong>Plans:</strong> Available on all paid credits, plus the usage included with Max ($275) and Power ($600). Off Free so saved pairs stay stable.</li>
           </ul>
           <p><a class="btn btn--primary" href="account.html">Build a Sky pair</a> <a class="btn btn--secondary" href="models.html">Browse 15 + 15 models</a></p>
         </div>
@@ -260,7 +362,7 @@
           <p>Run the Lead on your own plan and the Sidekick on credits. Each slot fails over on its own.</p>
         </article>
       </div>
-      <p class="byo-link"><a class="link" href="download.html#connect">Connect your plan</a> · <a class="link" href="orbit.html">Looking for a 24/7 hosted general agent VM? See Albireo Orbit ($30/mo)</a></p>
+      <p class="byo-link"><a class="link" href="download.html#connect">Connect your plan</a> · <a class="link" href="orbit.html">Looking for a 24/7 hosted general agent VM? See Albireo Orbit (from $10/mo with a plan, included in Power)</a></p>
     </div>
   </section>
 
@@ -269,9 +371,12 @@
       <div class="section-head"><p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Questions</p>
 <h2 id="faq-h">Questions about pricing</h2></div>
       <div class="faq">
-        <div class="faq__item"><h3>Does unused Pro usage roll over?</h3><p>No. The €100 on Pro and €300 on Ultra reset each month. Prepaid credits last 12 months.</p></div>
+        <div class="faq__item"><h3>Does unused plan usage roll over?</h3><p>No. The $100 on Go, $275 on Max and $600 on Power reset each month. Prepaid credits last 12 months.</p></div>
         <div class="faq__item"><h3>What happens when the included usage runs out?</h3><p>Usage is drawn from your prepaid credits at the same rates. The same goes for pairs your plan does not include.</p></div>
-        <div class="faq__item"><h3>Do I need my own key on Pro?</h3><p>No. Pro and Ultra run on Albireo's own accounts. The key is only needed for the free tier.</p></div>
+        <div class="faq__item"><h3>Do I need my own key on a paid plan?</h3><p>No. Go, Max and Power run on Albireo's own accounts. The key is only needed for the free tier.</p></div>
+        <div class="faq__item"><h3>What does Power include that Max does not?</h3><p>$600 of usage a month instead of $275, Orbit included, a coding workspace with higher <code class="inline-code">mira</code> rate limits and a faster VM, and a free allowance of 200 Nano Banana 3 images and 500 Flux 3.1 images a month.</p></div>
+        <div class="faq__item"><h3>Is the Power usage shared with Orbit?</h3><p>The $600 covers the API and the Cloud workspace. Orbit keeps its own higher-tier allowance, which is +$30 a month on Power and +$15 on every other Orbit, so the two do not compete for the same dollars.</p></div>
+        <div class="faq__item"><h3>How does the Orbit discount work?</h3><p>Orbit is $30 a month alone, $20 with an active Go plan and $10 with an active Max plan. It is the same VM at a lower price. On Power it is included and runs on the larger VM.</p></div>
         <div class="faq__item"><h3>Why do the €5 and €10 packs carry a fee?</h3><p>Card processing costs about 1.5% plus €0.25 a payment, which a small pack's margin cannot cover.</p></div>
         <div class="faq__item"><h3>How often do rates change?</h3><p>We check model prices every month. Rates move when a model's cheapest standard price moves.</p></div>
         <div class="faq__item"><h3>Does reasoning effort change the rate?</h3><p>No. Higher effort makes more output tokens, billed at the same rate per million.</p></div>
@@ -280,7 +385,7 @@
   </section>
 </main>
 
-<!--CLOSE h="Start free, pay when you need more" p="A free tier to start. Credits from €5, Pro from €35 a month."-->
+<!--CLOSE h="Start free, pay when you need more" p="A free tier to start. Credits from €5, Go from $35 a month, Power at $150 with Orbit included."-->
 {{FOOTER}}
 </body>
 </html>

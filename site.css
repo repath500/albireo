@@ -2201,20 +2201,20 @@ main { overflow-x: clip; }
   .figures > div:first-child { border-top: 0; padding-top: 0; }
 }
 
-/* ================= Zenith plan, plan value table, Orbit bundle (2026-12-10) ================= */
-.plans > .card--plan.card--zenith { grid-row: auto; grid-template-rows: none; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s-6) var(--s-7); align-content: stretch; padding: var(--s-7); background: var(--bg); color: var(--ink); border: 1px solid #c88a1e; box-shadow: 0 30px 70px -40px rgba(11, 22, 46, .6); }
-.zenith__main { display: grid; align-content: start; gap: var(--s-4); }
-.zenith__main > * { margin: 0; }
-.zenith__tag { justify-self: start; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 4px; background: rgba(227, 179, 90, .16); color: #e3b35a; font: 500 12px/1 var(--font-mono); }
-.zenith__main .plan__for { margin: 0; color: var(--p-inv-muted); }
-.zenith__main .price .t-stat { font-family: var(--font-display); }
-.zenith__sum { font-size: 17px; line-height: 1.5; max-width: 38ch; }
-.zenith__main .btn { justify-self: start; }
-.zenith__cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6); align-content: start; }
-.zenith__cols h4 { margin: 0 0 var(--s-3); font: 500 13px/1.4 var(--font-mono); color: #e3b35a; }
-.card--zenith .checks li::before { color: #e3b35a; }
-.card--zenith .muted { color: var(--p-inv-muted); }
-@media (max-width: 1023px) { .plans > .card--plan.card--zenith { grid-template-columns: 1fr; padding: var(--s-6); } .zenith__cols { grid-template-columns: 1fr; gap: var(--s-5); } }
+/* ================= Power plan, plan value table, Orbit bundle (2026-12-10) ================= */
+.plans > .card--plan.card--power { grid-row: auto; grid-template-rows: none; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: var(--s-6) var(--s-7); align-content: stretch; padding: var(--s-7); background: var(--bg); color: var(--ink); border: 1px solid #c88a1e; box-shadow: 0 30px 70px -40px rgba(11, 22, 46, .6); }
+.power__main { display: grid; align-content: start; gap: var(--s-4); }
+.power__main > * { margin: 0; }
+.power__tag { justify-self: start; display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 4px; background: rgba(227, 179, 90, .16); color: #e3b35a; font: 500 12px/1 var(--font-mono); }
+.power__main .plan__for { margin: 0; color: var(--p-inv-muted); }
+.power__main .price .t-stat { font-family: var(--font-display); }
+.power__sum { font-size: 17px; line-height: 1.5; max-width: 38ch; }
+.power__main .btn { justify-self: start; }
+.power__cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-6); align-content: start; }
+.power__cols h4 { margin: 0 0 var(--s-3); font: 500 13px/1.4 var(--font-mono); color: #e3b35a; }
+.card--power .checks li::before { color: #e3b35a; }
+.card--power .muted { color: var(--p-inv-muted); }
+@media (max-width: 1023px) { .plans > .card--plan.card--power { grid-template-columns: 1fr; padding: var(--s-6); } .power__cols { grid-template-columns: 1fr; gap: var(--s-5); } }
 
 .bm-table-wrap--flush { margin-top: 0; }
 .value-table { min-width: 460px; }
@@ -2223,9 +2223,9 @@ main { overflow-x: clip; }
 .value-table thead th:first-child { text-align: left; }
 .value-table td { text-align: right; }
 .value-table td b { font-weight: 600; }
-.value-table .is-zenith { background: rgba(200, 138, 30, .1); }
-.value-table thead th.is-zenith { color: #8c5a08; background: rgba(200, 138, 30, .16); }
-.value-table thead th.is-zenith span { color: #111622; font-weight: 600; }
+.value-table .is-power { background: rgba(200, 138, 30, .1); }
+.value-table thead th.is-power { color: #8c5a08; background: rgba(200, 138, 30, .16); }
+.value-table thead th.is-power span { color: #111622; font-weight: 600; }
 
 .orbit-ladder .rows__name { font-family: var(--font-mono); font-size: 15px; }
 .orbit-ladder .rows__value { font-family: var(--font-display); font-size: 28px; font-weight: 300; }
@@ -2235,11 +2235,11 @@ main { overflow-x: clip; }
 .orbit-ladder > li.is-hl .rows__value { color: #e3b35a; }
 @media (max-width: 639px) { .orbit-ladder .rows__value { font-size: 22px; } .orbit-ladder > li > p { grid-column: 1 / -1; grid-row: 2; } }
 
-/* Orbit page: standard vs Zenith spec cards, and plan add-on pricing */
+/* Orbit page: standard vs Power spec cards, and plan add-on pricing */
 .orbit-tiers { margin-top: var(--s-7); }
 .orbit-tiers .card { display: grid; align-content: start; gap: var(--s-4); padding: var(--s-6); }
 .orbit-tiers .card > * { margin: 0; }
-.orbit-tiers .card--dark.is-zenith { border-color: #c88a1e; background: rgba(227, 179, 90, .07); }
+.orbit-tiers .card--dark.is-power { border-color: #c88a1e; background: rgba(227, 179, 90, .07); }
 .orbit-spec { display: grid; gap: 0; margin: 0; }
 .orbit-spec > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-4); padding: var(--s-3) 0; border-bottom: 1px solid rgba(244, 239, 230, .12); font-size: 15px; }
 .orbit-spec > div:last-child { border-bottom: 0; }
@@ -2251,4 +2251,4 @@ main { overflow-x: clip; }
 .orbit-addons b { font-family: var(--font-display); font-size: 26px; font-weight: 300; }
 .orbit-addons span { font-size: 13px; color: var(--muted); }
 .orbit-addons li.is-hl { border-color: #c88a1e; background: #fbf4e3; }
-.post-table .is-zenith { background: rgba(200, 138, 30, .08); }
+.post-table .is-power { background: rgba(200, 138, 30, .08); }

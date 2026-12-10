@@ -24,7 +24,7 @@
         <a class="btn btn--primary" href="#leads">15 Leads</a>
         <a class="btn btn--secondary" href="#sidekicks">15 Sidekicks</a>
         <a class="btn btn--secondary" href="#byok">Bring your own key</a>
-        <a class="btn btn--secondary" href="#subs">3 Subscriptions</a>
+        <a class="btn btn--secondary" href="#subs">4 Subscriptions</a>
         <a class="btn btn--secondary" href="compare.html">Compare Fusion models</a>
       </div>
     </div></div>
@@ -86,6 +86,27 @@
     </div>
   </section>
 
+  <section class="section ground-inverse" id="power-models" aria-labelledby="power-models-h">
+    <div class="wrap">
+      <div class="grid">
+        <div class="span-5 stack-6">
+          <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Power plan only</p>
+          <h2 id="power-models-h"><code class="inline-code">antares</code>. <span class="muted">Fable 5.2 + Gemini 4 Carbon.</span></h2>
+          <p class="t-lead">Our highest tier. Fable 5.2 plans and signs off, and Gemini 4 Carbon, a Sidekick a step up from the rest of the catalog, does the reading, editing and test loops. It is available to Power subscribers only, with the other pairs and beta access to what we ship next.</p>
+          <p><a class="btn btn--primary" href="pricing.html#power">See the Power plan</a></p>
+        </div>
+        <div class="span-6 start-7">
+          <div class="rate-table rate-table--catalog" role="table" aria-label="Power-only models">
+            <div class="rate-table__row rate-table__row--head" role="row"><span role="columnheader">Slot</span><span role="columnheader">Model</span><span role="columnheader">Notes</span><span role="columnheader">Input</span><span role="columnheader">Output</span></div>
+            <div class="rate-table__row" role="row"><span role="cell" class="id">Lead</span><span role="cell" class="m">{{i:claude-color}}Fable 5.2</span><span role="cell">Anthropic top reasoning flagship</span><span role="cell" class="n">$8.00</span><span role="cell" class="n">$40.00</span></div>
+            <div class="rate-table__row" role="row"><span role="cell" class="id">Sidekick</span><span role="cell" class="m">{{i:gemini-color}}Gemini 4 Carbon</span><span role="cell">Power only, high-end Sidekick</span><span role="cell" class="n">$4.00</span><span role="cell" class="n">$20.00</span></div>
+            <div class="rate-table__row" role="row"><span role="cell" class="id">{{t:antares}}antares</span><span role="cell" class="m">Pair rate</span><span role="cell">−28% against Fable 5.2 alone</span><span role="cell" class="n">€5.00</span><span role="cell" class="n">€25.00</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="byok" aria-labelledby="byok-h">
     <div class="wrap">
       <div class="section-head">
@@ -117,44 +138,57 @@
     <div class="wrap">
       <div class="section-head">
         <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>Subscriptions</p>
-        <h2 id="subs-h">Three plans for maximum bang for your buck.</h2>
-        <p>Because Sidekicks absorb ~70% of your coding tokens, monthly plans stretch 2.7× to 4× further than raw frontier API billing.</p>
+        <h2 id="subs-h">Four plans for maximum bang for your buck.</h2>
+        <p>Because Sidekicks absorb ~70% of your coding tokens, monthly plans stretch 2.7× to 4× further than raw frontier API billing, and Power bundles your own 24/7 Orbit VM on top.</p>
       </div>
       <div class="grid plans">
-        <article class="card card--plan span-4">
+        <article class="card card--plan span-3">
           <h3>Starter</h3>
           <p class="plan__for">Stretch your solo budget</p>
-          <p class="price"><span class="t-stat">€15</span><span class="muted">a month</span></p>
+          <p class="price"><span class="t-stat">$15</span><span class="muted">a month</span></p>
           <a class="btn btn--secondary" href="account.html#plans">Request Starter</a>
           <ul class="checks">
-            <li><strong>€40 of usage</strong> every month (2.7× value)</li>
+            <li><strong>$40 of usage</strong> every month (2.7× value)</li>
             <li>mira, altair &amp; single-lab budget Constellations</li>
             <li>BYOK &amp; albireo-connect included</li>
             <li>Overflow billed from prepaid credits</li>
           </ul>
         </article>
-        <article class="card card--plan is-featured span-4">
-          <h3>Pro</h3>
+        <article class="card card--plan span-3">
+          <h3>Go</h3>
           <p class="plan__for">For daily solo coding</p>
-          <p class="price"><span class="t-stat">€35</span><span class="muted">a month</span></p>
-          <a class="btn btn--primary" href="account.html#plans">Request Pro</a>
+          <p class="price"><span class="t-stat">$35</span><span class="muted">a month</span></p>
+          <a class="btn btn--primary" href="account.html#plans">Request Go</a>
           <ul class="checks">
-            <li><strong>€100 of usage</strong> every month (2.9× value)</li>
-            <li>mira, altair, vega &amp; Constellations</li>
+            <li><strong>$100 of usage</strong> every month (2.9× value)</li>
+            <li>mira, altair, vega &amp; Constellations, BYOK at 0% fee</li>
             <li>Cloud workspace sandboxes included</li>
-            <li>BYOK at 0% fee + subscription failover</li>
+            <li>Orbit VM for $20/mo, not $30</li>
           </ul>
         </article>
-        <article class="card card--plan span-4">
-          <h3>Ultra</h3>
+        <article class="card card--plan span-3">
+          <h3>Max</h3>
           <p class="plan__for">Heavy multi-agent &amp; long runs</p>
-          <p class="price"><span class="t-stat">€75</span><span class="muted">a month</span></p>
-          <a class="btn btn--secondary" href="account.html#plans">Request Ultra</a>
+          <p class="price"><span class="t-stat">$75</span><span class="muted">a month</span></p>
+          <a class="btn btn--secondary" href="account.html#plans">Request Max</a>
           <ul class="checks">
-            <li><strong>€300 of usage</strong> every month (4× value)</li>
-            <li>Everything in Pro, plus deneb (1M ctx)</li>
+            <li><strong>$275 of usage</strong> every month (3.7× value)</li>
+            <li>Everything in Go, plus deneb (1M ctx)</li>
             <li>Priority parallel Cloud sandboxes</li>
-            <li>rigel &amp; sirius overflow from credits</li>
+            <li>Orbit VM for just $10/mo</li>
+          </ul>
+        </article>
+        <article class="card card--plan is-featured span-3">
+          <h3>Power</h3>
+          <p class="plan__for">Workspace and Orbit, maxed out</p>
+          <p class="price"><span class="t-stat">$150</span><span class="muted">a month</span></p>
+          <a class="btn btn--primary" href="account.html#plans">Request Power</a>
+          <ul class="checks">
+            <li><strong>$600 of usage</strong> every month (4× value)</li>
+            <li><strong>Orbit VM included</strong> on a 3× VM, with 2× higher-tier usage</li>
+            <li>Higher mira rate limits + a faster coding VM</li>
+            <li>Free 200 Nano Banana 3 and 500 Flux 3.1 images a month, unlimited Exa searches</li>
+            <li>Exclusive <code class="inline-code">antares</code> pair (Fable 5.2 + Gemini 4 Carbon) and beta access</li>
           </ul>
         </article>
       </div>
@@ -162,7 +196,7 @@
   </section>
 </main>
 
-<!--CLOSE h="Pair any Lead with any Sidekick" p="Start free with your OpenRouter key, or request Starter, Pro or Ultra."-->
+<!--CLOSE h="Pair any Lead with any Sidekick" p="Start free with your OpenRouter key, or request Starter, Go, Max or Power."-->
 {{FOOTER}}
 </body>
 </html>

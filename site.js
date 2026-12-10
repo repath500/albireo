@@ -81,6 +81,7 @@ const RATES = {
   deneb:  { lead: 'Gemini 4 Neon', alone: [2.60, 12.98], us: [1.00, 4.65] },
   rigel:  { lead: 'Opus 5.5',      alone: [3.46, 17.30], us: [1.95, 8.40] },
   sirius: { lead: 'Fable 5.2',     alone: [6.92, 34.60], us: [4.35, 21.65] },
+  antares: { lead: 'Fable 5.2',    alone: [6.92, 34.60], us: [5.00, 25.00] },
 };
 const eur = (n) => '€' + n.toLocaleString('en-IE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 document.querySelectorAll('[data-calc]').forEach((form) => {

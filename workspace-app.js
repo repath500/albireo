@@ -2017,7 +2017,7 @@ async function boot() {
     $('[data-ws-avatar]').textContent = (state.user.name || state.user.email)[0].toUpperCase();
   }
   if (plan && plan.tier && plan.tier !== 'free') {
-    const label = plan.tier.charAt(0).toUpperCase() + plan.tier.slice(1);
+    const label = ({ pro: 'Go', ultra: 'Max', power: 'Power', starter: 'Starter' })[plan.tier] || (plan.tier.charAt(0).toUpperCase() + plan.tier.slice(1));
     const pill = $('[data-ws-plan]');
     pill.hidden = false;
     pill.textContent = label;

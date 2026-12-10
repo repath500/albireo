@@ -1,4 +1,5 @@
 // Albireo accounts: sign in / sign up (Better Auth at /api/auth) and the account page (/api/*).
+const PLAN_LABELS = { pro: 'Go', ultra: 'Max', power: 'Power', starter: 'Starter' };
 
 const api = async (path, opts = {}) => {
   const res = await fetch(path, {
@@ -421,7 +422,7 @@ if (acct) {
     });
     const planActive = $('[data-plan-active]');
     if (planActive && me.plan && me.plan.tier && me.plan.tier !== 'free') {
-      const label = me.plan.tier.charAt(0).toUpperCase() + me.plan.tier.slice(1);
+      const label = PLAN_LABELS[me.plan.tier] || (me.plan.tier.charAt(0).toUpperCase() + me.plan.tier.slice(1));
       planActive.hidden = false;
       $('[data-plan-badge]').textContent = me.plan.comped ? `${label} · free grant` : `${label} · active`;
       $('[data-plan-note]').textContent = me.plan.note || 'Active on your account';
