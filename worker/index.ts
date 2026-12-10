@@ -19,10 +19,12 @@ interface Env extends OrbitEnv {
   TELEMETRY_BASELINES?: string; // JSON {pairId: modelId} baseline overrides
   WORKSPACE_SESSION?: DurableObjectNamespace; // durable Workspace runs (worker/workspace/session-do.ts)
   E2B_API_KEY?: string; // platform E2B key for managed microVMs (users can also save their own)
+  EXA_API_KEY?: string; // optional Chat Mode web search (Exa); users can also save an "exa" key
+  BRAVE_API_KEY?: string; // optional Chat Mode web search (Brave)
 }
 
 const PLANS = new Set(["starter", "pro", "ultra", "power", "credits", "orbit", "orbit-go", "orbit-max"]);
-const PROVIDERS = new Set(["openrouter", "github", "e2b", "daytona", "vm_url"]);
+const PROVIDERS = new Set(["openrouter", "github", "e2b", "daytona", "vm_url", "exa"]);
 
 function makeAuth(env: Env) {
   return betterAuth({

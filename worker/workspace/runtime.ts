@@ -6,7 +6,9 @@ import { getVmForUser } from "../orbit/db";
 import { parseBaselineEnv } from "../telemetry";
 import { asEffort, callLlm, SpendGuard, type ChatMessage, type Dial, type FetchLike } from "./fusion";
 import { createPullRequestHostSide, repoSlug } from "./github";
-import { createSession, type HarnessResult, type RecordInput, type Session, type StoredMessage, type UsageReport } from "./harness";
+import { autoTitle, CHAT_DEFAULT_TITLE, createChatSession } from "./chat";
+import { createSession, type HarnessResult, type RecordInput, type StoredMessage, type UsageReport } from "./harness";
+import { asWebSearch, createSearchClient } from "./search";
 import {
   createRuntime, d1FileStore, ensureRuntimeWithFallback, resolveRuntimeKind, ShellSandbox, tunnelOrbitTransport,
   type RuntimeKind, type RuntimePreference, type RuntimeSecrets, type SandboxRuntime,
@@ -18,6 +20,14 @@ export interface WorkspaceEnv extends GatewayEnv {
   ORBIT_TUNNEL?: DurableObjectNamespace;
   /** Platform E2B key: managed microVMs for users without their own key. */
   E2B_API_KEY?: string;
+  /** Chat Mode web search backends (optional; zero-key DuckDuckGo / Wikipedia otherwise). */
+  EXA_API_KEY?: string;
+  BRAVE_API_KEY?: string;
+}
+
+/** What the run loop needs from a live session to apply control commands (coding or chat). */
+export interface LiveSession {
+  apply: (cmd: ControlCommand) => Promise<boolean>;
 }
 
 export const PAID_PLANS = new Set(["starter", "pro", "ultra"]);
@@ -48,10 +58,15 @@ export interface TaskRow {
   runId: string | null;
   pausedReason: string | null;
   prUrl: string | null;
+  /** "code" (files + runtime + coding harness) or "chat" (no files, no VM, web search). */
+  mode: string;
+  webSearch: string;
 }
 
 export const TASK_COLUMNS =
-  "id, userId, title, pair, effort, status, repo, createdAt, updatedAt, runtime, runtimeKind, sandboxId, subagentPolicy, maxConcurrency, spendCapUsd, signOff, dial, runId, pausedReason, prUrl";
+  "id, userId, title, pair, effort, status, repo, createdAt, updatedAt, runtime, runtimeKind, sandboxId, subagentPolicy, maxConcurrency, spendCapUsd, signOff, dial, runId, pausedReason, prUrl, mode, webSearch";
+
+export const isChatTask = (t: Pick<TaskRow, "mode">) => t.mode === "chat";
 
 export async function loadTask(env: GatewayEnv, taskId: string, userId: string): Promise<TaskRow | null> {
   return env.DB.prepare(`SELECT ${TASK_COLUMNS} FROM workspace_task WHERE id = ? AND userId = ?`).bind(taskId, userId).first<TaskRow>();
@@ -62,6 +77,7 @@ export function publicTask(t: TaskRow) {
     id: t.id, title: t.title, pair: t.pair, effort: t.effort, status: t.status, repo: t.repo, createdAt: t.createdAt, updatedAt: t.updatedAt,
     runtime: t.runtime, runtimeKind: t.runtimeKind, sandboxId: t.sandboxId, subagentPolicy: t.subagentPolicy, maxConcurrency: t.maxConcurrency,
     spendCapUsd: t.spendCapUsd, signOff: Boolean(t.signOff), dial: t.dial, pausedReason: t.pausedReason, prUrl: t.prUrl, runId: t.runId,
+    mode: t.mode === "chat" ? "chat" : "code", webSearch: asWebSearch(t.webSearch),
   };
 }
 
@@ -349,8 +365,10 @@ export interface RunParams {
   waitUntil: (p: Promise<unknown>) => void;
   fetch?: FetchLike;
   signal?: AbortSignal;
+  /** Chat Mode: override the task's web search setting for this run (persisted). */
+  webSearch?: string;
   /** Called once the session exists (the DO keeps it to apply control commands). */
-  onSession?: (s: Session, runId: string) => void;
+  onSession?: (s: LiveSession, runId: string) => void;
   /** Poll the D1 control queue (direct mode). The DO applies controls in-process instead. */
   pollQueue?: boolean;
 }
@@ -405,6 +423,8 @@ export async function runTask(env: WorkspaceEnv, p: RunParams): Promise<{ error:
     return row;
   };
   await record({ kind: "user", role: null, model: null, reason: null, content: p.prompt });
+
+  if (isChatTask(task)) return runChatTask(env, p, task, prep, runId, history, record);
 
   let rt: SandboxRuntime;
   try {
@@ -506,8 +526,93 @@ export async function runTask(env: WorkspaceEnv, p: RunParams): Promise<{ error:
   };
 }
 
+/** Chat Mode run: no files and no VM; the lightweight Fusion chat loop with optional web tools. */
+async function runChatTask(
+  env: WorkspaceEnv,
+  p: RunParams,
+  task: TaskRow,
+  prep: Extract<RunPrep, { ok: true }>,
+  runId: string,
+  history: ChatMessage[],
+  record: (m: RecordInput) => Promise<StoredMessage>,
+): Promise<{ error: string | null; result: HarnessResult | null; payload: Record<string, unknown> }> {
+  const webSearch = asWebSearch(p.webSearch ?? task.webSearch);
+  if (webSearch !== task.webSearch) {
+    task.webSearch = webSearch;
+    await env.DB.prepare(`UPDATE workspace_task SET webSearch = ? WHERE id = ?`).bind(webSearch, task.id).run();
+  }
+  if (!history.length && (!task.title || task.title === CHAT_DEFAULT_TITLE)) {
+    task.title = autoTitle(p.prompt);
+    await env.DB.prepare(`UPDATE workspace_task SET title = ? WHERE id = ?`).bind(task.title, task.id).run();
+    await p.emit({ type: "title", title: task.title });
+  }
+  const runtimeInfo = { kind: "none", label: "Chat", capabilities: { shell: false, git: false, worktrees: false, preview: "none", persistent: false, pause: false } };
+  await p.emit({ type: "runtime", runtime: runtimeInfo });
+
+  const spend = new SpendGuard(task.spendCapUsd && task.spendCapUsd > 0 ? task.spendCapUsd : null);
+  const eurUsd = Number(env.EUR_USD) || 1.16;
+  let monthSpent = prep.allowanceEur !== undefined ? await monthSpendUsd(env, task.userId) : 0;
+  const fetchImpl: FetchLike = p.fetch || ((u, i) => fetch(u, i));
+  const exaKey = webSearch === "off" ? null : (await getUserProviderSecret(env, task.userId, "exa")) || env.EXA_API_KEY || null;
+  const search = webSearch === "off" ? null : createSearchClient({ fetch: fetchImpl, exaKey, braveKey: env.BRAVE_API_KEY || null });
+
+  const session = createChatSession(
+    {
+      prompt: p.prompt,
+      history,
+      pair: prep.pair,
+      effort: prep.effort,
+      dial: prep.pair.dial,
+      webSearch,
+      telemetryPair: { id: prep.pair.id, lead: prep.pair.lead },
+      baselineOverrides: parseBaselineEnv(env.TELEMETRY_BASELINES),
+    },
+    {
+      llm: (plan, onDelta) => callLlm(fetchImpl, prep.key, plan, onDelta, { referer: env.BETTER_AUTH_URL, signal: p.signal, title: "Albireo Chat" }),
+      emit: p.emit,
+      record,
+      spend,
+      search,
+      onUsage: async (u) => {
+        monthSpent += u.telemetry.costUsd ?? 0;
+        p.waitUntil(logWorkspaceUsage(env, task.userId, prep.pair.id, u).catch((err) => console.error("workspace usage_log failed", err)));
+      },
+      stopCheck: () =>
+        prep.allowanceEur !== undefined && monthSpent >= prep.allowanceEur * eurUsd
+          ? `Paused: this month's €${prep.allowanceEur} Workspace allowance is used up. Save your own OpenRouter key on the account page, or add credits, to keep going.`
+          : null,
+      poll: p.pollQueue ? () => drainControlQueue(env, task.id, runId, session) : undefined,
+    },
+  );
+  p.onSession?.(session, runId);
+  LIVE_SESSIONS.set(task.id, { runId, apply: session.apply });
+
+  let result: HarnessResult | null = null;
+  let error: string | null = null;
+  try {
+    result = await session.run();
+    error = result.error;
+  } catch (e) {
+    error = e instanceof Error ? e.message : "Chat run failed.";
+    await record({ kind: "error", role: null, model: null, reason: null, content: error }).catch(() => null);
+  } finally {
+    if (LIVE_SESSIONS.get(task.id)?.runId === runId) LIVE_SESSIONS.delete(task.id);
+  }
+
+  const pausedReason = result?.status === "paused" ? (spend.exceeded ? "spend_cap" : "paused") : null;
+  await env.DB.prepare(`UPDATE workspace_task SET status = ?, pausedReason = ?, updatedAt = ? WHERE id = ?`)
+    .bind(pausedReason ? "paused" : "idle", pausedReason, now(), task.id).run();
+  const fresh = (await loadTask(env, task.id, task.userId)) || task;
+  const msgs = await loadMessages(env, task.id);
+  return {
+    error,
+    result,
+    payload: { task: publicTask(fresh), files: [], messages: msgs, stats: computeStats(msgs), subagents: [], runtime: runtimeInfo, status: result?.status || "error" },
+  };
+}
+
 /** Applies pending D1 control rows for this run (direct mode: control requests may hit any isolate). */
-export async function drainControlQueue(env: GatewayEnv, taskId: string, runId: string, session: Session) {
+export async function drainControlQueue(env: GatewayEnv, taskId: string, runId: string, session: LiveSession) {
   const rows = await env.DB.prepare(
     `SELECT id, subagentId, action, payloadJson FROM workspace_control WHERE taskId = ? AND (runId = ? OR runId IS NULL) AND consumedAt IS NULL ORDER BY createdAt ASC LIMIT 50`,
   ).bind(taskId, runId).all().catch(() => ({ results: [] as unknown[] }));
@@ -531,6 +636,7 @@ export async function enqueueControl(env: GatewayEnv, task: TaskRow, cmd: Contro
 /** Resolve the runtime kind a task would use, without network calls (for badges before a run). */
 export async function predictedRuntime(env: WorkspaceEnv, task: TaskRow) {
   const pres = await runtimePresence(env, task.userId);
+  if (isChatTask(task)) return { preference: "none", kind: "none", sandboxId: null, presence: pres };
   const pref = (RUNTIME_PREFS.has(task.runtime as RuntimePreference) ? task.runtime : "virtual") as RuntimePreference;
   const kind = resolveRuntimeKind(pref, {
     e2b: pres.e2b ? "x" : null, daytona: pres.daytona ? "x" : null, vmUrl: pres.vm_url ? "https://x" : null,

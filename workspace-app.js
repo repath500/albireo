@@ -83,7 +83,7 @@ document.addEventListener('click', (e) => { if (!e.target.closest('.cselect')) c
 // Phones: pickers open as a bottom sheet portalled to <body>, so no scrolling or clipping container can cut them off.
 const sheetMQ = window.matchMedia('(max-width: 639px)');
 sheetMQ.addEventListener?.('change', () => closeAllSelects());
-const SELECT_TITLES = { pair: 'Model', homePair: 'Model', effort: 'Reasoning effort', homeEffort: 'Reasoning effort', policy: 'Subagents', policy2: 'Subagents', homePolicy: 'Subagents' };
+const SELECT_TITLES = { pair: 'Model', homePair: 'Model', effort: 'Reasoning effort', homeEffort: 'Reasoning effort', policy: 'Subagents', policy2: 'Subagents', homePolicy: 'Subagents', web: 'Web search', homeWeb: 'Web search' };
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAllSelects(); });
 
 function mountSelect(root, items, initialValue, onChange) {
@@ -242,16 +242,21 @@ function renderMarkdown(text) {
         const trimmed = line.trim();
         const fmt = (s) => esc(s)
           .replace(/`([^`]+)`/g, '<code>$1</code>')
+          .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, t, u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`)
           .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
-        if (/^[-*]\s+/.test(trimmed)) {
-          if (!inList) { html += '<ul>'; inList = true; }
-          html += `<li>${fmt(trimmed.replace(/^[-*]\s+/, ''))}</li>`;
+        const listTag = /^[-*]\s+/.test(trimmed) ? 'ul' : /^\d+[.)]\s+/.test(trimmed) ? 'ol' : null;
+        if (listTag) {
+          if (inList && inList !== listTag) { html += `</${inList}>`; inList = false; }
+          if (!inList) { html += `<${listTag}>`; inList = listTag; }
+          html += `<li>${fmt(trimmed.replace(/^([-*]|\d+[.)])\s+/, ''))}</li>`;
         } else {
-          if (inList) { html += '</ul>'; inList = false; }
-          if (trimmed) html += `<p>${fmt(line)}</p>`;
+          if (inList) { html += `</${inList}>`; inList = false; }
+          const h = trimmed.match(/^(#{1,4})\s+(.*)$/);
+          if (h) html += `<h${Math.min(4, h[1].length + 2)} class="ide-md-h">${fmt(h[2])}</h${Math.min(4, h[1].length + 2)}>`;
+          else if (trimmed) html += `<p>${fmt(line)}</p>`;
         }
       }
-      if (inList) html += '</ul>';
+      if (inList) html += `</${inList}>`;
       blocks.push(html);
     }
   }
@@ -295,6 +300,22 @@ const POLICY_OPTIONS = [
   { value: 'parallel', label: 'Parallel', meta: 'fan out to subagents', icon: '<svg class="cselect__svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h10"/></svg>' },
 ];
 
+const GLOBE_SVG = '<svg class="cselect__svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6"/><path d="M2.4 8h11.2M8 2.4c1.6 1.6 2.4 3.5 2.4 5.6S9.6 12 8 13.6M8 2.4C6.4 4 5.6 5.9 5.6 8s.8 4 2.4 5.6"/></svg>';
+const GLOBE_OFF_SVG = '<svg class="cselect__svg" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.6" opacity=".45"/><path d="M2.4 8h11.2" opacity=".45"/><path d="M3 3l10 10"/></svg>';
+const WEB_OPTIONS = [
+  { value: 'auto', label: 'Auto search', meta: 'searches when it helps', icon: GLOBE_SVG },
+  { value: 'always', label: 'Always search', meta: 'every answer grounded on the web', icon: GLOBE_SVG },
+  { value: 'off', label: 'Search off', meta: 'model knowledge only', icon: GLOBE_OFF_SVG },
+];
+const WEB_LABEL = { auto: 'Auto search', always: 'Always search', off: 'Search off' };
+const KIND_ICON = {
+  chat: '<svg class="ide-kind" viewBox="0 0 16 16" aria-label="Chat" role="img"><path d="M3 4.2A1.7 1.7 0 0 1 4.7 2.5h6.6A1.7 1.7 0 0 1 13 4.2v4.6a1.7 1.7 0 0 1-1.7 1.7H7.2L4.4 13v-2.5A1.7 1.7 0 0 1 3 8.8z"/></svg>',
+  code: '<svg class="ide-kind" viewBox="0 0 16 16" aria-label="Code" role="img"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></svg>',
+};
+const isChatTask = (t) => t?.mode === 'chat';
+const isChat = () => isChatTask(state.activeTask);
+const WEB_TOOLS = new Set(['web_search', 'web_fetch']);
+
 const RUNTIME_LABEL = { virtual: 'Instant Sandbox', e2b: 'E2B microVM', daytona: 'Daytona', orbit: 'Orbit VM', auto: 'Auto' };
 const ACTIVE_SUB = new Set(['queued', 'running', 'paused']);
 
@@ -332,6 +353,9 @@ const state = {
   runtimes: {},
   pairCtrl: null, effortCtrl: null, policyCtrl: null, policyCtrl2: null,
   homePairCtrl: null, homeEffortCtrl: null, homePolicyCtrl: null,
+  webCtrl: null, homeWebCtrl: null,
+  homeMode: 'code',
+  searching: null,    // chat: queries of the web search in flight
   homeTemplate: 'web',
   providers: {},
   ghRepos: null,
@@ -405,6 +429,7 @@ function setView(mode) {
   homeEl.hidden = !isHome;
   sessionEl.hidden = isHome;
   appEl.dataset.view = isHome ? 'home' : 'session';
+  syncMode();
   if (isHome) {
     stopPolling();
     state.activeTask = null;
@@ -418,6 +443,37 @@ function setView(mode) {
     if (!window.matchMedia('(pointer: coarse)').matches) homePromptEl?.focus();
   }
 }
+
+/* ---------- Chat vs Code mode ---------- */
+// One attribute drives which controls show: [data-chat-only] / [data-code-only] in site.css.
+function syncMode() {
+  const onHome = appEl.dataset.view === 'home' || !state.activeTask;
+  const mode = onHome ? state.homeMode : (isChat() ? 'chat' : 'code');
+  appEl.dataset.mode = mode;
+  $$('[data-home-mode]').forEach((b) => {
+    const on = b.dataset.homeMode === state.homeMode;
+    b.setAttribute('aria-checked', String(on));
+    b.classList.toggle('is-on', on);
+  });
+  if (homePromptEl) homePromptEl.placeholder = state.homeMode === 'chat' ? PLACEHOLDER.chat : PLACEHOLDER.home;
+  if (!state.running) promptEl.placeholder = mode === 'chat' ? PLACEHOLDER.chat : PLACEHOLDER.dock;
+  const send = $('[data-ws-home-send]');
+  if (send) { send.title = state.homeMode === 'chat' ? 'Send (⌘↵)' : 'Start session (⌘↵)'; send.setAttribute('aria-label', state.homeMode === 'chat' ? 'Send' : 'Start session'); }
+  if (mode === 'chat' && state.activeTab !== 'telemetry') { state.activeTab = 'telemetry'; $$('[data-ws-pane]').forEach((p) => { p.hidden = p.dataset.wsPane !== 'telemetry'; }); $$('[data-ws-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.wsTab === 'telemetry'))); }
+}
+function setHomeMode(mode) {
+  state.homeMode = mode === 'chat' ? 'chat' : 'code';
+  store.set('ws.homeMode', state.homeMode);
+  syncMode();
+  if (!window.matchMedia('(pointer: coarse)').matches) homePromptEl?.focus();
+}
+$$('[data-home-mode]').forEach((b) => b.addEventListener('click', () => setHomeMode(b.dataset.homeMode)));
+$('[data-ws-modeseg]')?.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  setHomeMode(state.homeMode === 'chat' ? 'code' : 'chat');
+  $(`[data-home-mode="${state.homeMode}"]`)?.focus();
+});
 
 function setInspector(open) {
   rightEl.classList.toggle('is-collapsed', !open);
@@ -440,6 +496,7 @@ function setTab(name, open = true) {
 }
 function refreshTab(name) {
   if (!state.activeTask || !inspectorOpen()) return;
+  if (isChat() && name !== 'telemetry') { setTab('telemetry'); return; }
   if (name === 'diff') loadChanges();
   else if (name === 'agents') renderAgents();
   else if (name === 'terminal') renderTerminal();
@@ -546,12 +603,13 @@ function renderFeed() {
     const stats = ds && (ds.added || ds.removed)
       ? `<span class="ide-feed__add">+${Number(ds.added) || 0}</span><span class="ide-feed__del">-${Number(ds.removed) || 0}</span>`
       : '';
-    const rt = t.runtimeKind && t.runtimeKind !== 'virtual' ? RUNTIME_LABEL[t.runtimeKind] || t.runtimeKind : '';
-    const where = t.repo ? shortRepo(t.repo) : [shortPair(t.pair), rt].filter(Boolean).join(' · ');
+    const chat = isChatTask(t);
+    const rt = !chat && t.runtimeKind && t.runtimeKind !== 'virtual' ? RUNTIME_LABEL[t.runtimeKind] || t.runtimeKind : '';
+    const where = t.repo ? shortRepo(t.repo) : [shortPair(t.pair), chat ? 'Chat' : rt].filter(Boolean).join(' · ');
     btn.innerHTML = `
       <span class="${taskDotCls(t)}" aria-hidden="true"></span>
       <span class="ide-feed__main">
-        <b>${esc(t.title || 'Untitled session')}</b>
+        <b>${KIND_ICON[chat ? 'chat' : 'code']}<span>${esc(t.title || 'Untitled session')}</span></b>
         ${stats || where ? `<em>${stats}${where ? `<span>${esc(where)}</span>` : ''}</em>` : ''}
       </span>
       <time datetime="${esc(t.updatedAt || '')}" title="${esc(relTime(t.updatedAt))}">${esc(shortAgo(t.updatedAt))}</time>`;
@@ -575,11 +633,12 @@ function renderTasks() {
     btn.type = 'button';
     btn.className = 'ide-sess__btn';
     const dotCls = taskDotCls(t);
-    const rt = t.runtimeKind && t.runtimeKind !== 'virtual' ? ` · ${RUNTIME_LABEL[t.runtimeKind] || t.runtimeKind}` : '';
+    const chat = isChatTask(t);
+    const rt = chat ? ' · chat' : t.runtimeKind && t.runtimeKind !== 'virtual' ? ` · ${RUNTIME_LABEL[t.runtimeKind] || t.runtimeKind}` : '';
     btn.innerHTML = `
       <span class="${dotCls}"></span>
       <span class="ide-sess__info">
-        <b>${esc(t.title)}</b>
+        <b>${KIND_ICON[chat ? 'chat' : 'code']}<span>${esc(t.title)}</span></b>
         <em>${esc(relTime(t.updatedAt))} · ${esc(String(t.pair || '').replace('albireo/', ''))}${esc(rt)}</em>
       </span>`;
     btn.addEventListener('click', () => selectTask(t.id));
@@ -1126,6 +1185,13 @@ function renderStats() {
   $('[data-m-runtime]').textContent = runtimeLabel();
   $('[data-ws-pause-vm]').hidden = !(state.runtime?.capabilities?.pause || ['e2b', 'daytona'].includes(runtimeKind()));
 
+  const ms = $('[data-m-sources]');
+  if (ms && isChat()) {
+    const all = [];
+    state.messages.forEach((m) => (parseMeta(m).sources || []).forEach((x) => { if (x.url && !all.some((y) => y.url === x.url)) all.push(x); }));
+    ms.innerHTML = all.length ? all.slice(0, 40).map((x) => `<li>${sourceLinkHtml(x)}</li>`).join('') : '<li class="ide-mfiles__empty">No web sources yet</li>';
+    return;
+  }
   const mf = $('[data-m-files]');
   mf.innerHTML = '';
   const changed = [...changedMap().entries()];
@@ -1167,7 +1233,8 @@ $('[data-ws-pause-vm]')?.addEventListener('click', async (e) => {
 // The live cost pill only appears in a session once it has actually spent something.
 function syncStatPill() {
   const pill = $('[data-ws-stat-pill]');
-  if (pill) pill.hidden = !state.activeTask || !((Number(state.stats?.costUsd) || 0) > 0);
+  if (pill) pill.hidden = !state.activeTask || !((Number(state.stats?.costUsd) || 0) > 0 || (isChat() && (Number(state.stats?.turns) || 0) > 0));
+  if (pill) pill.title = isChat() ? 'Sources, cost and cache' : 'Cost, savings and cache (Metrics)';
 }
 
 function runtimeLabel() {
@@ -1200,6 +1267,7 @@ function syncSubtitle() {
   const sub = $('[data-ws-sub]');
   const t = state.activeTask;
   if (!sub) return;
+  if (t && isChatTask(t)) { sub.textContent = [shortPair(t.pair), WEB_LABEL[t.webSearch] || WEB_LABEL.auto].join(' · '); return; }
   sub.textContent = t ? [t.repo ? shortRepo(t.repo) : shortPair(t.pair), runtimeLabel()].filter(Boolean).join(' · ') : '';
 }
 function homeRuntimeLabel() {
@@ -1215,6 +1283,7 @@ function syncSessionControls() {
   if (state.effortCtrl && t.effort) state.effortCtrl.value = t.effort;
   if (state.policyCtrl && t.subagentPolicy) state.policyCtrl.value = t.subagentPolicy;
   if (state.policyCtrl2 && t.subagentPolicy) state.policyCtrl2.value = t.subagentPolicy;
+  if (state.webCtrl && t.webSearch) state.webCtrl.value = t.webSearch;
   const conc = $('[data-ws-conc]');
   if (conc && t.maxConcurrency) conc.value = String(t.maxConcurrency);
   const repoBadge = $('[data-ws-repo]');
@@ -1222,6 +1291,7 @@ function syncSessionControls() {
   $('[data-ws-crumb]').textContent = t.title || 'Session';
   syncSubtitle();
   syncPausedUI();
+  syncMode();
 }
 
 /* ---------- Thread: chat timeline, artifact cards, live streaming ---------- */
@@ -1296,7 +1366,12 @@ function renderThread() {
   if (!msgs.length && !state.running) {
     const empty = document.createElement('div');
     empty.className = 'ide-empty';
-    empty.innerHTML = `
+    empty.innerHTML = isChat()
+      ? `
+      <img src="img/albireo-mark.svg" alt="" width="24" height="24">
+      <h2>Ask anything</h2>
+      <p>Albireo answers directly and searches the web when a question needs fresh facts, with sources you can open.</p>`
+      : `
       <img src="img/albireo-mark.svg" alt="" width="24" height="24">
       <h2>Session ready</h2>
       <p>Describe what to build or fix. The Sidekick handles routine steps, the Lead plans and reviews, and you can steer at any time.</p>`;
@@ -1323,6 +1398,10 @@ function renderThread() {
         const cur = msgs[i];
         const cm = parseMeta(cur);
         if (cur.kind === 'tool' || (cur.kind === 'assistant' && cm.interim)) { group.push({ msg: cur, meta: cm }); i++; } else break;
+      }
+      if (group.some(({ msg, meta: cm }) => msg.kind === 'tool' && WEB_TOOLS.has(cm.tool))) {
+        inner.append(searchGroupEl(group, state.running && i >= msgs.length));
+        continue;
       }
       const { totalMs, toolCount } = workGroupHtml(group);
       const det = document.createElement('details');
@@ -1393,6 +1472,47 @@ function renderThread() {
   if (stick || state.running) threadEl.scrollTop = threadEl.scrollHeight;
 }
 
+// Chat web activity: one quiet hairline — Searched "query" · 5 sources › — expandable to queries and links.
+function sourceLinkHtml(src) {
+  const domain = src.domain || (() => { try { return new URL(src.url).hostname.replace(/^www\./, ''); } catch { return ''; } })();
+  return `<a class="ide-srcrow" href="${esc(src.url)}" target="_blank" rel="noopener noreferrer">${GLOBE_SVG.replace('cselect__svg', 'ide-srcrow__ic')}<span class="ide-srcrow__t">${esc(src.title || domain)}</span><em>${esc(domain)}</em></a>`;
+}
+function searchGroupEl(group, live) {
+  const queries = [];
+  const srcs = [];
+  group.forEach(({ msg, meta }) => {
+    if (msg.kind !== 'tool') return;
+    if (meta.tool === 'web_search' && meta.query) queries.push(meta.query);
+    if (meta.tool === 'web_fetch' && meta.url) queries.push(meta.url.replace(/^https?:\/\//, ''));
+    (meta.sources || []).forEach((s) => { if (s.url && !srcs.some((x) => x.url === s.url)) srcs.push(s); });
+  });
+  const det = document.createElement('details');
+  det.className = 'ide-work ide-search';
+  if (live) det.open = true;
+  const first = queries[0] || '';
+  const label = queries.length ? `${group.some(({ meta }) => meta.tool === 'web_search') ? 'Searched' : 'Read'} “${first.length > 60 ? `${first.slice(0, 60)}…` : first}”${queries.length > 1 ? ` +${queries.length - 1}` : ''}` : 'Searched the web';
+  det.innerHTML = `<summary>${GLOBE_SVG.replace('cselect__svg', 'ide-search__ic')}<span>${esc(label)}${srcs.length ? ` · ${srcs.length} source${srcs.length === 1 ? '' : 's'}` : ''}</span><svg class="ide-work__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3l3 3-3 3"/></svg></summary>`;
+  const rail = document.createElement('div');
+  rail.className = 'ide-work__rail ide-search__rail';
+  group.forEach(({ msg, meta }) => {
+    if (msg.kind === 'assistant') { const n = document.createElement('div'); n.className = 'ide-work__note'; n.innerHTML = renderMarkdown(msg.content); rail.append(n); return; }
+    const q = document.createElement('div');
+    q.className = 'ide-search__q' + (meta.ok === false ? ' is-fail' : '');
+    q.textContent = msg.content;
+    rail.append(q);
+    (meta.sources || []).slice(0, 8).forEach((s) => rail.insertAdjacentHTML('beforeend', sourceLinkHtml(s)));
+  });
+  det.append(rail);
+  return det;
+}
+function sourcePillsHtml(sources) {
+  if (!Array.isArray(sources) || !sources.length) return '';
+  return `<div class="ide-srcpills">${sources.slice(0, 8).map((s) => {
+    const domain = s.domain || '';
+    return `<a class="ide-srcpill" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" title="${esc(s.title || s.url)}">${GLOBE_SVG.replace('cselect__svg', 'ide-srcpill__ic')}<span>${esc(domain.replace(/^www\./, ''))}</span></a>`;
+  }).join('')}</div>`;
+}
+
 function assistantEl(m, meta, streaming = false) {
   const div = document.createElement('div');
   div.className = `ide-msg ide-msg--ai${streaming ? ' is-streaming' : ''}`;
@@ -1407,6 +1527,7 @@ function assistantEl(m, meta, streaming = false) {
   // Full-width prose first; who answered, timing and cost sit in a quiet footer underneath.
   div.innerHTML = `
     <div class="ide-msg__body">${renderMarkdown(m.content)}${streaming ? '<span class="ide-caret" aria-hidden="true"></span>' : ''}</div>
+    ${streaming ? '' : sourcePillsHtml(meta.sources)}
     <div class="ide-msg__foot">
       <span class="ide-msg__who"><span class="ide-dot ${isLead ? 'ide-dot--lead' : 'ide-dot--side'}" aria-hidden="true"></span>${isLead ? 'Lead' : 'Sidekick'}${model ? ` · ${esc(model)}` : ''}</span>
       ${reason}
@@ -1443,10 +1564,12 @@ function paintLive() {
     status.className = 'ide-live';
     const label = state.paused
       ? (state.paused.reason === 'spend_cap' ? 'Paused at the spend cap' : 'Paused — Resume to continue')
+      : state.searching
+        ? `Searching ${state.searching.length ? `“${String(state.searching[0]).slice(0, 70)}”` : 'the web'}…`
       : state.termRunning
         ? `Running ${state.termRunning.command.slice(0, 80)}`
-        : l ? `${l.role === 'lead' ? 'Lead' : 'Sidekick'} · ${shortModel(l.model)} · ${String(l.reason || '').replace(/_/g, ' ')}` : 'Routing to Lead + Sidekick…';
-    const dotCls = state.paused ? 'ide-dot ide-dot--lead' : l?.role === 'lead' ? 'ide-dot ide-dot--lead ide-dot--pulse' : 'ide-dot ide-dot--run';
+        : l ? `${l.role === 'lead' ? 'Lead' : 'Sidekick'} · ${shortModel(l.model)} · ${String(l.reason || '').replace(/_/g, ' ')}` : isChat() ? 'Thinking…' : 'Routing to Lead + Sidekick…';
+    const dotCls = state.paused ? 'ide-dot ide-dot--lead' : state.searching ? 'ide-dot ide-dot--ok ide-dot--pulse' : l?.role === 'lead' ? 'ide-dot ide-dot--lead ide-dot--pulse' : 'ide-dot ide-dot--run';
     status.innerHTML = `<span class="${dotCls}"></span><span>${esc(label)}</span>`;
     el.append(status);
   }
@@ -1608,6 +1731,14 @@ function handleEvent(ev) {
     case 'resumed':
       if (!sid) { state.paused = null; syncPausedUI(); scheduleLive(); }
       break;
+    case 'search':
+      if (sid) break;
+      state.searching = ev.phase === 'start' ? (ev.queries || []) : null;
+      scheduleLive();
+      break;
+    case 'title':
+      if (ev.title && state.activeTask) { mergeTask({ id: state.activeTask.id, title: ev.title }); renderTasks(); }
+      break;
     case 'pr':
       mergeTask({ ...state.activeTask, prUrl: ev.url });
       scheduleChanges();
@@ -1672,6 +1803,7 @@ async function reattach() {
 const PLACEHOLDER = window.matchMedia('(pointer: coarse)').matches
   ? { home: 'What should Albireo build?', dock: 'Ask for changes or a follow-up…', steer: 'Steer the agent…' }
   : { home: 'Plan, build, or fix code… (⌘↵)', dock: 'Ask for changes, fixes or a follow-up… (⌘↵)', steer: 'Steer the agent — guidance applies at its next step… (⌘↵)' };
+PLACEHOLDER.chat = window.matchMedia('(pointer: coarse)').matches ? 'Ask anything…' : 'Ask anything… (⌘↵)';
 
 function setRunningUI(on) {
   state.running = on;
@@ -1679,10 +1811,10 @@ function setRunningUI(on) {
   sendBtn.querySelector('.ic-steer').hidden = !on;
   sendBtn.title = on ? 'Steer the running agent (⌘↵)' : 'Send (⌘↵)';
   sendBtn.setAttribute('aria-label', on ? 'Steer' : 'Send');
-  promptEl.placeholder = on ? PLACEHOLDER.steer : PLACEHOLDER.dock;
+  promptEl.placeholder = on ? PLACEHOLDER.steer : isChat() ? PLACEHOLDER.chat : PLACEHOLDER.dock;
   steerBar.hidden = !on;
   sessionEl.classList.toggle('is-running', on);
-  if (!on) { state.live = null; state.termRunning = null; }
+  if (!on) { state.live = null; state.termRunning = null; state.searching = null; }
   updateSteerLabel();
   syncPausedUI();
 }
@@ -1736,7 +1868,7 @@ async function runPrompt(promptOverride = null) {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
-      body: JSON.stringify({ prompt: text, pair, effort }),
+      body: JSON.stringify(isChat() ? { prompt: text, pair, effort, webSearch: state.webCtrl?.value || state.activeTask.webSearch || 'auto' } : { prompt: text, pair, effort }),
       signal: state.abortCtrl.signal,
     });
     if (!res.ok) {
@@ -1830,9 +1962,11 @@ async function selectTask(taskId) {
   renderStats();
   renderThread();
   renderAgents();
-  renderTerminal();
-  syncDiffCount();
-  openFile(null, false);
+  if (!isChatTask(state.activeTask)) {
+    renderTerminal();
+    syncDiffCount();
+    openFile(null, false);
+  } else if (inspectorOpen() && state.activeTab !== 'telemetry') setInspector(false);
   if (inspectorOpen()) refreshTab(state.activeTab);
   if (r.data.live && !state.running) {
     if (state.durable) {
@@ -2025,6 +2159,19 @@ async function launchFromHome(promptText, tplOverride = null) {
   const tpl = tplOverride || state.homeTemplate || 'web';
   const title = text.length > 52 ? `${text.slice(0, 52).trim()}…` : text;
   homePromptEl.value = '';
+  if (state.homeMode === 'chat') {
+    // Chat: no files, no VM — the server titles the chat from the prompt.
+    const webSearch = state.homeWebCtrl?.value || 'auto';
+    const rc = await api('/api/workspace/tasks', {
+      method: 'POST',
+      body: { mode: 'chat', prompt: text, webSearch, pair: state.homePairCtrl?.value || 'albireo/vega', effort: state.homeEffortCtrl?.value || 'medium' },
+    });
+    if (!rc.ok || !rc.data?.task) { homePromptEl.value = text; return; }
+    state.tasks.unshift(rc.data.task);
+    await selectTask(rc.data.task.id);
+    runPrompt(text);
+    return;
+  }
   const r = await api('/api/workspace/tasks', {
     method: 'POST',
     body: { title, template: tpl, pair: state.homePairCtrl?.value || 'albireo/vega', effort: state.homeEffortCtrl?.value || 'medium', subagentPolicy: state.homePolicyCtrl?.value || 'auto', runtime: 'auto' },
@@ -2038,7 +2185,7 @@ $('[data-ws-home-form]')?.addEventListener('submit', (e) => { e.preventDefault()
 homePromptEl?.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); launchFromHome(); }
 });
-$$('[data-home-quick]').forEach((b) => b.addEventListener('click', () => launchFromHome(b.dataset.homeQuick, b.dataset.homeTpl || 'web')));
+$$('[data-home-quick]').forEach((b) => b.addEventListener('click', () => launchFromHome(b.dataset.homeQuick, b.dataset.homeTpl || null)));
 
 /* ---------- Command palette (⌘K) ---------- */
 let palItems = [];
@@ -2049,7 +2196,9 @@ function paletteSource() {
     { label: 'Toggle inspector', hint: '⌘\\', run: () => setInspector(!inspectorOpen()) },
     { label: 'Environment & runtimes', hint: 'VMs, GitHub, keys', run: openEnvModal },
   ];
-  if (state.activeTask) {
+  items.push({ label: state.homeMode === 'chat' ? 'New code session' : 'New chat', hint: 'Home', run: () => { setView('home'); setHomeMode(state.homeMode === 'chat' ? 'code' : 'chat'); } });
+  if (state.activeTask && isChat()) items.push({ label: 'Open Sources & Metrics', hint: 'Chat', run: () => setTab('telemetry') });
+  if (state.activeTask && !isChat()) {
     [['diff', 'Changes'], ['agents', 'Subagents'], ['terminal', 'Terminal'], ['files', 'Files'], ['preview', 'Preview'], ['telemetry', 'Metrics']]
       .forEach(([tab, name]) => items.push({ label: `Open ${name}`, hint: 'Inspector', run: () => setTab(tab) }));
     if (state.running) {
@@ -2059,7 +2208,7 @@ function paletteSource() {
     }
     filePaths().slice(0, 400).forEach((p) => items.push({ label: p, hint: 'File', run: () => openFile(p) }));
   }
-  state.tasks.forEach((t) => items.push({ label: t.title, hint: `Session · ${relTime(t.updatedAt)}`, run: () => selectTask(t.id) }));
+  state.tasks.forEach((t) => items.push({ label: t.title, hint: `${isChatTask(t) ? 'Chat' : 'Session'} · ${relTime(t.updatedAt)}`, run: () => selectTask(t.id) }));
   return items;
 }
 function renderPalette() {
@@ -2108,14 +2257,14 @@ document.addEventListener('keydown', (e) => {
   const mod = e.metaKey || e.ctrlKey;
   const k = e.key.toLowerCase();
   if (mod && k === 'k') { e.preventDefault(); openPalette(); return; }
-  if (mod && k === 'p' && state.activeTask) {
+  if (mod && k === 'p' && state.activeTask && !isChat()) {
     e.preventDefault();
     setTab('files');
     const filter = $('[data-file-filter]');
     filter?.focus(); filter?.select();
     return;
   }
-  if (mod && e.key === '\\') { e.preventDefault(); setInspector(!inspectorOpen()); return; }
+  if (mod && e.key === '\\') { e.preventDefault(); if (isChat() && !inspectorOpen()) setTab('telemetry'); else setInspector(!inspectorOpen()); return; }
   if (e.key === 'Escape') {
     if (document.querySelector('dialog[open]')) return; // dialogs close themselves
     if (openSelects.size) return;
@@ -2177,6 +2326,9 @@ async function boot() {
   state.homePairCtrl = mountSelect($('[data-cselect="homePair"]'), pairItems, 'albireo/vega');
   state.homeEffortCtrl = mountSelect($('[data-cselect="homeEffort"]'), EFFORT_OPTIONS, 'medium');
   state.homePolicyCtrl = mountSelect($('[data-cselect="homePolicy"]'), POLICY_OPTIONS, 'auto');
+  state.webCtrl = mountSelect($('[data-cselect="web"]'), WEB_OPTIONS, 'auto', async (v) => { await patchTask({ webSearch: v }); syncSubtitle(); });
+  state.homeWebCtrl = mountSelect($('[data-cselect="homeWeb"]'), WEB_OPTIONS, store.get('ws.homeWeb') || 'auto', (v) => store.set('ws.homeWeb', v));
+  state.homeMode = store.get('ws.homeMode') === 'chat' ? 'chat' : 'code';
 
   state.tasks = Array.isArray(tasks) ? tasks : [];
   gate.hidden = true;

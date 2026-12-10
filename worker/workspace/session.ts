@@ -1,8 +1,7 @@
 // Durable session coordinator core (runtime-agnostic, unit-tested). The WorkspaceSession Durable Object
 // wraps it: one instance per Workspace task runs the agent loop outside the browser request, keeps an
 // event log (SQLite) for replay, lets any tab reattach mid-run, and applies live control commands.
-import type { Session } from "./harness";
-import { parseControl, runTask, type RunParams, type WorkspaceEnv } from "./runtime";
+import { parseControl, runTask, type LiveSession, type RunParams, type WorkspaceEnv } from "./runtime";
 import type { ControlCommand } from "./subagents";
 
 export interface EventLog {
@@ -75,7 +74,7 @@ export interface SessionHost {
 }
 
 export class WorkspaceSessionCore {
-  private live: { runId: string; session: Session | null; pending: ControlCommand[]; abort: AbortController } | null = null;
+  private live: { runId: string; session: LiveSession | null; pending: ControlCommand[]; abort: AbortController } | null = null;
   private subs = new Set<WritableStreamDefaultWriter<Uint8Array>>();
   private enc = new TextEncoder();
 
@@ -98,7 +97,7 @@ export class WorkspaceSessionCore {
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       this.log.clear();
       const abort = new AbortController();
-      const live: { runId: string; session: Session | null; pending: ControlCommand[]; abort: AbortController } = { runId: "", session: null, pending: [], abort };
+      const live: { runId: string; session: LiveSession | null; pending: ControlCommand[]; abort: AbortController } = { runId: "", session: null, pending: [], abort };
       this.live = live;
       await this.host.keepAlive?.(true);
       const p = this.run(this.env, {
@@ -107,6 +106,7 @@ export class WorkspaceSessionCore {
         prompt: String(body.prompt || ""),
         pair: typeof body.pair === "string" ? body.pair : undefined,
         effort: typeof body.effort === "string" ? body.effort : undefined,
+        webSearch: typeof body.webSearch === "string" ? body.webSearch : undefined,
         emit: (ev) => this.append(ev),
         waitUntil: (x) => this.host.waitUntil(x),
         signal: abort.signal,

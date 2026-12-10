@@ -5,10 +5,12 @@ import { EFFORTS, PAIRS } from "./catalog";
 import { createPullRequestHostSide, pushBranchHostSide } from "./workspace/github";
 import {
   buildRuntime, computeStats, enqueueControl, getUserProviderSecret, insertMessage, listSubagents, LIVE_SESSIONS, loadFiles, loadMessages,
-  loadTask, now, parseControl, persistControlSettings, predictedRuntime, prepareRun, publicTask, RUNTIME_PREFS, runtimePresence, runTask,
+  isChatTask, loadTask, now, parseControl, persistControlSettings, predictedRuntime, prepareRun, publicTask, RUNTIME_PREFS, runtimePresence, runTask,
   type TaskRow, type WorkspaceEnv,
 } from "./workspace/runtime";
 import { d1FileStore, diffStat, sanitizePath, VirtualSandbox, type RuntimePreference, type SandboxRuntime } from "./workspace/sandbox";
+import { autoTitle, CHAT_DEFAULT_TITLE } from "./workspace/chat";
+import { asWebSearch } from "./workspace/search";
 import { asPolicy, clampConcurrency } from "./workspace/subagents";
 
 export type { WorkspaceEnv } from "./workspace/runtime";
@@ -282,7 +284,7 @@ export async function handleWorkspace(
   if (path === "/api/workspace/bootstrap" && req.method === "GET") {
     const [tasksRes, skyPairsRes, planRow, pkRows, userRow, presence] = await Promise.all([
       env.DB.prepare(
-        `SELECT id, title, pair, effort, status, repo, runtime, runtimeKind, subagentPolicy, createdAt, updatedAt
+        `SELECT id, title, pair, effort, status, repo, runtime, runtimeKind, subagentPolicy, mode, webSearch, createdAt, updatedAt
          FROM workspace_task WHERE userId = ? ORDER BY updatedAt DESC LIMIT 30`,
       ).bind(userId).all(),
       env.DB.prepare(`SELECT slug, leadModel, sidekickModel, dial, effort, verified FROM sky_pair WHERE userId = ? ORDER BY updatedAt DESC`).bind(userId).all(),
@@ -330,6 +332,24 @@ export async function handleWorkspace(
   // POST /api/workspace/tasks
   if (path === "/api/workspace/tasks" && req.method === "POST") {
     const body = await readJson(req);
+    // Chat Mode: no starter files, no repo import, no runtime. Titled from the first prompt.
+    if (body.mode === "chat") {
+      const prompt = typeof body.prompt === "string" ? body.prompt : "";
+      const explicit = typeof body.title === "string" ? body.title.trim().slice(0, 80) : "";
+      const title = explicit || (prompt.trim() ? autoTitle(prompt) : CHAT_DEFAULT_TITLE);
+      const pair = String(body.pair || "albireo/vega").trim();
+      const effort = EFFORTS.has(String(body.effort || "medium").toLowerCase()) ? String(body.effort).toLowerCase() : "medium";
+      const webSearch = asWebSearch(body.webSearch);
+      const spendCap = numOrNull(body.spendCapUsd);
+      const id = crypto.randomUUID();
+      const t = now();
+      await env.DB.prepare(
+        `INSERT INTO workspace_task (id, userId, title, pair, effort, status, repo, createdAt, updatedAt, runtime, subagentPolicy, maxConcurrency, spendCapUsd, signOff, mode, webSearch)
+         VALUES (?, ?, ?, ?, ?, 'idle', NULL, ?, ?, 'none', 'single', 1, ?, 0, 'chat', ?)`,
+      ).bind(id, userId, title, pair, effort, t, t, spendCap, webSearch).run();
+      const task = (await loadTask(env, id, userId))!;
+      return json({ task: publicTask(task), files: [], messages: [], stats: computeStats([]), subagents: [], runtime: await predictedRuntime(env, task) }, 201);
+    }
     const tplKey = typeof body.template === "string" && TEMPLATES[body.template] ? body.template : "web";
     const repo = typeof body.repo === "string" ? body.repo.trim() : "";
     let files = TEMPLATES[tplKey].files;
@@ -409,11 +429,13 @@ export async function handleWorkspace(
     if (body.spendCapUsd !== undefined) next.spendCapUsd = numOrNull(body.spendCapUsd);
     if (body.signOff !== undefined) next.signOff = body.signOff ? 1 : 0;
     if (body.dial === "eco" || body.dial === "balanced" || body.dial === "max") next.dial = body.dial;
+    if (body.webSearch !== undefined) next.webSearch = asWebSearch(body.webSearch, asWebSearch(task.webSearch));
+    if (isChatTask(task)) next.runtime = task.runtime; // chats never get a runtime
     const t = now();
     await env.DB.prepare(
-      `UPDATE workspace_task SET title = ?, pair = ?, effort = ?, runtime = ?, subagentPolicy = ?, maxConcurrency = ?, spendCapUsd = ?, signOff = ?, dial = ?, updatedAt = ?
+      `UPDATE workspace_task SET title = ?, pair = ?, effort = ?, runtime = ?, subagentPolicy = ?, maxConcurrency = ?, spendCapUsd = ?, signOff = ?, dial = ?, webSearch = ?, updatedAt = ?
        WHERE id = ? AND userId = ?`,
-    ).bind(next.title, next.pair, next.effort, next.runtime, next.subagentPolicy, next.maxConcurrency, next.spendCapUsd, next.signOff, next.dial, t, taskId, userId).run();
+    ).bind(next.title, next.pair, next.effort, next.runtime, next.subagentPolicy, next.maxConcurrency, next.spendCapUsd, next.signOff, next.dial, next.webSearch, t, taskId, userId).run();
     next.updatedAt = t;
     return json({ ok: true, task: publicTask(next), runtime: await predictedRuntime(env, next) });
   }
@@ -422,6 +444,12 @@ export async function handleWorkspace(
   if (!sub && req.method === "DELETE") {
     await env.DB.prepare(`DELETE FROM workspace_task WHERE id = ? AND userId = ?`).bind(taskId, userId).run();
     return json({ ok: true });
+  }
+
+  // Chat sessions have no files, runtime, terminal, diffs or PRs.
+  const CODE_ONLY = new Set(["files", "tree", "file", "changes", "revert", "exec", "pr", "push", "preview", "pause-vm"]);
+  if (isChatTask(task) && CODE_ONLY.has(sub)) {
+    return json({ error: "chat_session", message: "This is a Chat session: files, runtimes and terminals are only available in Code sessions." }, 409);
   }
 
   // PUT /api/workspace/tasks/:id/files (instant sandbox file save)
@@ -619,6 +647,7 @@ export async function handleWorkspace(
     const prompt = String(body.prompt || "").trim();
     if (!prompt) return json({ error: "empty_prompt", message: "Write a message for the agent." }, 400);
     const prep = await prepareRun(env, task, { pair: typeof body.pair === "string" ? body.pair : undefined, effort: typeof body.effort === "string" ? body.effort : undefined });
+    const webSearch = typeof body.webSearch === "string" ? asWebSearch(body.webSearch) : undefined;
     if (!prep.ok) return json({ error: prep.error, message: prep.message }, prep.status);
     const wantsStream = (req.headers.get("accept") || "").includes("application/x-ndjson");
 
@@ -626,7 +655,7 @@ export async function handleWorkspace(
     if (stub) {
       const r = await stub.fetch(new Request("https://workspace-session/start", {
         method: "POST",
-        body: JSON.stringify({ taskId, userId, prompt, pair: prep.pairId, effort: prep.effort }),
+        body: JSON.stringify({ taskId, userId, prompt, pair: prep.pairId, effort: prep.effort, webSearch }),
       }));
       if (r.status === 409) return json(await r.json(), 409);
       if (wantsStream) return new Response(r.body, { headers: NDJSON_HEADERS });
@@ -649,7 +678,7 @@ export async function handleWorkspace(
         abort.abort();
       }
     };
-    const params = { taskId, userId, prompt, pair: prep.pairId, effort: prep.effort, emit, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p), signal: abort.signal, pollQueue: true };
+    const params = { taskId, userId, prompt, pair: prep.pairId, effort: prep.effort, webSearch, emit, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p), signal: abort.signal, pollQueue: true };
 
     if (!wantsStream) {
       const out = await runTask(env, params);

@@ -21,6 +21,9 @@ import {
 } from "./workspace/sandbox";
 import { memoryEventLog, WorkspaceSessionCore } from "./workspace/session";
 import { roleRouting, RunControl, SubagentManager } from "./workspace/subagents";
+import { autoTitle, chatSystemPrompt, createChatSession, runChat, type ChatDeps, type ChatOptions } from "./workspace/chat";
+import { assertPublicUrl, createSearchClient, parseDuckDuckGoHtml, UnsafeUrlError, type SearchClient, type SearchResult } from "./workspace/search";
+import type { ToolDef } from "./workspace/fusion";
 import { emptyUsage } from "./telemetry";
 
 /* ====================================================================================
@@ -1138,6 +1141,270 @@ test("routes: a run streams NDJSON events including live deltas and a final done
     const done = events.find((e) => e.type === "done")!;
     assert.equal(done.ok, true);
     assert.equal(renderReceipt({ status: "completed", summary: "s", diff_stat: { files: 1, added: 2, removed: 0 }, changed_files: ["a"], test_summary: "✓", failing_tail: "", attempts: 1 }).split("\n")[0], '<handoff_receipt status="completed">');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+/* ====================================================================================
+ * 9. Chat Mode: zero-VM chat with Auto Web Search
+ * ==================================================================================== */
+
+function fakeSearch(results: SearchResult[] = [
+  { title: "Release notes", url: "https://example.com/notes", snippet: "v2 shipped today", domain: "example.com" },
+  { title: "Announcement", url: "https://news.example.org/a", snippet: "Big news", domain: "news.example.org" },
+]) {
+  const queries: string[] = [];
+  const fetched: string[] = [];
+  const client: SearchClient = {
+    backend: "duckduckgo",
+    async search(q) { queries.push(q); return { results, backend: "duckduckgo" }; },
+    async fetchPage(u) { fetched.push(u); assertPublicUrl(u); return { url: u, title: "Page", domain: new URL(u).hostname, text: "body", truncated: false }; },
+  };
+  return { client, queries, fetched };
+}
+
+function chatDeps(llm: ChatDeps["llm"], search: SearchClient | null) {
+  const records: StoredMessage[] = [];
+  const events: Array<Record<string, unknown>> = [];
+  const deps: ChatDeps = {
+    llm, search, control: new RunControl(), spend: new SpendGuard(null), pauseWaitMs: 2_000,
+    emit: (ev) => { events.push(ev); },
+    record: async (m) => {
+      const row: StoredMessage = { id: String(records.length), kind: m.kind, role: m.role, model: m.model, reason: m.reason, content: m.content, metaJson: m.meta ? JSON.stringify(m.meta) : null, createdAt: new Date().toISOString() };
+      records.push(row);
+      return row;
+    },
+  };
+  return { deps, records, events };
+}
+
+const chatOpts = (over: Partial<ChatOptions> = {}): ChatOptions => ({ prompt: "What is a closure in JavaScript?", history: [], pair: VEGA, effort: "medium", dial: "balanced", webSearch: "auto", today: "2026-12-10", ...over });
+
+test("chat auto search: a plain question is answered directly with zero search calls (tools offered, prefix-stable prompt)", async () => {
+  const { client, queries } = fakeSearch();
+  const llm = scriptedLlm([() => ({ text: "A closure is a function that captures variables from its scope." })]);
+  const { deps, records } = chatDeps(llm.fn, client);
+  const r = await runChat(chatOpts(), deps);
+  assert.equal(r.status, "completed");
+  assert.equal(queries.length, 0, "no search for general knowledge");
+  assert.equal(llm.calls.length, 1);
+  const body = llm.calls[0].body;
+  assert.deepEqual((body.tools as ToolDef[]).map((t) => t.function.name), ["web_search", "web_fetch"]);
+  assert.deepEqual(body.reasoning, { effort: llm.calls[0].effort });
+  const sys = JSON.stringify((body.messages as ChatMessage[])[0]);
+  assert.match(sys, /2026-12-10/);
+  assert.match(sys, /only when needed/);
+  assert.doesNotMatch(sys, /workspace_context|run_command|delegate_to_sidekick/, "no coding harness in chat");
+  assert.equal(chatSystemPrompt("auto", "2026-12-10"), chatSystemPrompt("auto", "2026-12-10"));
+  const last = records[records.length - 1];
+  assert.equal(last.kind, "assistant");
+  assert.equal(JSON.parse(last.metaJson!).sources, undefined);
+  assert.equal(JSON.parse(last.metaJson!).turnCounted, true);
+});
+
+test("chat auto search: the model calls web_search, gets structured sources, and the reply carries source metadata", async () => {
+  const { client, queries } = fakeSearch();
+  const llm = scriptedLlm([
+    () => ({ toolCalls: [tc("web_search", { query: "albireo v2 release" }), tc("web_search", { query: "albireo news" })] }),
+    (plan) => {
+      const tools = (plan.body.messages as ChatMessage[]).filter((m) => m.role === "tool");
+      assert.equal(tools.length, 2, "both parallel searches answered");
+      assert.match(String(tools[0].content), /\[1\] Release notes\nhttps:\/\/example\.com\/notes/);
+      return { text: "It shipped today [Release notes](https://example.com/notes)." };
+    },
+  ]);
+  const { deps, records, events } = chatDeps(llm.fn, client);
+  const r = await runChat(chatOpts({ prompt: "What did Albireo release today?" }), deps);
+  assert.equal(r.status, "completed");
+  assert.deepEqual(queries.sort(), ["albireo news", "albireo v2 release"]);
+  const toolRows = records.filter((m) => m.kind === "tool");
+  assert.equal(toolRows.length, 2);
+  const tm = JSON.parse(toolRows[0].metaJson!);
+  assert.equal(tm.tool, "web_search");
+  assert.deepEqual(Object.keys(tm.sources[0]).sort(), ["domain", "snippet", "title", "url"]);
+  assert.equal(tm.turnCounted, true, "the first tool row carries the model turn's usage");
+  const final = records[records.length - 1];
+  const fm = JSON.parse(final.metaJson!);
+  assert.equal(final.kind, "assistant");
+  assert.deepEqual(fm.sources.map((s: { domain: string }) => s.domain), ["example.com", "news.example.org"]);
+  assert.equal(fm.searches, 2);
+  assert.ok(events.some((e) => e.type === "search" && e.phase === "end"));
+  assert.equal(llm.calls[1].model, llm.calls[0].model, "tool continuation stays on the same model (warm cache)");
+});
+
+test("chat: tool loops are bounded and the last step is forced to answer", async () => {
+  const { client, queries } = fakeSearch();
+  const script: Responder[] = [];
+  for (let i = 0; i < 3; i++) script.push(() => ({ toolCalls: [tc("web_search", { query: `q${i}` })] }));
+  script.push((plan) => { assert.equal(plan.body.tool_choice, "none"); return { text: "Done." }; });
+  const llm = scriptedLlm(script);
+  const { deps } = chatDeps(llm.fn, client);
+  const r = await runChat(chatOpts({ maxToolSteps: 3 }), deps);
+  assert.equal(r.finalText, "Done.");
+  assert.equal(queries.length, 3);
+});
+
+test("chat webSearch off omits search tools; always searches the prompt before the first model call", async () => {
+  const off = scriptedLlm([() => ({ text: "Offline answer." })]);
+  const s1 = fakeSearch();
+  const a = chatDeps(off.fn, s1.client);
+  await runChat(chatOpts({ webSearch: "off" }), a.deps);
+  assert.equal(off.calls[0].body.tools, undefined);
+  assert.equal(off.calls[0].body.tool_choice, undefined);
+  assert.match(JSON.stringify((off.calls[0].body.messages as ChatMessage[])[0]), /Web access is off/);
+  assert.equal(s1.queries.length, 0);
+
+  const s2 = fakeSearch();
+  const always = scriptedLlm([(plan) => {
+    const msgs = plan.body.messages as ChatMessage[];
+    assert.ok(msgs.some((m) => m.role === "tool" && String(m.content).includes("Release notes")), "results attached before the first call");
+    return { text: "Grounded." };
+  }]);
+  const b = chatDeps(always.fn, s2.client);
+  await runChat(chatOpts({ webSearch: "always", prompt: "latest albireo pricing" }), b.deps);
+  assert.deepEqual(s2.queries, ["latest albireo pricing"]);
+  assert.equal(JSON.parse(b.records[b.records.length - 1].metaJson!).sources.length, 2);
+});
+
+test("chat session: steer is applied mid-run and stop cancels cleanly", async () => {
+  const { client } = fakeSearch();
+  let session: ReturnType<typeof createChatSession>;
+  const llm = scriptedLlm([
+    () => { void session.apply({ action: "steer", subagentId: null, text: "Answer in French" }); return { toolCalls: [tc("web_search", { query: "x" })] }; },
+    (plan) => {
+      assert.ok((plan.body.messages as ChatMessage[]).some((m) => m.role === "user" && String(JSON.stringify(m.content)).includes("Answer in French")));
+      void session.apply({ action: "cancel", subagentId: null });
+      return { toolCalls: [tc("web_search", { query: "y" })] };
+    },
+  ]);
+  const { deps, records } = chatDeps(llm.fn, client);
+  const { control: _c, ...rest } = deps;
+  session = createChatSession(chatOpts(), rest);
+  const r = await session.run();
+  assert.equal(r.status, "cancelled");
+  assert.ok(records.some((m) => m.kind === "steer"));
+});
+
+test("web_fetch SSRF guard rejects localhost, loopback, metadata, private and non-http(s) URLs", async () => {
+  for (const bad of ["http://localhost/", "http://127.0.0.1:8080/x", "http://169.254.169.254/latest/meta-data/", "file:///etc/passwd", "http://10.0.0.5/", "http://192.168.1.1/",
+    "http://[::1]/", "http://2130706433/", "http://metadata.google.internal/", "gopher://example.com/", "http://user:pw@example.com/", "http://foo.localhost/"]) {
+    assert.throws(() => assertPublicUrl(bad), UnsafeUrlError, bad);
+  }
+  assert.equal(assertPublicUrl("https://example.com/a?b=1").hostname, "example.com");
+
+  const hits: string[] = [];
+  const client = createSearchClient({
+    fetch: async (u) => {
+      hits.push(u);
+      if (u === "https://redirect.example.com/") return new Response("", { status: 302, headers: { location: "http://127.0.0.1/admin" } });
+      return new Response("<html><head><title>Hi &amp; bye</title></head><body><nav>menu</nav><script>x()</script><p>Hello <b>world</b></p></body></html>", { headers: { "content-type": "text/html" } });
+    },
+  });
+  for (const bad of ["http://localhost/", "http://127.0.0.1/", "http://169.254.169.254/", "file:///etc/passwd"]) {
+    await assert.rejects(client.fetchPage(bad), UnsafeUrlError);
+  }
+  assert.equal(hits.length, 0, "blocked URLs are never fetched");
+  await assert.rejects(client.fetchPage("https://redirect.example.com/"), UnsafeUrlError, "redirect hops are re-checked");
+  const page = await client.fetchPage("https://ok.example.com/");
+  assert.equal(page.title, "Hi & bye");
+  assert.equal(page.text, "Hello world");
+
+  const { deps, records } = chatDeps(scriptedLlm([() => ({ toolCalls: [tc("web_fetch", { url: "http://169.254.169.254/" })] }), () => ({ text: "Could not read it." })]).fn, client);
+  await runChat(chatOpts(), deps);
+  const t = records.find((m) => m.kind === "tool")!;
+  assert.equal(JSON.parse(t.metaJson!).ok, false);
+});
+
+test("zero-key search: DuckDuckGo HTML parsing decodes redirect links and skips ads; Wikipedia fills in when DDG is empty", async () => {
+  const ddg = `<div class="result results_links result--ad"><a class="result__a" href="https://duckduckgo.com/y.js?ad=1">Ad</a></div>
+    <div class="result results_links results_links_deep web-result "><h2><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fdevelopers.cloudflare.com%2Fworkers%2F&amp;rut=abc">Cloudflare <b>Workers</b></a></h2>
+    <a class="result__snippet" href="x">Build &amp; deploy serverless code.</a></div>`;
+  const parsed = parseDuckDuckGoHtml(ddg);
+  assert.deepEqual(parsed, [{ title: "Cloudflare Workers", url: "https://developers.cloudflare.com/workers/", snippet: "Build & deploy serverless code.", domain: "developers.cloudflare.com" }]);
+
+  const seen: string[] = [];
+  const client = createSearchClient({
+    fetch: async (u) => {
+      seen.push(new URL(u).hostname);
+      if (u.includes("duckduckgo")) return new Response("<html>rate limited</html>", { status: 202, headers: { "content-type": "text/html" } });
+      return new Response(JSON.stringify(["q", ["Vega"], ["A star"], ["https://en.wikipedia.org/wiki/Vega"]]), { headers: { "content-type": "application/json" } });
+    },
+  });
+  const r = await client.search("vega star");
+  assert.equal(r.backend, "wikipedia");
+  assert.equal(r.results[0].url, "https://en.wikipedia.org/wiki/Vega");
+  assert.deepEqual(seen, ["html.duckduckgo.com", "en.wikipedia.org"]);
+
+  const exaSeen: Array<{ url: string; key: string | null }> = [];
+  const exa = createSearchClient({
+    exaKey: "exa-key",
+    fetch: async (u, init) => {
+      exaSeen.push({ url: u, key: new Headers(init?.headers).get("x-api-key") });
+      return new Response(JSON.stringify({ results: [{ title: "Exa hit", url: "https://exa.example/x", highlights: ["fresh"] }] }), { headers: { "content-type": "application/json" } });
+    },
+  });
+  const er = await exa.search("q");
+  assert.equal(er.backend, "exa");
+  assert.deepEqual(exaSeen, [{ url: "https://api.exa.ai/search", key: "exa-key" }]);
+  assert.equal(er.results[0].snippet, "fresh");
+  assert.equal(autoTitle("  how do   black holes form? I've always wondered about the physics behind it all, honestly"), "how do black holes form? I've always wondered about the…");
+});
+
+test("routes: a chat session creates zero files and no runtime, runs with auto web search, and blocks code-only routes", async () => {
+  const env = await wsEnv();
+  const created = await call(env, "POST", "/api/workspace/tasks", { mode: "chat", prompt: "What's new in Cloudflare Workers this week?", pair: "albireo/vega" });
+  assert.equal(created.status, 201);
+  const cj = (await created.json()) as { task: Record<string, unknown>; files: unknown[]; runtime: { kind: string } };
+  assert.deepEqual([cj.task.mode, cj.task.webSearch, cj.task.runtime, cj.runtime.kind], ["chat", "auto", "none", "none"]);
+  assert.equal(cj.task.title, "What's new in Cloudflare Workers this week?");
+  assert.deepEqual(cj.files, []);
+  const id = String(cj.task.id);
+  const fileRows = await env.DB.prepare(`SELECT COUNT(*) AS n FROM workspace_file WHERE taskId = ?`).bind(id).first<{ n: number }>();
+  assert.equal(Number(fileRows?.n), 0);
+  for (const sub of ["tree", "changes", "preview"]) assert.equal((await call(env, "GET", `/api/workspace/tasks/${id}/${sub}`)).status, 409, sub);
+  assert.equal((await call(env, "POST", `/api/workspace/tasks/${id}/exec`, { command: "ls" })).status, 409);
+
+  const code = (await (await call(env, "POST", "/api/workspace/tasks", { template: "blank" })).json()) as { task: Record<string, unknown> };
+  assert.deepEqual([code.task.mode, code.task.webSearch], ["code", "auto"], "existing behaviour defaults to code");
+
+  const hosts: string[] = [];
+  const bodies: Array<Record<string, unknown>> = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL | Request, init?: RequestInit) => {
+    const url = String(u);
+    hosts.push(new URL(url).hostname);
+    if (url.includes("duckduckgo")) {
+      return new Response(`<div class="result"><a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fblog.cloudflare.com%2Fworkers%2F">Workers update</a><a class="result__snippet">New things.</a></div>`, { headers: { "content-type": "text/html" } });
+    }
+    bodies.push(JSON.parse(String(init?.body)));
+    const usage = '"usage":{"prompt_tokens":800,"completion_tokens":40,"prompt_tokens_details":{"cached_tokens":400}}';
+    if (bodies.length === 1) {
+      return sseResponse([`data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"s1","function":{"name":"web_search","arguments":${JSON.stringify(JSON.stringify({ query: "cloudflare workers news" }))}}}]},"finish_reason":"tool_calls"}],${usage}}\n`]);
+    }
+    return sseResponse([`data: {"choices":[{"delta":{"content":"See [Workers update](https://blog.cloudflare.com/workers/)."},"finish_reason":"stop"}],${usage}}\n`]);
+  }) as typeof fetch;
+  try {
+    const run = await call(env, "POST", `/api/workspace/tasks/${id}/run`, { prompt: "What's new in Cloudflare Workers this week?" }, { accept: "application/x-ndjson" });
+    const events = await readNdjson(run);
+    const done = events.find((e) => e.type === "done")! as Record<string, unknown> & { messages: Array<{ kind: string; content: string; metaJson: string }>; runtime: { kind: string }; stats: { turns: number } };
+    assert.equal(done.ok, true, JSON.stringify(done).slice(0, 300));
+    assert.equal(done.runtime.kind, "none");
+    assert.ok(events.some((e) => e.type === "runtime"));
+    assert.ok(!hosts.some((h) => /e2b|daytona/.test(h)), "no VM provisioned");
+    assert.equal(bodies.length, 2);
+    assert.deepEqual((bodies[0].tools as ToolDef[]).map((t) => t.function.name), ["web_search", "web_fetch"]);
+    const last = done.messages[done.messages.length - 1];
+    assert.equal(last.kind, "assistant");
+    assert.equal(JSON.parse(last.metaJson).sources[0].domain, "blog.cloudflare.com");
+    assert.equal(done.stats.turns, 2);
+    const usageRows = await env.DB.prepare(`SELECT reason FROM usage_log WHERE userId = 'u1'`).all();
+    assert.ok((usageRows.results as Array<{ reason: string }>).every((r) => r.reason.startsWith("workspace:chat:")));
+
+    const patched = (await (await call(env, "PATCH", `/api/workspace/tasks/${id}`, { webSearch: "off", runtime: "e2b" })).json()) as { task: Record<string, unknown> };
+    assert.deepEqual([patched.task.webSearch, patched.task.runtime], ["off", "none"]);
+    const boot = (await (await call(env, "GET", "/api/workspace/bootstrap")).json()) as { tasks: Array<{ id: string; mode: string }> };
+    assert.equal(boot.tasks.find((t) => t.id === id)?.mode, "chat");
   } finally {
     globalThis.fetch = realFetch;
   }

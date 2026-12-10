@@ -37,7 +37,7 @@
     <button class="ide-rail__btn" type="button" data-ws-palette-open title="Command palette (⌘K)" aria-label="Command palette">
       <svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></svg>
     </button>
-    <button class="ide-rail__btn" type="button" data-ws-toggle-right title="Toggle inspector (⌘\)" aria-label="Toggle inspector">
+    <button class="ide-rail__btn" type="button" data-ws-toggle-right data-code-only title="Toggle inspector (⌘\)" aria-label="Toggle inspector">
       <svg viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M12.5 4v12"/></svg>
     </button>
     <div class="ide-rail__sp"></div>
@@ -95,7 +95,7 @@
         <span class="ide-top__repo" data-ws-repo hidden></span>
       </div>
       <div class="ide-top__right">
-        <button class="ide-envbtn" type="button" data-ws-env title="Runtime, VMs &amp; GitHub" aria-label="Environment &amp; runtimes">
+        <button class="ide-envbtn" type="button" data-ws-env data-code-only title="Runtime, VMs &amp; GitHub" aria-label="Environment &amp; runtimes">
           <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 12.5h6.9a2.8 2.8 0 0 0 .4-5.6 4 4 0 0 0-7.7-.4 2.9 2.9 0 0 0 .4 6z"/></svg>
           <span class="ide-envbtn__label" data-ws-env-label>Instant Sandbox</span>
           <span class="ide-dot ide-dot--ok" data-ws-env-dot aria-hidden="true" hidden></span>
@@ -106,7 +106,7 @@
             <span>·</span>
             <span data-st-cache>—</span>
           </button>
-          <button class="ide-iconbtn" type="button" data-ws-toggle-right title="Changes, subagents, terminal &amp; files (⌘\)" aria-label="Toggle inspector" aria-expanded="false">
+          <button class="ide-iconbtn" type="button" data-ws-toggle-right data-code-only title="Changes, subagents, terminal &amp; files (⌘\)" aria-label="Toggle inspector" aria-expanded="false">
             <svg viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></svg>
           </button>
         </div>
@@ -119,13 +119,24 @@
     <!-- HOME: context row, one composer, starters and the recent sessions feed -->
     <section class="ide-home" data-ws-home>
       <div class="ide-home__in">
+        <div class="ide-modeseg" role="radiogroup" aria-label="Session type" data-ws-modeseg>
+          <button type="button" role="radio" aria-checked="false" data-home-mode="chat">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.2A1.7 1.7 0 0 1 4.7 2.5h6.6A1.7 1.7 0 0 1 13 4.2v4.6a1.7 1.7 0 0 1-1.7 1.7H7.2L4.4 13v-2.5h0A1.7 1.7 0 0 1 3 8.8z"/></svg>
+            <span>Chat</span>
+          </button>
+          <button type="button" role="radio" aria-checked="true" data-home-mode="code">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5"/></svg>
+            <span>Code</span>
+          </button>
+        </div>
         <div class="ide-ctx" role="group" aria-label="Session context">
-          <button class="ide-ctxbtn" type="button" data-ws-new title="Pick a starter or import a GitHub repo">
+          <div class="cselect cselect--dark cselect--ctx" data-cselect="homeWeb" data-id="ws-home-web" data-chat-only></div>
+          <button class="ide-ctxbtn" type="button" data-ws-new data-code-only title="Pick a starter or import a GitHub repo">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></svg>
             <span data-home-tpl-label>Web App</span>
             <svg class="ide-ctxbtn__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>
           </button>
-          <button class="ide-ctxbtn" type="button" data-ws-env title="Environment &amp; runtimes">
+          <button class="ide-ctxbtn" type="button" data-ws-env data-code-only title="Environment &amp; runtimes">
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 12.5h6.9a2.8 2.8 0 0 0 .4-5.6 4 4 0 0 0-7.7-.4 2.9 2.9 0 0 0 .4 6z"/></svg>
             <span data-ws-env-pill>Instant Sandbox</span>
             <span class="ide-dot ide-dot--ok" data-ws-env-pill-dot aria-hidden="true" hidden></span>
@@ -137,14 +148,14 @@
           <textarea id="ws-home-prompt" name="prompt" rows="3" placeholder="Plan, build, or fix code… (⌘↵)"></textarea>
           <div class="ide-box__bar">
             <div class="ide-box__left">
-              <button class="ide-plusbtn" type="button" data-ws-new title="Import a GitHub repo or pick a starter" aria-label="Import a GitHub repo or pick a starter">
+              <button class="ide-plusbtn" type="button" data-ws-new data-code-only title="Import a GitHub repo or pick a starter" aria-label="Import a GitHub repo or pick a starter">
                 <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
               </button>
             </div>
             <div class="ide-box__right ide-chips">
               <div class="cselect cselect--dark cselect--compact" data-cselect="homePair" data-id="ws-home-pair"></div>
               <div class="cselect cselect--dark cselect--compact cselect--effort" data-cselect="homeEffort" data-id="ws-home-effort"></div>
-              <div class="cselect cselect--dark cselect--compact cselect--policy" data-cselect="homePolicy" data-id="ws-home-policy"></div>
+              <div class="cselect cselect--dark cselect--compact cselect--policy" data-cselect="homePolicy" data-id="ws-home-policy" data-code-only></div>
               <button class="ide-sendbtn" type="submit" data-ws-home-send title="Start session (⌘↵)" aria-label="Start session">
                 <svg viewBox="0 0 16 16"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
               </button>
@@ -152,9 +163,11 @@
           </div>
         </form>
         <div class="ide-home__starters" data-ws-starters>
-          <button type="button" class="ide-starter" data-home-quick="Build a clean interactive Pomodoro timer with dark mode, custom intervals, and a session log.">Pomodoro timer</button>
-          <button type="button" class="ide-starter" data-home-quick="Implement exponential backoff with jitter and unit tests in src/retry.ts and test/retry.test.ts." data-home-tpl="ts">Webhook retry + tests</button>
-          <button type="button" class="ide-starter" data-home-quick="Build a live JSON formatter &amp; diff tool in index.html, style.css, and app.js.">JSON formatter</button>
+          <button type="button" class="ide-starter" data-chat-only data-home-quick="What are the biggest tech news stories this week?">This week in tech</button>
+          <button type="button" class="ide-starter" data-chat-only data-home-quick="Explain how transformers work in plain English, with a simple analogy.">Explain transformers simply</button>
+          <button type="button" class="ide-starter" data-code-only data-home-quick="Build a clean interactive Pomodoro timer with dark mode, custom intervals, and a session log.">Pomodoro timer</button>
+          <button type="button" class="ide-starter" data-code-only data-home-quick="Implement exponential backoff with jitter and unit tests in src/retry.ts and test/retry.test.ts." data-home-tpl="ts">Webhook retry + tests</button>
+          <button type="button" class="ide-starter" data-code-only data-home-quick="Build a live JSON formatter &amp; diff tool in index.html, style.css, and app.js.">JSON formatter</button>
         </div>
         <section class="ide-feed" data-ws-feed-wrap aria-label="Recent sessions" hidden>
           <p class="ide-feed__label">Recent</p>
@@ -194,14 +207,15 @@
           <textarea id="ws-prompt" name="prompt" rows="2" enterkeyhint="send" placeholder="Ask for changes, fixes or a follow-up… (⌘↵)"></textarea>
           <div class="ide-box__bar">
             <div class="ide-box__left">
-              <button class="ide-plusbtn" type="button" data-ws-attach title="Add a file" aria-label="Add a file">
+              <button class="ide-plusbtn" type="button" data-ws-attach data-code-only title="Add a file" aria-label="Add a file">
                 <svg viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></svg>
               </button>
             </div>
             <div class="ide-box__right ide-chips">
+              <div class="cselect cselect--dark cselect--compact cselect--web" data-cselect="web" data-id="ws-web" data-chat-only></div>
               <div class="cselect cselect--dark cselect--compact" data-cselect="pair" data-id="ws-pair"></div>
               <div class="cselect cselect--dark cselect--compact cselect--effort" data-cselect="effort" data-id="ws-effort"></div>
-              <div class="cselect cselect--dark cselect--compact cselect--policy" data-cselect="policy" data-id="ws-policy"></div>
+              <div class="cselect cselect--dark cselect--compact cselect--policy" data-cselect="policy" data-id="ws-policy" data-code-only></div>
               <button class="ide-sendbtn" type="submit" data-ws-send title="Send (⌘↵)" aria-label="Send">
                 <svg class="ic-up" viewBox="0 0 16 16"><path d="M8 12.5V3.5M4 7.5 8 3.5l4 4"/></svg>
                 <svg class="ic-steer" viewBox="0 0 16 16" hidden><path d="M3 8h8M8 4.5 11.5 8 8 11.5"/></svg>
@@ -359,18 +373,22 @@
           </div>
           <p class="ide-envhint">The run soft-pauses at the cap; Approve &amp; continue raises it.</p>
         </form>
-        <label class="ide-toggle">
+        <label class="ide-toggle" data-code-only>
           <input type="checkbox" data-ws-signoff>
           <span><b>Lead sign-off on multi-file changes</b><em>The Lead reviews the Sidekick's diff before the run ends.</em></span>
         </label>
-        <div class="ide-mbar">
+        <div class="ide-mbar" data-code-only>
           <div class="ide-mbar__head"><span>Runtime</span><span data-m-runtime>Instant Sandbox</span></div>
           <div class="ide-capform__row">
             <button class="ide-smbtn" type="button" data-ws-env>Change runtime</button>
             <button class="ide-smbtn" type="button" data-ws-pause-vm hidden>Pause VM</button>
           </div>
         </div>
-        <div class="ide-mfiles">
+        <div class="ide-msources" data-chat-only>
+          <p class="ide-side__label">Sources</p>
+          <ul class="ide-msources__list" data-m-sources></ul>
+        </div>
+        <div class="ide-mfiles" data-code-only>
           <p class="ide-side__label">Changed files</p>
           <ul class="ide-mfiles__list" data-m-files></ul>
         </div>
