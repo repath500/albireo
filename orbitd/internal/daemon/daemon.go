@@ -97,20 +97,12 @@ func (d *Daemon) ServeConn(ctx context.Context, c *websocket.Conn) {
 	wc := &wsConn{c: c}
 	pingCtx, stopPing := context.WithCancel(context.Background())
 	defer stopPing()
-	go func() {
-		t := time.NewTicker(20 * time.Second)
-		defer t.Stop()
-		for {
-			select {
-			case <-pingCtx.Done():
-				return
-			case <-t.C:
-				pingWriteCtx, cancel := context.WithTimeout(pingCtx, 5*time.Second)
-				_ = c.Ping(pingWriteCtx)
-				cancel()
-			}
-		}
-	}()
+	go monitorPings(pingCtx, 20*time.Second, 5*time.Second, c.Ping, func() {
+		// RunTunnelClient treats this close as a disconnect and reconnects with
+		// backoff; without it a half-open NAT/relay path can look alive forever
+		// while browser frames are silently dropped.
+		_ = c.Close(websocket.StatusInternalError, "ping failed")
+	})
 	d.mu.Lock()
 	d.conns[wc] = struct{}{}
 	d.mu.Unlock()

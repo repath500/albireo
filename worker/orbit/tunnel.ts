@@ -136,7 +136,26 @@ export class OrbitTunnelCore {
       .run();
   }
 
+
+  disconnectAll(reason = "credentials revoked"): number {
+    const sockets = this.ctx.getWebSockets();
+    for (const ws of sockets) {
+      try { ws.close(1012, reason); } catch { /* already closing */ }
+    }
+    return sockets.length;
+  }
+
   async fetch(req: Request): Promise<Response> {
+    const internalUrl = new URL(req.url);
+    if (req.method === "POST" && internalUrl.pathname === "/internal/disconnect") {
+      const first = this.ctx.getWebSockets().map((ws) => attachment(ws)).find((att) => att?.vmId);
+      const disconnected = this.disconnectAll(internalUrl.searchParams.get("reason") || "credentials revoked");
+      if (first?.vmId) await this.setConnected(first.vmId, false).catch(() => {});
+      return new Response(JSON.stringify({ ok: true, disconnected }), {
+        status: 200,
+        headers: { "content-type": "application/json; charset=utf-8" },
+      });
+    }
     if ((req.headers.get("upgrade") || "").toLowerCase() !== "websocket") {
       return new Response("WebSocket upgrade required", { status: 426 });
     }

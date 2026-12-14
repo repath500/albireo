@@ -43,6 +43,25 @@ write_files:
       echo "orbitd binary missing from image" >&2
       exit 1
 
+  - path: /usr/local/sbin/orbit-block-metadata
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      set -eu
+      if command -v iptables >/dev/null 2>&1; then
+        if iptables -C OUTPUT -d 169.254.169.254 -m owner --uid-owner orbit -j REJECT 2>/dev/null; then exit 0; fi
+        if iptables -A OUTPUT -d 169.254.169.254 -m owner --uid-owner orbit -j REJECT 2>/dev/null; then exit 0; fi
+      fi
+      if command -v nft >/dev/null 2>&1; then
+        nft add table inet orbit-filter 2>/dev/null || true
+        nft add chain inet orbit-filter output '{ type filter hook output priority 0; policy accept; }' 2>/dev/null || true
+        ORBIT_UID=$(id -u orbit)
+        nft list chain inet orbit-filter output 2>/dev/null | grep -q '169.254.169.254' || nft add rule inet orbit-filter output ip daddr 169.254.169.254 meta skuid "$ORBIT_UID" counter reject
+        exit 0
+      fi
+      echo "orbit metadata firewall unavailable" >&2
+      exit 1
+
   - path: /etc/systemd/system/orbitd.service
     permissions: "0644"
     content: |
@@ -56,6 +75,7 @@ write_files:
       Group=orbit
       WorkingDirectory=/workspace
       Environment=ORBIT_WORKSPACE=/workspace
+      Environment=ORBIT_STATE_DIR=/var/lib/orbitd
       EnvironmentFile=-/etc/orbit/orbitd.env
       ExecStart=/usr/local/bin/orbitd
       Restart=always
@@ -63,7 +83,7 @@ write_files:
       NoNewPrivileges=true
       PrivateTmp=true
       ProtectSystem=full
-      ReadWritePaths=/workspace /etc/orbit
+      ReadWritePaths=/workspace /etc/orbit /var/lib/orbitd
       LimitNOFILE=65536
       [Install]
       WantedBy=multi-user.target
@@ -97,9 +117,10 @@ write_files:
       make disk replacement destructive. Do not store the key in this image.
 
 runcmd:
-  - mkdir -p /workspace/.orbit /etc/orbit /opt/orbit
-  - chown -R orbit:orbit /workspace /opt/orbit
-  - chmod 700 /workspace/.orbit
+  - mkdir -p /workspace /etc/orbit /opt/orbit /var/lib/orbitd
+  - chown -R orbit:orbit /workspace /opt/orbit /var/lib/orbitd
+  - chmod 700 /var/lib/orbitd
+  - /usr/local/sbin/orbit-block-metadata
   - systemctl daemon-reload
   - systemctl enable orbitd.service
   - systemctl start orbitd.service || true

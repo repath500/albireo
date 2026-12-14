@@ -39,6 +39,8 @@ export interface ExecOptions {
   cwd?: string;
   timeoutMs?: number;
   worktree?: string | null;
+  /** Aborts the underlying request promptly (per-run Stop). Timeout still applies as the outer bound. */
+  signal?: AbortSignal;
 }
 
 export interface ScopeOpts {
@@ -511,7 +513,7 @@ export abstract class ShellSandbox implements SandboxRuntime {
   private cloneUrl: string | null = null;
 
   /** Run a raw shell command (bash -lc) in the VM, without the root `cd`. */
-  protected abstract rawExec(command: string, timeoutMs: number): Promise<ExecResult>;
+  protected abstract rawExec(command: string, timeoutMs: number, signal?: AbortSignal): Promise<ExecResult>;
   abstract ensure(): Promise<void>;
   abstract previewUrl(port?: number): Promise<string | null>;
   abstract pause(): Promise<void>;
@@ -564,10 +566,19 @@ export abstract class ShellSandbox implements SandboxRuntime {
 
   async exec(command: string, opts: ExecOptions = {}): Promise<ExecResult> {
     await this.ensure();
-    if (!this.booting) this.booting = this.boot();
+    if (!this.booting) {
+      const b = this.boot();
+      this.booting = b;
+      // A failed boot must not poison every later exec: clear the cached promise so the next call retries.
+      b.catch(() => { if (this.booting === b) this.booting = null; });
+    }
     await this.booting;
-    const cwd = opts.cwd ? `${this.dir(opts.worktree)}/${sanitizePath(opts.cwd) || ""}` : this.dir(opts.worktree);
-    return this.rawExec(`cd ${cwd} && ${command}`, Math.min(Math.max(opts.timeoutMs ?? 120_000, 1_000), 600_000));
+    const sub = opts.cwd ? sanitizePath(opts.cwd) : null;
+    const baseDir = this.dir(opts.worktree);
+    // Quote the user-supplied subdir as one shell word (dir() itself is a trusted shell expression,
+    // e.g. Orbit's "$HOME/..." root, so only the appended segment is quoted).
+    const cwd = sub ? `${baseDir}/${sq(sub)}` : baseDir;
+    return this.rawExec(`cd ${cwd} && ${command}`, Math.min(Math.max(opts.timeoutMs ?? 120_000, 1_000), 600_000), opts.signal);
   }
 
   async readFile(path: string, opts: ScopeOpts & { startLine?: number; endLine?: number } = {}) {
@@ -785,27 +796,39 @@ export class E2BSandbox extends ShellSandbox {
     return `https://${E2B_ENVD_PORT}-${this.sandboxId}.${this.domain}${path}`;
   }
 
-  protected async rawExec(command: string, timeoutMs: number): Promise<ExecResult> {
+  protected async rawExec(command: string, timeoutMs: number, signal?: AbortSignal): Promise<ExecResult> {
     const t0 = Date.now();
     const ac = new AbortController();
     let timedOut = false;
+    const onAbort = () => ac.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
     const timer = setTimeout(() => { timedOut = true; ac.abort(); }, timeoutMs);
     let stdout = "";
     let stderr = "";
     let exitCode = -1;
     try {
-      const res = await this.f(this.envdUrl("/process.Process/Start"), {
-        method: "POST",
-        headers: {
-          "content-type": "application/connect+json",
-          "connect-protocol-version": "1",
-          ...(this.envdToken ? { "x-access-token": this.envdToken } : {}),
-        },
-        body: connectEnvelope({ process: { cmd: "/bin/bash", args: ["-lc", command], envs: {} }, stdin: false }),
-        signal: ac.signal,
-      });
-      if (!res.ok) {
-        return { exitCode: 1, stdout: "", stderr: `E2B exec failed (${res.status})`, durationMs: Date.now() - t0, timedOut: false };
+      let res: Response | null = null;
+      // A 404/502/503 from envd usually means the sandbox auto-paused (or its proxy dropped) during a
+      // long run: the command never started, so re-ensure (resume/connect, which also extends the
+      // lifetime) and retry exactly once instead of failing the step.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        res = await this.f(this.envdUrl("/process.Process/Start"), {
+          method: "POST",
+          headers: {
+            "content-type": "application/connect+json",
+            "connect-protocol-version": "1",
+            ...(this.envdToken ? { "x-access-token": this.envdToken } : {}),
+          },
+          body: connectEnvelope({ process: { cmd: "/bin/bash", args: ["-lc", command], envs: {} }, stdin: false }),
+          signal: ac.signal,
+        });
+        if (res.ok || attempt === 1 || ![404, 502, 503].includes(res.status)) break;
+        this.ready = false;
+        try { await this.ensure(); } catch { break; }
+        if (signal?.aborted || timedOut) break;
+      }
+      if (!res || !res.ok) {
+        return { exitCode: 1, stdout: "", stderr: `E2B exec failed (${res?.status ?? "no response"})`, durationMs: Date.now() - t0, timedOut: false };
       }
       const buf = new Uint8Array(await res.arrayBuffer());
       for (const { end, msg } of parseConnectFrames(buf)) {
@@ -829,6 +852,7 @@ export class E2BSandbox extends ShellSandbox {
       exitCode = timedOut ? 124 : 1;
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
     }
     return { exitCode, stdout, stderr, durationMs: Date.now() - t0, timedOut };
   }
@@ -904,12 +928,25 @@ export class DaytonaSandbox extends ShellSandbox {
     }
   }
 
-  protected async rawExec(command: string, timeoutMs: number): Promise<ExecResult> {
+  protected async rawExec(command: string, timeoutMs: number, signal?: AbortSignal): Promise<ExecResult> {
     const t0 = Date.now();
-    const r = await this.api(`/toolbox/${this.sandboxId}/toolbox/process/execute`, {
-      method: "POST",
-      body: JSON.stringify({ command: `bash -lc ${sq(command)}`, timeout: Math.ceil(timeoutMs / 1000) }),
-    });
+    const ac = new AbortController();
+    const onAbort = () => ac.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const timer = setTimeout(() => ac.abort(), timeoutMs + 5_000);
+    let r: Response;
+    try {
+      r = await this.api(`/toolbox/${this.sandboxId}/toolbox/process/execute`, {
+        method: "POST",
+        body: JSON.stringify({ command: `bash -lc ${sq(command)}`, timeout: Math.ceil(timeoutMs / 1000) }),
+        signal: ac.signal,
+      });
+    } catch {
+      return { exitCode: signal?.aborted ? 1 : 124, stdout: "", stderr: signal?.aborted ? "Stopped." : `Daytona exec timed out`, durationMs: Date.now() - t0, timedOut: !signal?.aborted };
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    }
     if (!r.ok) return { exitCode: 1, stdout: "", stderr: `Daytona exec failed (${r.status})`, durationMs: Date.now() - t0, timedOut: false };
     const j = (await r.json()) as Record<string, unknown>;
     const exitCode = Number(j.exitCode ?? j.code ?? 0);
@@ -934,14 +971,16 @@ export class DaytonaSandbox extends ShellSandbox {
 
 /* ---------- Orbit VM / remote vm_url (orbitd shell.exec RPC) ---------- */
 
-export type OrbitTransport = (method: string, params: Record<string, unknown>, timeoutMs: number) => Promise<Record<string, unknown>>;
+export type OrbitTransport = (method: string, params: Record<string, unknown>, timeoutMs: number, signal?: AbortSignal) => Promise<Record<string, unknown>>;
 
 /** HTTP transport for a saved `vm_url` endpoint: POST {vm_url}/rpc with an orbitd rpc frame. */
 export function httpOrbitTransport(vmUrl: string, fetchImpl?: FetchLike, token?: string): OrbitTransport {
   const base = vmUrl.replace(/\/+$/, "");
-  return async (method, params, timeoutMs) => {
+  return async (method, params, timeoutMs, signal) => {
     const f = fetchImpl || ((u: string, i?: RequestInit) => fetch(u, i));
     const ac = new AbortController();
+    const onAbort = () => ac.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
     const timer = setTimeout(() => ac.abort(), timeoutMs + 5_000);
     try {
       const r = await f(`${base}/rpc`, {
@@ -955,13 +994,14 @@ export function httpOrbitTransport(vmUrl: string, fetchImpl?: FetchLike, token?:
       return (j.result ?? j) as Record<string, unknown>;
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
     }
   };
 }
 
 /** WebSocket transport through the OrbitTunnel Durable Object (role=browser), one RPC per socket. */
 export function tunnelOrbitTransport(stub: { fetch(req: Request): Promise<Response> }, vmId: string, harness = "hermes"): OrbitTransport {
-  return async (method, params, timeoutMs) => {
+  return async (method, params, timeoutMs, signal) => {
     const res = await stub.fetch(new Request(`https://orbit-tunnel/connect?role=browser&vmId=${encodeURIComponent(vmId)}&harness=${encodeURIComponent(harness)}`, { headers: { upgrade: "websocket" } }));
     const ws = (res as Response & { webSocket?: WebSocket | null }).webSocket;
     if (!ws) throw new Error("Orbit tunnel unavailable");
@@ -969,6 +1009,9 @@ export function tunnelOrbitTransport(stub: { fetch(req: Request): Promise<Respon
     const id = crypto.randomUUID();
     return await new Promise<Record<string, unknown>>((resolve, reject) => {
       const timer = setTimeout(() => { try { ws.close(1000); } catch { /* closed */ } reject(new Error("Orbit VM timed out")); }, timeoutMs + 5_000);
+      const onAbort = () => { clearTimeout(timer); try { ws.close(1000); } catch { /* closed */ } reject(new Error("Stopped.")); };
+      if (signal?.aborted) { onAbort(); return; }
+      signal?.addEventListener("abort", onAbort, { once: true });
       ws.addEventListener("message", (ev) => {
         let f: Record<string, unknown>;
         try { f = JSON.parse(String(ev.data)) as Record<string, unknown>; } catch { return; }
@@ -1004,10 +1047,10 @@ export class OrbitSandbox extends ShellSandbox {
 
   async ensure() { /* Orbit VMs are always on; the tunnel reports offline per call. */ }
 
-  protected async rawExec(command: string, timeoutMs: number): Promise<ExecResult> {
+  protected async rawExec(command: string, timeoutMs: number, signal?: AbortSignal): Promise<ExecResult> {
     const t0 = Date.now();
     try {
-      const r = await this.transport("shell.exec", { cmd: command, timeoutMs }, timeoutMs);
+      const r = await this.transport("shell.exec", { cmd: command, timeoutMs }, timeoutMs, signal);
       const code = Number(r.code ?? r.exitCode ?? 0);
       return { exitCode: code, stdout: String(r.stdout ?? ""), stderr: String(r.stderr ?? ""), durationMs: Date.now() - t0, timedOut: code === 124 };
     } catch (e) {

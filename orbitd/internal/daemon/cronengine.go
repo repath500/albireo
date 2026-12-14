@@ -122,7 +122,18 @@ func (e *CronEngine) RunJob(job store.CronJob) string {
 	e.d.persistFrame(thread.ID, "", user)
 	runID := e.d.runPrompt(thread.ID, job.Prompt, model, nil, nil, nil, "cron")
 	if job.Channel != "" {
-		if err := e.deliverer.Deliver(context.Background(), job.Channel, thread.ID, job.Prompt); err != nil && e.d.log != nil {
+		reply := ""
+		history := e.d.threadHistory(thread.ID)
+		for i := len(history) - 1; i >= 0; i-- {
+			if history[i].Role == "assistant" {
+				reply = history[i].Text
+				break
+			}
+		}
+		if reply == "" {
+			reply = "Cron run finished without an assistant reply."
+		}
+		if err := e.deliverer.Deliver(context.Background(), job.Channel, thread.ID, reply); err != nil && e.d.log != nil {
 			e.d.log.Printf("deliver cron %s to %s: %v", job.ID, job.Channel, err)
 		}
 	}

@@ -4,7 +4,9 @@ import { EFFORTS } from "../catalog";
 import { decryptSecret, resolvePairForUser, type GatewayEnv } from "../gateway";
 import { getVmForUser } from "../orbit/db";
 import { parseBaselineEnv } from "../telemetry";
-import { asEffort, callLlm, SpendGuard, type ChatMessage, type Dial, type FetchLike } from "./fusion";
+import { asEffort, buildLlmRequest, callLlm, contextChars, linkAbortSignals, SpendGuard, type ChatMessage, type Dial, type FetchLike } from "./fusion";
+import { PAID_PLANS, planAllowanceUsd, PLAN_ALLOWANCE_USD } from "../plans";
+export { PAID_PLANS, PLAN_ALLOWANCE_USD };
 import { createPullRequestHostSide, repoSlug } from "./github";
 import { autoTitle, CHAT_DEFAULT_TITLE, createChatSession } from "./chat";
 import { createSession, type HarnessResult, type RecordInput, type StoredMessage, type UsageReport } from "./harness";
@@ -30,9 +32,6 @@ export interface LiveSession {
   apply: (cmd: ControlCommand) => Promise<boolean>;
 }
 
-export const PAID_PLANS = new Set(["starter", "pro", "ultra"]);
-/** Monthly Workspace usage included with each plan, in EUR (pricing page: Pro €100, Ultra €300; Free gets Mira). */
-export const PLAN_ALLOWANCE_EUR: Record<string, number> = { free: 2, starter: 15, pro: 100, ultra: 300 };
 export const RUNTIME_PREFS = new Set<RuntimePreference>(["auto", "virtual", "e2b", "daytona", "orbit"]);
 
 export const now = () => new Date().toISOString();
@@ -94,7 +93,10 @@ export async function getUserProviderSecret(env: GatewayEnv, userId: string, pro
 }
 
 export async function resolveUserOpenRouterKey(env: GatewayEnv, userId: string, isFreePair: boolean): Promise<{ key: string | null; error?: string; status?: number; platform?: boolean; plan?: string }> {
-  const pkRow = await env.DB.prepare(`SELECT ciphertext, iv FROM provider_key WHERE userId = ? AND provider = 'openrouter'`).bind(userId).first<{ ciphertext: string; iv: string }>();
+  const [pkRow, planRow] = await Promise.all([
+    env.DB.prepare(`SELECT ciphertext, iv FROM provider_key WHERE userId = ? AND provider = 'openrouter'`).bind(userId).first<{ ciphertext: string; iv: string }>(),
+    env.DB.prepare(`SELECT plan FROM user_plan WHERE userId = ?`).bind(userId).first<{ plan: string }>(),
+  ]);
   if (pkRow) {
     try {
       return { key: await decryptSecret(env, pkRow.ciphertext, pkRow.iv, `${userId}:openrouter`) };
@@ -102,7 +104,6 @@ export async function resolveUserOpenRouterKey(env: GatewayEnv, userId: string, 
       return { key: null, error: "Could not decrypt your saved OpenRouter key.", status: 500 };
     }
   }
-  const planRow = await env.DB.prepare(`SELECT plan FROM user_plan WHERE userId = ?`).bind(userId).first<{ plan: string }>();
   const hasPaidPlan = PAID_PLANS.has(planRow?.plan || "free");
   if (isFreePair || hasPaidPlan || env.ALLOW_PLATFORM_KEY_PAID === "1") {
     if (env.OPENROUTER_API_KEY) return { key: env.OPENROUTER_API_KEY, platform: true, plan: planRow?.plan || "free" };
@@ -150,8 +151,8 @@ export async function loadSecrets(env: WorkspaceEnv, userId: string): Promise<Ru
 /* ---------- Sandbox ---------- */
 
 export async function buildRuntime(env: WorkspaceEnv, task: TaskRow, fetchImpl?: FetchLike): Promise<SandboxRuntime> {
-  const secrets = await loadSecrets(env, task.userId);
   const store = d1FileStore(env.DB, task.id);
+  const [secrets, seededFiles] = await Promise.all([loadSecrets(env, task.userId), store.load().catch(() => [])]);
   const pref = (RUNTIME_PREFS.has(task.runtime as RuntimePreference) ? task.runtime : "virtual") as RuntimePreference;
   const rt = createRuntime({
     preference: pref,
@@ -170,9 +171,8 @@ export async function buildRuntime(env: WorkspaceEnv, task: TaskRow, fetchImpl?:
   if (rt instanceof ShellSandbox) {
     // Fresh VMs clone public repos directly; otherwise they are seeded from the session's files
     // (templates or host-imported private repos), so no GitHub credential ever enters the VM.
-    const files = await store.load();
     const slug = task.repo ? repoSlug(task.repo) : null;
-    rt.setSeed({ files: files.map((f) => ({ path: f.path, content: f.content })), cloneUrl: slug ? `https://github.com/${slug}.git` : null });
+    rt.setSeed({ files: seededFiles.map((f) => ({ path: f.path, content: f.content })), cloneUrl: slug ? `https://github.com/${slug}.git` : null });
   }
   const ready = await ensureRuntimeWithFallback(rt, store);
   if (ready.kind !== task.runtimeKind) {
@@ -182,10 +182,18 @@ export async function buildRuntime(env: WorkspaceEnv, task: TaskRow, fetchImpl?:
   return ready;
 }
 
+const SUMMARY_EXCERPTS: Array<{ path: string; cap: number }> = [
+  { path: "AGENTS.md", cap: 4_000 },
+  { path: "README.md", cap: 2_500 },
+  { path: "package.json", cap: 2_500 },
+];
+
 export async function workspaceSummary(rt: SandboxRuntime, task: TaskRow): Promise<string> {
   const info = rt.info();
-  const files = await rt.listFiles({ limit: 400 }).catch(() => [] as string[]);
-  const changed = await rt.gitStatus().catch(() => [] as Array<{ path: string; status: string }>);
+  const [files, changed] = await Promise.all([
+    rt.listFiles({ limit: 400 }).catch(() => [] as string[]),
+    rt.gitStatus().catch(() => [] as Array<{ path: string; status: string }>),
+  ]);
   const caps = info.capabilities;
   const lines = [
     `Runtime: ${info.label}${info.fallbackFrom ? ` (fell back from ${info.fallbackFrom}: ${info.note || "unavailable"})` : ""} · shell ${caps.shell ? "yes" : "no"} · git ${caps.git ? "yes" : "no"} · preview ${caps.preview}`,
@@ -193,6 +201,16 @@ export async function workspaceSummary(rt: SandboxRuntime, task: TaskRow): Promi
     `Files (${files.length}${files.length >= 400 ? "+" : ""}):\n${files.slice(0, 300).join("\n") || "(empty)"}`,
     changed.length ? `Uncommitted changes:\n${changed.slice(0, 50).map((c) => `${c.status} ${c.path}`).join("\n")}` : "Uncommitted changes: none",
   ];
+  // Project instructions/docs up front so the Lead doesn't have to spend a turn reading them.
+  const present = SUMMARY_EXCERPTS.filter((x) => files.includes(x.path));
+  if (present.length) {
+    const excerpts = await Promise.all(present.map(async ({ path, cap }) => {
+      const r = await rt.readFile(path).catch(() => null);
+      return r ? `${path}:\n${r.content.slice(0, cap)}` : null;
+    }));
+    const block = excerpts.filter(Boolean);
+    if (block.length) lines.push(block.join("\n\n"));
+  }
   return lines.join("\n");
 }
 
@@ -321,6 +339,12 @@ export async function loadFiles(env: GatewayEnv, taskId: string) {
   return r.results;
 }
 
+/** Paths only (no contents) for slim `done` payloads. */
+export async function loadFilePaths(env: GatewayEnv, taskId: string): Promise<string[]> {
+  const r = await env.DB.prepare(`SELECT path FROM workspace_file WHERE taskId = ? AND deleted = 0 ORDER BY path ASC`).bind(taskId).all();
+  return (r.results as Array<{ path: string }>).map((x) => x.path);
+}
+
 /* ---------- Control ---------- */
 
 export function parseControl(body: Record<string, unknown>): ControlCommand | null {
@@ -361,6 +385,8 @@ export interface RunParams {
   prompt: string;
   pair?: string;
   effort?: string;
+  /** Pre-resolved run prep (pair + key + allowance) so the DO/direct path doesn't prepare twice. */
+  prep?: Extract<RunPrep, { ok: true }>;
   emit: (ev: Record<string, unknown>) => void | Promise<void>;
   waitUntil: (p: Promise<unknown>) => void;
   fetch?: FetchLike;
@@ -374,7 +400,7 @@ export interface RunParams {
 }
 
 export type RunPrep =
-  | { ok: true; pair: { id: string; lead: string; sidekick: string; dial: Dial }; key: string; allowanceEur?: number; effort: "low" | "medium" | "high"; pairId: string }
+  | { ok: true; pair: { id: string; lead: string; sidekick: string; dial: Dial }; key: string; allowanceUsd?: number; effort: "low" | "medium" | "high"; pairId: string }
   | { ok: false; status: number; error: string; message: string };
 
 export async function prepareRun(env: WorkspaceEnv, task: TaskRow, body: { pair?: string; effort?: string }): Promise<RunPrep> {
@@ -386,15 +412,76 @@ export async function prepareRun(env: WorkspaceEnv, task: TaskRow, body: { pair?
   const isIncludedDefault = isFreePair || pair.id === "albireo/mira";
   const keyRes = await resolveUserOpenRouterKey(env, task.userId, isIncludedDefault);
   if (!keyRes.key) return { ok: false, status: keyRes.status || 402, error: "no_key", message: keyRes.error || "No model key." };
-  const allowanceEur = keyRes.platform && !isFreePair ? PLAN_ALLOWANCE_EUR[keyRes.plan || ""] : undefined;
+  // USD allowance from the single plan table; unknown plans fall back to the free allowance (never uncapped).
+  const allowanceUsd = keyRes.platform && !isFreePair ? planAllowanceUsd(keyRes.plan) : undefined;
   const dial: Dial = task.dial === "eco" || task.dial === "max" ? task.dial : pair.dial;
-  return { ok: true, pair: { id: pair.id, lead: pair.lead, sidekick: pair.sidekick, dial }, key: keyRes.key, allowanceEur, effort, pairId };
+  return { ok: true, pair: { id: pair.id, lead: pair.lead, sidekick: pair.sidekick, dial }, key: keyRes.key, allowanceUsd, effort, pairId };
+}
+
+/* ---------- Long-session history: cap replay with a rolling summary of older turns ---------- */
+
+/** Verbatim recent turns kept in the Lead context; anything older is summarized (or dropped). */
+export const HISTORY_KEEP_RECENT = 16;
+/** Replay is capped when it exceeds this many characters, however few the turns. */
+export const HISTORY_CHAR_BUDGET = 80_000;
+
+export function capReplayHistory(history: ChatMessage[]): { older: ChatMessage[]; recent: ChatMessage[] } {
+  if (history.length <= HISTORY_KEEP_RECENT && contextChars(history) <= HISTORY_CHAR_BUDGET) {
+    return { older: [], recent: history };
+  }
+  const cut = Math.max(0, history.length - HISTORY_KEEP_RECENT);
+  return { older: history.slice(0, cut), recent: history.slice(cut) };
+}
+
+/** One cheap Sidekick call summarizing older turns; null on any failure (caller then just truncates). */
+export async function summarizeOlderHistory(
+  fetchImpl: FetchLike,
+  apiKey: string,
+  sidekickModel: string,
+  older: ChatMessage[],
+  referer?: string,
+): Promise<string | null> {
+  const transcript = older
+    .map((m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "")}`)
+    .join("\n")
+    .slice(0, 60_000);
+  if (!transcript.trim()) return null;
+  const plan = buildLlmRequest({
+    role: "sidekick",
+    model: sidekickModel,
+    requestedEffort: "low",
+    system: "You summarize earlier turns of a coding conversation so the Lead can continue without them. Be factual and terse: decisions made, files changed, commands run and results, open threads. No preamble.",
+    tools: [],
+    messages: [{ role: "user", content: transcript }],
+    stream: false,
+  });
+  delete plan.body.tools;
+  delete plan.body.tool_choice;
+  delete plan.body.parallel_tool_calls;
+  const res = await callLlm(fetchImpl, apiKey, plan, () => undefined, { referer, title: "Albireo History Summary", maxAttempts: 1 });
+  return res.ok && res.text.trim() ? res.text.trim().slice(0, 4_000) : null;
+}
+
+/** Replay history with older turns rolled into a single summary message (recent turns verbatim). */
+export async function buildReplayHistory(
+  fetchImpl: FetchLike,
+  apiKey: string,
+  sidekickModel: string,
+  history: ChatMessage[],
+  referer?: string,
+): Promise<ChatMessage[]> {
+  const { older, recent } = capReplayHistory(history);
+  if (!older.length) return recent;
+  const summary = await summarizeOlderHistory(fetchImpl, apiKey, sidekickModel, older, referer).catch(() => null);
+  if (!summary) return recent;
+  return [{ role: "user", content: `[Summary of earlier conversation — context only, newest turns follow]\n${summary}` }, ...recent];
 }
 
 export async function runTask(env: WorkspaceEnv, p: RunParams): Promise<{ error: string | null; result: HarnessResult | null; payload: Record<string, unknown> }> {
   const task = await loadTask(env, p.taskId, p.userId);
   if (!task) return { error: "Session not found.", result: null, payload: {} };
-  const prep = await prepareRun(env, task, { pair: p.pair, effort: p.effort });
+  const prep: RunPrep = p.prep?.ok ? p.prep : await prepareRun(env, task, { pair: p.pair, effort: p.effort });
+  const fetchImplEarly: FetchLike = p.fetch || ((u, i) => fetch(u, i));
   if (!prep.ok) {
     await p.emit({ type: "error", message: prep.message });
     return { error: prep.message, result: null, payload: { task: publicTask(task) } };
@@ -411,12 +498,14 @@ export async function runTask(env: WorkspaceEnv, p: RunParams): Promise<{ error:
   // History is read before the new prompt is stored, so it is not sent twice. Subagent transcripts and
   // interim notes stay out of the Lead's context.
   const prior = await loadMessages(env, task.id);
-  const history: ChatMessage[] = [];
+  const rawHistory: ChatMessage[] = [];
   for (const h of prior) {
     if (h.subagentId) continue;
-    if (h.kind === "user") history.push({ role: "user", content: h.content });
-    else if (h.kind === "assistant" && h.content && !(h.metaJson || "").includes('"interim":true')) history.push({ role: "assistant", content: h.content });
+    if (h.kind === "user") rawHistory.push({ role: "user", content: h.content });
+    else if (h.kind === "assistant" && h.content && !(h.metaJson || "").includes('"interim":true')) rawHistory.push({ role: "assistant", content: h.content });
   }
+  // Long sessions: roll older turns into a cheap Sidekick summary instead of replaying everything.
+  const history = await buildReplayHistory(fetchImplEarly, prep.key, prep.pair.sidekick, rawHistory, env.BETTER_AUTH_URL);
 
   const record = async (m: RecordInput) => {
     const row = await insertMessage(env, task.id, runId, m);
@@ -443,16 +532,29 @@ export async function runTask(env: WorkspaceEnv, p: RunParams): Promise<{ error:
   }
 
   const spend = new SpendGuard(task.spendCapUsd && task.spendCapUsd > 0 ? task.spendCapUsd : null);
-  const eurUsd = Number(env.EUR_USD) || 1.16;
-  let monthSpent = prep.allowanceEur !== undefined ? await monthSpendUsd(env, task.userId) : 0;
-  const ghToken = task.repo ? await getUserProviderSecret(env, task.userId, "github") : null;
-  const fetchImpl: FetchLike = p.fetch || ((u, i) => fetch(u, i));
+  const fetchImpl: FetchLike = fetchImplEarly;
+  // Independent prep reads run together: month spend, GitHub token, Exa key, workspace summary.
+  const [monthSpent0, ghToken, exaUserKey, wsContext] = await Promise.all([
+    prep.allowanceUsd !== undefined ? monthSpendUsd(env, task.userId) : Promise.resolve(0),
+    task.repo ? getUserProviderSecret(env, task.userId, "github") : Promise.resolve(null),
+    getUserProviderSecret(env, task.userId, "exa"),
+    workspaceSummary(rt, task),
+  ]);
+  let monthSpent = monthSpent0;
+  const search = createSearchClient({
+    fetch: fetchImpl,
+    openRouterKey: prep.key,
+    openRouterModel: prep.pair.sidekick,
+    referer: env.BETTER_AUTH_URL,
+    exaKey: exaUserKey || env.EXA_API_KEY || null,
+    braveKey: env.BRAVE_API_KEY || null,
+  });
 
   const session = createSession(
     {
       prompt: p.prompt,
       history,
-      workspaceContext: await workspaceSummary(rt, task),
+      workspaceContext: wsContext,
       pair: prep.pair,
       effort: prep.effort,
       dial: prep.pair.dial,
@@ -468,18 +570,19 @@ export async function runTask(env: WorkspaceEnv, p: RunParams): Promise<{ error:
       persistSubagent: (rec) => persistSubagent(env, task.id, runId, rec),
     },
     {
-      llm: (plan, onDelta) => callLlm(fetchImpl, prep.key, plan, onDelta, { referer: env.BETTER_AUTH_URL, signal: p.signal }),
+      llm: (plan, onDelta, signal) => callLlm(fetchImpl, prep.key, plan, onDelta, { referer: env.BETTER_AUTH_URL, signal: linkAbortSignals(p.signal, signal) }),
       sandbox: rt,
       emit: p.emit,
       record,
       spend,
+      search,
       onUsage: async (u) => {
         monthSpent += u.telemetry.costUsd ?? 0;
         p.waitUntil(logWorkspaceUsage(env, task.userId, prep.pair.id, u).catch((err) => console.error("workspace usage_log failed", err)));
       },
       stopCheck: () =>
-        prep.allowanceEur !== undefined && monthSpent >= prep.allowanceEur * eurUsd
-          ? `Paused: this month's €${prep.allowanceEur} Workspace allowance is used up. Save your own OpenRouter key on the account page, or add credits, to keep going.`
+        prep.allowanceUsd !== undefined && monthSpent >= prep.allowanceUsd
+          ? `Paused: this month's $${prep.allowanceUsd} Workspace allowance is used up. Save your own OpenRouter key on the account page, or add credits, to keep going.`
           : null,
       createPullRequest: ghToken && task.repo
         ? async (args) => {
@@ -512,15 +615,17 @@ export async function runTask(env: WorkspaceEnv, p: RunParams): Promise<{ error:
     .bind(pausedReason ? "paused" : "idle", pausedReason, doneAt, task.id).run();
   const fresh = (await loadTask(env, task.id, task.userId)) || task;
   const msgs = await loadMessages(env, task.id);
+  // Slim payload: the streaming `done` event must never carry every file's content + transcript into
+  // one DO SQLite row. Clients refetch the task on `done` (non-streaming callers load it server-side).
   return {
     error,
     result,
     payload: {
       task: publicTask(fresh),
-      files: await loadFiles(env, task.id),
-      messages: msgs,
+      changedPaths: await loadFilePaths(env, task.id),
+      messageCount: msgs.length,
       stats: computeStats(msgs),
-      subagents: await listSubagents(env, task.id),
+      subagentCount: (await listSubagents(env, task.id)).length,
       runtime: info,
       status: result?.status || "error",
     },
@@ -551,10 +656,13 @@ async function runChatTask(
   await p.emit({ type: "runtime", runtime: runtimeInfo });
 
   const spend = new SpendGuard(task.spendCapUsd && task.spendCapUsd > 0 ? task.spendCapUsd : null);
-  const eurUsd = Number(env.EUR_USD) || 1.16;
-  let monthSpent = prep.allowanceEur !== undefined ? await monthSpendUsd(env, task.userId) : 0;
   const fetchImpl: FetchLike = p.fetch || ((u, i) => fetch(u, i));
-  const exaKey = webSearch === "off" ? null : (await getUserProviderSecret(env, task.userId, "exa")) || env.EXA_API_KEY || null;
+  const [monthSpent0, exaUserKey] = await Promise.all([
+    prep.allowanceUsd !== undefined ? monthSpendUsd(env, task.userId) : Promise.resolve(0),
+    webSearch === "off" ? Promise.resolve(null) : getUserProviderSecret(env, task.userId, "exa"),
+  ]);
+  let monthSpent = monthSpent0;
+  const exaKey = exaUserKey || env.EXA_API_KEY || null;
   const search = webSearch === "off"
     ? null
     : createSearchClient({
@@ -579,7 +687,7 @@ async function runChatTask(
       baselineOverrides: parseBaselineEnv(env.TELEMETRY_BASELINES),
     },
     {
-      llm: (plan, onDelta) => callLlm(fetchImpl, prep.key, plan, onDelta, { referer: env.BETTER_AUTH_URL, signal: p.signal, title: "Albireo Chat" }),
+      llm: (plan, onDelta, signal) => callLlm(fetchImpl, prep.key, plan, onDelta, { referer: env.BETTER_AUTH_URL, signal: linkAbortSignals(p.signal, signal), title: "Albireo Chat" }),
       emit: p.emit,
       record,
       spend,
@@ -589,8 +697,8 @@ async function runChatTask(
         p.waitUntil(logWorkspaceUsage(env, task.userId, prep.pair.id, u).catch((err) => console.error("workspace usage_log failed", err)));
       },
       stopCheck: () =>
-        prep.allowanceEur !== undefined && monthSpent >= prep.allowanceEur * eurUsd
-          ? `Paused: this month's €${prep.allowanceEur} Workspace allowance is used up. Save your own OpenRouter key on the account page, or add credits, to keep going.`
+        prep.allowanceUsd !== undefined && monthSpent >= prep.allowanceUsd
+          ? `Paused: this month's $${prep.allowanceUsd} Workspace allowance is used up. Save your own OpenRouter key on the account page, or add credits, to keep going.`
           : null,
       poll: p.pollQueue ? () => drainControlQueue(env, task.id, runId, session) : undefined,
     },
@@ -618,7 +726,7 @@ async function runChatTask(
   return {
     error,
     result,
-    payload: { task: publicTask(fresh), files: [], messages: msgs, stats: computeStats(msgs), subagents: [], runtime: runtimeInfo, status: result?.status || "error" },
+    payload: { task: publicTask(fresh), changedPaths: [], fileCount: 0, messageCount: msgs.length, subagentCount: 0, stats: computeStats(msgs), runtime: runtimeInfo, status: result?.status || "error" },
   };
 }
 

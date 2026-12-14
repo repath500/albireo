@@ -173,22 +173,42 @@ export async function run() {
 };
 
 /* ---------- GitHub import (host-side, token stays in the Worker) ---------- */
-async function importGitHubRepo(repoSlug: string, ghToken?: string | null): Promise<Array<{ path: string; content: string }>> {
+
+/** Basenames (lowercased) that are real lockfiles and never worth importing. Matched on the basename
+ * only: paths like `src/block.ts` or `src/unlock.css` contain "lock" but are ordinary source files. */
+export const LOCKFILE_BASENAMES = new Set([
+  "package-lock.json", "yarn.lock", "pnpm-lock.yaml", "pnpm-workspace-lock.yaml", "bun.lockb", "bun.lock",
+  "cargo.lock", "poetry.lock", "pipfile.lock", "gemfile.lock", "composer.lock", "go.sum", "flake.lock",
+  "deno.lock", "uv.lock", "pdm.lock", "gradle.lockfile", "elm.lock", "pubspec.lock",
+]);
+
+export function isLockfilePath(p: string): boolean {
+  const base = String(p || "").replace(/\\/g, "/").split("/").filter(Boolean).pop() || "";
+  return LOCKFILE_BASENAMES.has(base.toLowerCase());
+}
+
+/** Imports a repo's importable files; `total` counts every eligible blob before the cap, for reporting. */
+export async function importGitHubRepoDetailed(
+  repoSlug: string,
+  ghToken?: string | null,
+): Promise<{ files: Array<{ path: string; content: string }>; total: number }> {
   const clean = repoSlug.trim().replace(/^https?:\/\/github\.com\//i, "").replace(/\.git$/i, "").replace(/^\/|\/$/g, "");
-  if (!/^[\w.-]+\/[\w.-]+$/.test(clean)) return [];
+  if (!/^[\w.-]+\/[\w.-]+$/.test(clean)) return { files: [], total: 0 };
   const headers: Record<string, string> = { "user-agent": "Albireo-Workspace/1.0", accept: "application/vnd.github+json" };
   if (ghToken) headers.authorization = `Bearer ${ghToken}`;
   const repoRes = await fetch(`https://api.github.com/repos/${clean}`, { headers });
-  if (!repoRes.ok) return [];
+  if (!repoRes.ok) return { files: [], total: 0 };
   const repoInfo = (await repoRes.json()) as { default_branch?: string };
   const branch = repoInfo.default_branch || "main";
   const treeRes = await fetch(`https://api.github.com/repos/${clean}/git/trees/${encodeURIComponent(branch)}?recursive=1`, { headers });
-  if (!treeRes.ok) return [];
+  if (!treeRes.ok) return { files: [], total: 0 };
   const treeData = (await treeRes.json()) as { tree?: Array<{ path: string; type: string; size?: number }> };
   const allowedExt = /\.(ts|tsx|js|jsx|mjs|cjs|py|go|rs|html|css|json|md|yml|yaml|toml|sql|sh)$/i;
-  const candidates = (treeData.tree || [])
-    .filter((f) => f.type === "blob" && (f.size || 0) < 60_000 && allowedExt.test(f.path) && !f.path.includes("node_modules/") && !f.path.includes("lock"))
-    .slice(0, 80);
+  const eligible = (treeData.tree || []).filter(
+    (f) => f.type === "blob" && (f.size || 0) < 60_000 && allowedExt.test(f.path) && !f.path.includes("node_modules/") && !isLockfilePath(f.path),
+  );
+  const total = eligible.length;
+  const candidates = eligible.slice(0, 80);
 
   const files: Array<{ path: string; content: string }> = [];
   await Promise.all(
@@ -205,7 +225,7 @@ async function importGitHubRepo(repoSlug: string, ghToken?: string | null): Prom
     }),
   );
   files.sort((a, b) => a.path.localeCompare(b.path));
-  return files;
+  return { files, total };
 }
 
 /**
@@ -263,6 +283,19 @@ async function collectDone(body: ReadableStream<Uint8Array> | null): Promise<Rec
     } catch { /* partial line */ }
   }
   return done;
+}
+
+/** Full task payload for non-streaming run responses (streaming `done` events stay slim; clients refetch). */
+async function fullTaskPayload(env: WorkspaceEnv, taskId: string, userId: string) {
+  const task = (await loadTask(env, taskId, userId))!;
+  const msgs = await loadMessages(env, taskId);
+  return {
+    task: publicTask(task),
+    files: await loadFiles(env, taskId),
+    messages: msgs,
+    stats: computeStats(msgs),
+    subagents: await listSubagents(env, taskId),
+  };
 }
 
 function numOrNull(v: unknown): number | null {
@@ -354,11 +387,12 @@ export async function handleWorkspace(
     const repo = typeof body.repo === "string" ? body.repo.trim() : "";
     let files = TEMPLATES[tplKey].files;
     let defaultTitle = TEMPLATES[tplKey].title;
+    let importInfo: { imported: number; total: number } | null = null;
 
     if (repo) {
       const ghToken = await getUserProviderSecret(env, userId, "github");
-      const imported = await importGitHubRepo(repo, ghToken);
-      if (!imported.length) {
+      const imported = await importGitHubRepoDetailed(repo, ghToken);
+      if (!imported.files.length) {
         return json({
           error: "repo_import_failed",
           message: ghToken
@@ -366,7 +400,8 @@ export async function handleWorkspace(
             : `Could not load files from "${repo}". If it is private, connect GitHub in Environment Setup first.`,
         }, 400);
       }
-      files = imported;
+      files = imported.files;
+      importInfo = { imported: imported.files.length, total: imported.total };
       defaultTitle = repo;
     }
 
@@ -392,7 +427,7 @@ export async function handleWorkspace(
     }
 
     const task = (await loadTask(env, id, userId))!;
-    return json({ task: publicTask(task), files: await loadFiles(env, id), messages: [], stats: computeStats([]), subagents: [], runtime: await predictedRuntime(env, task) }, 201);
+    return json({ task: publicTask(task), files: await loadFiles(env, id), messages: [], stats: computeStats([]), subagents: [], runtime: await predictedRuntime(env, task), ...(importInfo ? { import: importInfo } : {}) }, 201);
   }
 
   // Task-scoped routes: /api/workspace/tasks/:id[/sub]
@@ -457,7 +492,8 @@ export async function handleWorkspace(
     const body = await readJson(req);
     const filePath = sanitizePath(String(body.path || ""));
     if (!filePath) return json({ error: "bad_path", message: "Enter a valid relative file path." }, 400);
-    const content = typeof body.content === "string" ? body.content : "";
+    if (typeof body.content !== "string") return json({ error: "bad_request", message: "File content is required (send a string; use an empty string to clear a file)." }, 400);
+    const content = body.content;
     const t = now();
     await new VirtualSandbox(d1FileStore(env.DB, taskId)).writeFile(filePath, content);
     await env.DB.prepare(`UPDATE workspace_task SET updatedAt = ? WHERE id = ?`).bind(t, taskId).run();
@@ -653,14 +689,17 @@ export async function handleWorkspace(
 
     const stub = body.direct === true ? null : sessionStub(env, taskId);
     if (stub) {
+      // Pass the already-resolved prep (pair/key/allowance) so the DO does not prepare the run twice.
       const r = await stub.fetch(new Request("https://workspace-session/start", {
         method: "POST",
-        body: JSON.stringify({ taskId, userId, prompt, pair: prep.pairId, effort: prep.effort, webSearch }),
+        body: JSON.stringify({ taskId, userId, prompt, pair: prep.pairId, effort: prep.effort, webSearch, prep }),
       }));
       if (r.status === 409) return json(await r.json(), 409);
       if (wantsStream) return new Response(r.body, { headers: NDJSON_HEADERS });
       const done = await collectDone(r.body);
-      return done && done.ok ? json({ ok: true, ...done }) : json({ error: "agent_error", ...(done || {}) }, 502);
+      const full = await fullTaskPayload(env, taskId, userId).catch(() => null);
+      if (done && done.ok) return json({ ok: true, ...full, runtime: done.runtime, status: done.status });
+      return json({ error: "agent_error", ...(done || {}), ...(full || {}) }, 502);
     }
 
     const abort = new AbortController();
@@ -671,18 +710,20 @@ export async function handleWorkspace(
     const emit = async (ev: Record<string, unknown>) => {
       if (!wantsStream || closed) return;
       try {
-        await writer.write(enc.encode(JSON.stringify(ev) + "\n"));
+        await writer.write(enc.encode(JSON.stringify({ taskId, ...ev }) + "\n"));
       } catch {
         // The client went away: stop the run (direct mode cannot outlive the request).
         closed = true;
         abort.abort();
       }
     };
-    const params = { taskId, userId, prompt, pair: prep.pairId, effort: prep.effort, webSearch, emit, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p), signal: abort.signal, pollQueue: true };
+    const params = { taskId, userId, prompt, pair: prep.pairId, effort: prep.effort, webSearch, prep, emit, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p), signal: abort.signal, pollQueue: true };
 
     if (!wantsStream) {
       const out = await runTask(env, params);
-      return out.error ? json({ error: "agent_error", message: out.error, ...out.payload }, 502) : json({ ok: true, ...out.payload });
+      const full = await fullTaskPayload(env, taskId, userId).catch(() => null);
+      const bodyOut = { ...full, runtime: out.payload.runtime, status: out.payload.status };
+      return out.error ? json({ error: "agent_error", message: out.error, ...bodyOut }, 502) : json({ ok: true, ...bodyOut });
     }
 
     ctx.waitUntil((async () => {

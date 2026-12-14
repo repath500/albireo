@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildForwardBody, decideRoute, handleGateway } from "./gateway";
+import { STATIC_CODE_CACHE_CONTROL, STATIC_MEDIA_CACHE_CONTROL, withStaticAssetCache } from "./platform-static";
 
 const VEGA = { id: "albireo/vega", lead: "anthropic/claude-sonnet-5.5", sidekick: "qwen/qwen4-35b-a3b" };
 const ALTAIR = { id: "albireo/altair", lead: "z-ai/glm-5.4", sidekick: "particle-ai/particle-1" };
@@ -108,6 +109,76 @@ test("platform-key billing gate rejects paid pairs without BYOK key with 402", a
   assert.equal(res.status, 402);
   const body = (await res.json()) as { error: { type: string } };
   assert.equal(body.error.type, "insufficient_credits");
+});
+
+
+
+test("static cache: short revalidating cache for code, long for media, none for HTML", () => {
+  const original = new Response("body", { status: 200, headers: { "content-type": "text/css" } });
+  const css = withStaticAssetCache("/site-bundle.css", original);
+  assert.equal(css.headers.get("cache-control"), STATIC_CODE_CACHE_CONTROL);
+  assert.equal(withStaticAssetCache("/img/a.webp", new Response("x")).headers.get("cache-control"), STATIC_MEDIA_CACHE_CONTROL);
+  assert.equal(css.headers.get("content-type"), "text/css");
+  const html = new Response("html");
+  assert.equal(withStaticAssetCache("/index.html", html), html);
+  assert.equal(withStaticAssetCache("/api/me", html), html);
+});
+
+test("buildForwardBody strips caller-controlled billable routing on the platform key but preserves BYOK passthrough", () => {
+  const decision = { pairId: "albireo/vega", role: "sidekick" as const, model: "qwen/qwen4-35b-a3b", reason: "boundary_sidekick" as const, effort: "low" as const };
+  const body = {
+    model: "albireo/vega",
+    messages: [{ role: "user", content: "rename x" }],
+    models: ["anthropic/claude-opus-5.5"],
+    route: "fallback",
+    provider: { order: ["expensive-evil"], allow_fallbacks: true },
+    plugins: [{ id: "web" }],
+    transforms: ["middle-out"],
+    preset: "costly",
+    web_search_options: { search_context_size: "high" },
+  };
+  const platform = buildForwardBody(body, decision, true, true).fwd;
+  for (const key of ["models", "route", "plugins", "transforms", "preset", "web_search_options"]) {
+    assert.equal(platform[key], undefined, `${key} leaked to platform-key upstream`);
+  }
+  assert.notDeepEqual(platform.provider, body.provider, "caller provider override must not survive platform-key sanitisation");
+  assert.notDeepEqual(platform.provider, body.provider);
+  assert.equal((platform.provider as Record<string, unknown>).order, undefined);
+
+  const byok = buildForwardBody(body, decision, true, false).fwd;
+  assert.deepEqual(byok.models, body.models);
+  assert.equal(byok.route, body.route);
+  assert.deepEqual(byok.provider, body.provider);
+  assert.deepEqual(byok.plugins, body.plugins);
+  assert.deepEqual(byok.transforms, body.transforms);
+});
+
+test("JSON null and non-object bodies are 400s, not 500s", async () => {
+  const stubDb = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first() { return { keyId: "k1", userId: "u1", ciphertext: null, iv: null }; },
+        async run() { return { success: true }; },
+      };
+    },
+  };
+  const env = {
+    DB: stubDb as never,
+    ENCRYPTION_KEY: "",
+    BETTER_AUTH_URL: "https://albireo.test",
+    OPENROUTER_API_KEY: "sk-or-platform-secret",
+  };
+  const ctx = { waitUntil() {} } as unknown as ExecutionContext;
+  for (const raw of ["null", "[]", "42"]) {
+    const url = new URL("https://albireo.test/v1/chat/completions");
+    const res = await handleGateway(new Request(url, {
+      method: "POST",
+      headers: { authorization: "Bearer alb_test_no_byok", "content-type": "application/json" },
+      body: raw,
+    }), env, ctx, url);
+    assert.equal(res.status, 400, raw);
+  }
 });
 
 test("exploration-phase Lead stickiness keeps Lead through initial reads on hard issues, then hands off after edit", () => {

@@ -64,6 +64,32 @@ export function sqlEventLog(sql: SqlLike): EventLog {
   };
 }
 
+/** Streaming text/reasoning deltas are coalesced over this window before hitting the log/subscribers. */
+export const DELTA_COALESCE_MS = 50;
+
+/**
+ * Strips bulky payloads from a `done` event before it is persisted to the DO SQLite log (2MB row cap):
+ * full file contents and transcripts are replaced by counts + changed paths; the client refetches the
+ * task on `done`. Small fields (task, stats, runtime, status) pass through untouched.
+ */
+export function slimDonePayload(payload: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...payload };
+  if (Array.isArray(payload.files)) {
+    out.changedPaths = (payload.files as Array<{ path?: unknown }>).map((f) => String(f?.path ?? "")).filter(Boolean);
+    out.fileCount = payload.files.length;
+    delete out.files;
+  }
+  if (Array.isArray(payload.messages)) {
+    out.messageCount = payload.messages.length;
+    delete out.messages;
+  }
+  if (Array.isArray(payload.subagents)) {
+    out.subagentCount = payload.subagents.length;
+    delete out.subagents;
+  }
+  return out;
+}
+
 const NDJSON = { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" };
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
@@ -73,10 +99,21 @@ export interface SessionHost {
   keepAlive?(on: boolean): Promise<void> | void;
 }
 
+interface LiveRun {
+  runId: string;
+  taskId: string;
+  session: LiveSession | null;
+  pending: ControlCommand[];
+  abort: AbortController;
+}
+
 export class WorkspaceSessionCore {
-  private live: { runId: string; session: LiveSession | null; pending: ControlCommand[]; abort: AbortController } | null = null;
+  private live: LiveRun | null = null;
   private subs = new Set<WritableStreamDefaultWriter<Uint8Array>>();
   private enc = new TextEncoder();
+  /** Coalescing buffers for streaming deltas, keyed by (kind, step, role, subagent). */
+  private pendingDeltas = new Map<string, { ev: Record<string, unknown>; text: string }>();
+  private deltaTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly env: WorkspaceEnv,
@@ -97,7 +134,7 @@ export class WorkspaceSessionCore {
       const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
       this.log.clear();
       const abort = new AbortController();
-      const live: { runId: string; session: LiveSession | null; pending: ControlCommand[]; abort: AbortController } = { runId: "", session: null, pending: [], abort };
+      const live: LiveRun = { runId: "", taskId: String(body.taskId || ""), session: null, pending: [], abort };
       this.live = live;
       await this.host.keepAlive?.(true);
       const p = this.run(this.env, {
@@ -110,6 +147,7 @@ export class WorkspaceSessionCore {
         emit: (ev) => this.append(ev),
         waitUntil: (x) => this.host.waitUntil(x),
         signal: abort.signal,
+        prep: body.prep && typeof body.prep === "object" ? (body.prep as RunParams["prep"]) : undefined,
         pollQueue: false,
         onSession: (s, runId) => {
           live.session = s;
@@ -117,7 +155,7 @@ export class WorkspaceSessionCore {
           for (const c of live.pending.splice(0)) void s.apply(c);
         },
       })
-        .then((out) => this.append({ type: "done", ok: !out.error, message: out.error, ...out.payload }))
+        .then((out) => this.append({ type: "done", ok: !out.error, message: out.error, ...slimDonePayload(out.payload) }))
         .catch((e) => this.append({ type: "done", ok: false, message: e instanceof Error ? e.message : "Agent run failed." }))
         .finally(async () => {
           if (this.live === live) this.live = null;
@@ -151,14 +189,62 @@ export class WorkspaceSessionCore {
   }
 
   append(ev: Record<string, unknown>) {
+    // Tag every event with its task so clients can drop events from a session they switched away from.
+    const stamped = this.live?.taskId && !ev.taskId ? { ...ev, taskId: this.live.taskId } : ev;
+    if (stamped.type === "delta" && stamped.kind !== "tool") {
+      this.bufferDelta(stamped);
+      return;
+    }
+    // Any other event (incl. tool deltas and done) must not overtake buffered text/reasoning.
+    this.flushDeltas();
+    this.writeEvent(stamped);
+  }
+
+  /** Buffers a text/reasoning delta; flushed ~50ms later (or before the next non-delta event). */
+  private bufferDelta(ev: Record<string, unknown>) {
+    const key = `${String(ev.kind)}|${String(ev.step ?? "")}|${String(ev.role ?? "")}|${String(ev.subagentId ?? "")}`;
+    const existing = this.pendingDeltas.get(key);
+    if (existing) existing.text += String(ev.text || "");
+    else this.pendingDeltas.set(key, { ev, text: String(ev.text || "") });
+    if (!this.deltaTimer) {
+      this.deltaTimer = setTimeout(() => {
+        this.deltaTimer = null;
+        this.flushDeltas();
+      }, DELTA_COALESCE_MS);
+      (this.deltaTimer as { unref?: () => void })?.unref?.();
+    }
+  }
+
+  flushDeltas() {
+    if (this.deltaTimer) {
+      clearTimeout(this.deltaTimer);
+      this.deltaTimer = null;
+    }
+    if (!this.pendingDeltas.size) return;
+    const pending = [...this.pendingDeltas.values()];
+    this.pendingDeltas.clear();
+    for (const { ev, text } of pending) {
+      const merged: Record<string, unknown> = { ...ev, text };
+      // Reasoning deltas are for the live view only: never persisted to the replay log.
+      if (merged.kind === "reasoning") this.broadcast(merged, null);
+      else this.writeEvent(merged);
+    }
+  }
+
+  private writeEvent(ev: Record<string, unknown>) {
     const seq = this.log.append(ev);
-    const line = this.enc.encode(JSON.stringify({ ...ev, seq }) + "\n");
+    this.broadcast(ev, seq);
+  }
+
+  private broadcast(ev: Record<string, unknown>, seq: number | null) {
+    const line = this.enc.encode(JSON.stringify(seq === null ? ev : { ...ev, seq }) + "\n");
     for (const w of this.subs) {
       w.write(line).catch(() => this.subs.delete(w));
     }
   }
 
   private closeSubs() {
+    this.flushDeltas();
     for (const w of this.subs) w.close().catch(() => {});
     this.subs.clear();
   }

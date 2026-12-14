@@ -52,6 +52,12 @@ export class RunControl {
   paused = false;
   cancelled = false;
   pauseReason: string | null = null;
+  /** Aborted by `cancel()` so in-flight LLM streams and VM execs stop immediately, not at the next step. */
+  readonly abortCtrl = new AbortController();
+
+  get signal(): AbortSignal {
+    return this.abortCtrl.signal;
+  }
   private steers: string[] = [];
   private promote = false;
   private waiters: Array<() => void> = [];
@@ -72,6 +78,7 @@ export class RunControl {
   cancel() {
     this.cancelled = true;
     this.paused = false;
+    this.abortCtrl.abort();
     this.wake();
   }
 
@@ -154,7 +161,7 @@ export interface RoleRouting {
 }
 
 export const READ_TOOLS = ["list_files", "glob_files", "rg_search", "read_file", "git_status", "git_diff"];
-export const EDIT_TOOLS = ["write_file", "edit_file", "delete_file"];
+export const EDIT_TOOLS = ["write_file", "edit_file", "delete_file", "multi_edit"];
 export const RUN_TOOLS = ["run_command", "run_tests"];
 
 /**

@@ -9,6 +9,7 @@ User=orbit
 Group=orbit
 WorkingDirectory=/workspace
 Environment=ORBIT_WORKSPACE=/workspace
+Environment=ORBIT_STATE_DIR=/var/lib/orbitd
 EnvironmentFile=-/etc/orbit/orbitd.env
 ExecStart=/usr/local/bin/orbitd
 Restart=always
@@ -16,7 +17,7 @@ RestartSec=2
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
-ReadWritePaths=/workspace /etc/orbit
+ReadWritePaths=/workspace /etc/orbit /var/lib/orbitd
 LimitNOFILE=65536
 
 [Install]

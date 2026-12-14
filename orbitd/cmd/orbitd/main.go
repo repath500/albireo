@@ -26,6 +26,7 @@ func main() {
 		harnessName = flag.String("harness", envOr("ORBIT_HARNESS", "native"), "native, hermes, openclaw, goose, opencode, pi or fx")
 		control     = flag.String("control-url", envOr("ORBIT_CONTROL_URL", ""), "control plane base URL")
 		token       = flag.String("vm-token", envOr("ORBIT_VM_TOKEN", ""), "VM agent token")
+		stateDir    = flag.String("state-dir", envOr("ORBIT_STATE_DIR", ""), "orbitd state directory (default /var/lib/orbitd outside --dev)")
 	)
 	flag.Parse()
 	workspaceFlagSet := false
@@ -43,7 +44,18 @@ func main() {
 	if err := os.MkdirAll(*workspace, 0o755); err != nil {
 		fatal("create workspace", err)
 	}
-	orbitDir := filepath.Join(*workspace, ".orbit")
+	orbitDir := *stateDir
+	if orbitDir == "" {
+		if *dev {
+			orbitDir = filepath.Join(*workspace, ".orbit")
+		} else {
+			orbitDir = "/var/lib/orbitd"
+		}
+	}
+	if err := os.MkdirAll(orbitDir, 0o700); err != nil {
+		fatal("create state directory", err)
+	}
+	_ = os.Chmod(orbitDir, 0o700)
 	st, err := store.Open(filepath.Join(orbitDir, "orbit.db"))
 	if err != nil {
 		fatal("open store", err)
@@ -66,6 +78,10 @@ func main() {
 			fatal("configure harness", err)
 		}
 	}
+	// Startup configuration has been copied into the selected harness and local
+	// variables. Remove credentials from the process environment before any child
+	// process can inherit them.
+	harness.ClearSensitiveEnv()
 
 	// The native harness needs the daemon as its cron creator, while the daemon
 	// needs a harness at construction time. Bind the cron creator after New.

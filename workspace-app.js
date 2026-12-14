@@ -361,6 +361,11 @@ const state = {
   ghRepos: null,
   openAgents: new Set(),
   pollTimer: null,
+  runToken: 0,        // bumped on session switch / new run; stale stream handlers check it and bail
+  runningByTask: {},  // taskId -> locally-known running (recomputed per task on select)
+  threadIn: null,     // persistent .ide-thread__in host for incremental rendering
+  threadForTask: null,
+  doneRefresh: null,  // pending refetch after a slim `done` event
 };
 
 const gate = $('[data-ws-gate]');
@@ -1355,27 +1360,76 @@ function subagentSpawnCard(meta) {
   return div;
 }
 
+function threadMsgSig(m) {
+  return `${m.id}|${m.kind}|${m.role || ''}|${(m.content || '').length}|${(m.metaJson || '').length}`;
+}
+function threadGroupSig(group) {
+  return group.map((x) => threadMsgSig(x.msg)).join(',');
+}
+
+/**
+ * Incremental transcript rendering: top-level nodes are keyed by message/group id and reused across
+ * renders (content-signature checked), so polls and streamed messages only build/replace the units
+ * that changed. Reused <details> keep their open state; replaced ones inherit it. The streaming
+ * tail (livewrap) is a persistent node updated by paintLive.
+ */
 function renderThread() {
   const stick = nearBottom();
-  threadEl.innerHTML = '';
+  const taskKey = state.activeTask?.id || '__none';
+  if (state.threadForTask !== taskKey || !state.threadIn || state.threadIn.parentNode !== threadEl) {
+    threadEl.innerHTML = '';
+    const host0 = document.createElement('div');
+    host0.className = 'ide-thread__in';
+    threadEl.append(host0);
+    state.threadIn = host0;
+    state.threadForTask = taskKey;
+    state.liveEl = null;
+  }
+  const inner = state.threadIn;
+  const existing = new Map();
+  for (const child of inner.children) if (child.dataset.threadKey) existing.set(child.dataset.threadKey, child);
+  let cursor = inner.firstElementChild;
+  const place = (node) => {
+    if (cursor === node) { cursor = node.nextElementSibling; return; }
+    inner.insertBefore(node, cursor);
+    cursor = node.nextElementSibling;
+  };
+  const emitNode = (key, sig, build) => {
+    const old = existing.get(key);
+    if (old && old.dataset.threadSig === sig) {
+      existing.delete(key);
+      place(old);
+      return old;
+    }
+    const fresh = build();
+    fresh.dataset.threadKey = key;
+    fresh.dataset.threadSig = sig;
+    if (old) {
+      if (old.tagName === 'DETAILS' && old.open) fresh.open = true;
+      old.remove();
+      existing.delete(key);
+    }
+    place(fresh);
+    return fresh;
+  };
   state.liveEl = null;
-  const inner = document.createElement('div');
-  inner.className = 'ide-thread__in';
   const msgs = state.messages.filter((m) => !m.subagentId);
 
   if (!msgs.length && !state.running) {
-    const empty = document.createElement('div');
-    empty.className = 'ide-empty';
-    empty.innerHTML = isChat()
-      ? `
+    emitNode('empty', isChat() ? 'chat' : 'code', () => {
+      const empty = document.createElement('div');
+      empty.className = 'ide-empty';
+      empty.innerHTML = isChat()
+        ? `
       <img src="img/albireo-mark.svg" alt="" width="24" height="24">
       <h2>Ask anything</h2>
       <p>Albireo answers directly and searches the web when a question needs fresh facts, with sources you can open.</p>`
-      : `
+        : `
       <img src="img/albireo-mark.svg" alt="" width="24" height="24">
       <h2>Session ready</h2>
       <p>Describe what to build or fix. The Sidekick handles routine steps, the Lead plans and reviews, and you can steer at any time.</p>`;
-    inner.append(empty);
+      return empty;
+    });
   }
 
   let i = 0;
@@ -1384,10 +1438,12 @@ function renderThread() {
     const meta = parseMeta(m);
 
     if (m.kind === 'user') {
-      const div = document.createElement('div');
-      div.className = 'ide-msg ide-msg--you';
-      div.innerHTML = `<div class="ide-msg__bubble" title="${esc(relTime(m.createdAt))}">${renderMarkdown(m.content)}</div>`;
-      inner.append(div);
+      emitNode(`m:${m.id}`, threadMsgSig(m), () => {
+        const div = document.createElement('div');
+        div.className = 'ide-msg ide-msg--you';
+        div.innerHTML = `<div class="ide-msg__bubble" title="${esc(relTime(m.createdAt))}">${renderMarkdown(m.content)}</div>`;
+        return div;
+      });
       i++;
       continue;
     }
@@ -1399,76 +1455,88 @@ function renderThread() {
         const cm = parseMeta(cur);
         if (cur.kind === 'tool' || (cur.kind === 'assistant' && cm.interim)) { group.push({ msg: cur, meta: cm }); i++; } else break;
       }
+      const groupLive = state.running && i >= msgs.length;
+      const groupKey = `g:${group[0].msg.id}`;
+      const groupSig = threadGroupSig(group);
       if (group.some(({ msg, meta: cm }) => msg.kind === 'tool' && WEB_TOOLS.has(cm.tool))) {
-        inner.append(searchGroupEl(group, state.running && i >= msgs.length));
+        emitNode(groupKey, groupSig, () => searchGroupEl(group, groupLive));
         continue;
       }
-      const { totalMs, toolCount } = workGroupHtml(group);
-      const det = document.createElement('details');
-      det.className = 'ide-work';
-      if (state.running && i >= msgs.length) det.open = true;
-      const sum = document.createElement('summary');
-      sum.innerHTML = `<span>${totalMs >= 1000 ? `Worked for ${(totalMs / 1000).toFixed(1)}s` : 'Worked'} · ${toolCount} step${toolCount === 1 ? '' : 's'}</span><svg class="ide-work__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3l3 3-3 3"/></svg>`;
-      det.append(sum);
-      const rail = document.createElement('div');
-      rail.className = 'ide-work__rail';
-      group.forEach(({ msg, meta: cm }) => {
-        if (msg.kind === 'assistant') {
-          const note = document.createElement('div');
-          note.className = 'ide-work__note';
-          note.innerHTML = renderMarkdown(msg.content);
-          rail.append(note);
-          return;
-        }
-        if (cm.tool === 'spawn_subagent' && cm.subagentId) { rail.append(subagentSpawnCard(cm)); return; }
-        const row = document.createElement('div');
-        const clickable = cm.path || cm.command;
-        row.className = 'ide-step' + (clickable ? ' is-clickable' : '') + (cm.ok === false ? ' is-fail' : '');
-        const dot = msg.role === 'lead' ? 'ide-dot ide-dot--lead' : 'ide-dot ide-dot--side';
-        const v = cm.verification?.outcome ? `<span class="ide-vchip ide-vchip--${esc(cm.verification.outcome)}">${esc(cm.verification.outcome.replace(/_/g, ' '))}</span>` : '';
-        const right = cm.diff ? stat(cm.diff) : typeof cm.exitCode === 'number' ? `<span class="ide-term__code ${cm.exitCode === 0 ? 'is-ok' : 'is-bad'}">exit ${cm.exitCode}</span>` : `<span class="ide-step__model">${esc(shortModel(msg.model))}</span>`;
-        row.innerHTML = `<span class="${dot}"></span><span class="ide-step__txt">${esc(msg.content)}</span>${v}${right}`;
-        if (clickable) {
-          row.tabIndex = 0;
-          const go = () => (cm.command ? setTab('terminal') : openFile(cm.path));
-          row.addEventListener('click', go);
-          row.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-        }
-        rail.append(row);
+      emitNode(groupKey, groupSig, () => {
+        const { totalMs, toolCount } = workGroupHtml(group);
+        const det = document.createElement('details');
+        det.className = 'ide-work';
+        if (groupLive) det.open = true;
+        const sum = document.createElement('summary');
+        sum.innerHTML = `<span>${totalMs >= 1000 ? `Worked for ${(totalMs / 1000).toFixed(1)}s` : 'Worked'} · ${toolCount} step${toolCount === 1 ? '' : 's'}</span><svg class="ide-work__chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3l3 3-3 3"/></svg>`;
+        det.append(sum);
+        const rail = document.createElement('div');
+        rail.className = 'ide-work__rail';
+        group.forEach(({ msg, meta: cm }) => {
+          if (msg.kind === 'assistant') {
+            const note = document.createElement('div');
+            note.className = 'ide-work__note';
+            note.innerHTML = renderMarkdown(msg.content);
+            rail.append(note);
+            return;
+          }
+          if (cm.tool === 'spawn_subagent' && cm.subagentId) { rail.append(subagentSpawnCard(cm)); return; }
+          const row = document.createElement('div');
+          const clickable = cm.path || cm.command;
+          row.className = 'ide-step' + (clickable ? ' is-clickable' : '') + (cm.ok === false ? ' is-fail' : '');
+          const dot = msg.role === 'lead' ? 'ide-dot ide-dot--lead' : 'ide-dot ide-dot--side';
+          const v = cm.verification?.outcome ? `<span class="ide-vchip ide-vchip--${esc(cm.verification.outcome)}">${esc(cm.verification.outcome.replace(/_/g, ' '))}</span>` : '';
+          const right = cm.diff ? stat(cm.diff) : typeof cm.exitCode === 'number' ? `<span class="ide-term__code ${cm.exitCode === 0 ? 'is-ok' : 'is-bad'}">exit ${cm.exitCode}</span>` : `<span class="ide-step__model">${esc(shortModel(msg.model))}</span>`;
+          row.innerHTML = `<span class="${dot}"></span><span class="ide-step__txt">${esc(msg.content)}</span>${v}${right}`;
+          if (clickable) {
+            row.tabIndex = 0;
+            const go = () => (cm.command ? setTab('terminal') : openFile(cm.path));
+            row.addEventListener('click', go);
+            row.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+          }
+          rail.append(row);
+        });
+        det.append(rail);
+        return det;
       });
-      det.append(rail);
-      inner.append(det);
       continue;
     }
 
     if (m.kind === 'error') {
-      const div = document.createElement('div');
-      div.className = 'ide-err';
-      div.textContent = m.content;
-      inner.append(div);
+      emitNode(`m:${m.id}`, threadMsgSig(m), () => {
+        const div = document.createElement('div');
+        div.className = 'ide-err';
+        div.textContent = m.content;
+        return div;
+      });
       i++;
       continue;
     }
 
     if (['handoff', 'pr', 'steer', 'notice', 'terminal'].includes(m.kind)) {
-      inner.append(artifactCard(m, meta));
+      emitNode(`m:${m.id}`, threadMsgSig(m), () => artifactCard(m, meta));
       i++;
       continue;
     }
 
-    inner.append(assistantEl(m, meta));
+    emitNode(`m:${m.id}`, threadMsgSig(m), () => assistantEl(m, meta));
     i++;
   }
 
   if (state.running) {
-    const live = document.createElement('div');
-    live.className = 'ide-livewrap';
-    inner.append(live);
+    let live = existing.get('live');
+    if (!live) {
+      live = document.createElement('div');
+      live.className = 'ide-livewrap';
+      live.dataset.threadKey = 'live';
+    }
+    existing.delete('live');
+    place(live);
     state.liveEl = live;
     paintLive();
   }
 
-  threadEl.append(inner);
+  for (const stray of existing.values()) stray.remove();
   if (stick || state.running) threadEl.scrollTop = threadEl.scrollHeight;
 }
 
@@ -1552,9 +1620,24 @@ function paintLive() {
   if (!el) return;
   const stick = nearBottom();
   const l = state.live;
+  // Streaming tail only: reuse the bubble node across deltas, updating just its body.
+  const bubbleKey = l ? `${l.step}|${l.role}|${l.model}|${l.text ? 'text' : 'reasoning'}` : '';
+  const existingBubble = el.children.length === 1 ? el.firstElementChild : null;
+  if (l && (l.text || l.reasoning) && existingBubble?.dataset.liveKey === bubbleKey) {
+    const body = existingBubble.querySelector('.ide-msg__body');
+    if (body) {
+      body.innerHTML = l.text
+        ? `${renderMarkdown(l.text)}<span class="ide-caret" aria-hidden="true"></span>`
+        : `<p class="ide-thinking">${esc(l.reasoning.slice(-400))}</p><span class="ide-caret" aria-hidden="true"></span>`;
+      updateSteerLabel();
+      if (stick) threadEl.scrollTop = threadEl.scrollHeight;
+      return;
+    }
+  }
   el.innerHTML = '';
   if (l && (l.text || l.reasoning)) {
     const node = assistantEl({ role: l.role, model: l.model, reason: l.reason, content: l.text || '' }, { effort: l.effort }, true);
+    node.dataset.liveKey = bubbleKey;
     if (!l.text && l.reasoning) {
       node.querySelector('.ide-msg__body').innerHTML = `<p class="ide-thinking">${esc(l.reasoning.slice(-400))}</p><span class="ide-caret" aria-hidden="true"></span>`;
     }
@@ -1638,9 +1721,11 @@ async function control(action, extra = {}) {
 
 async function stopRun() {
   if (!state.running) return;
+  const token = state.runToken;
+  const ctrl = state.abortCtrl;
   await control('cancel');
   // Direct (non-durable) runs also stop when the stream closes.
-  if (!state.durable) setTimeout(() => { if (state.running) state.abortCtrl?.abort(); }, 2500);
+  if (!state.durable) setTimeout(() => { if (token === state.runToken && state.running) ctrl?.abort(); }, 2500);
 }
 
 /* ---------- Streaming events ---------- */
@@ -1671,6 +1756,8 @@ function applyFilePatch(change) {
 }
 
 function handleEvent(ev) {
+  // Drop events belonging to a session the user has switched away from.
+  if (ev.taskId && state.activeTask && ev.taskId !== state.activeTask.id) return;
   if (typeof ev.seq === 'number') state.lastSeq = Math.max(state.lastSeq, ev.seq);
   const sid = ev.subagentId || null;
   switch (ev.type) {
@@ -1756,20 +1843,40 @@ function handleEvent(ev) {
       if (!ev.ok && ev.message) showError(ev.message);
       state.paused = null;
       state.sawDone = true;
+      if (!ev.messages) {
+        // Slim done (ids/stats/changed paths only): refetch the authoritative task state.
+        const forTask = state.activeTask?.id;
+        state.doneRefresh = refreshTask()
+          .then((d) => {
+            if (state.activeTask?.id !== forTask) return null;
+            if (d) { renderThread(); renderAgents(); renderStats(); renderTasks(); }
+            return d;
+          })
+          .catch(() => null);
+      }
       break;
     default:
       break;
   }
 }
 
-async function consumeStream(res) {
+async function consumeStream(res, token = state.runToken) {
+  if (token !== state.runToken) return false;
   const reader = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '';
   state.sawDone = false;
   while (true) {
+    if (token !== state.runToken) {
+      try { await reader.cancel(); } catch { /* gone */ }
+      return false;
+    }
     const { value, done } = await reader.read();
     if (done) break;
+    if (token !== state.runToken) {
+      try { await reader.cancel(); } catch { /* gone */ }
+      return false;
+    }
     buf += dec.decode(value, { stream: true });
     let nl;
     while ((nl = buf.indexOf('\n')) >= 0) {
@@ -1778,22 +1885,32 @@ async function consumeStream(res) {
       if (!line) continue;
       let ev;
       try { ev = JSON.parse(line); } catch { continue; }
+      if (token !== state.runToken) return false;
       if (ev.type === 'attached' && !ev.live) state.sawDone = true;
       handleEvent(ev);
     }
   }
-  return state.sawDone;
+  return token === state.runToken ? state.sawDone : false;
 }
 
 /** Reattach to a durable run (after a dropped connection or when opening a running session). */
-async function reattach() {
+async function reattach(token = state.runToken) {
   for (let attempt = 0; attempt < 6 && state.activeTask; attempt++) {
+    if (token !== state.runToken || !state.activeTask) return false;
+    const forId = state.activeTask.id;
     try {
-      const res = await fetch(`${taskUrl('events')}?after=${state.lastSeq}`, { credentials: 'same-origin', headers: { accept: 'application/x-ndjson' } });
+      const res = await fetch(`/api/workspace/tasks/${forId}/events?after=${state.lastSeq}`, {
+        credentials: 'same-origin',
+        headers: { accept: 'application/x-ndjson' },
+        signal: state.abortCtrl?.signal,
+      });
       const ct = res.headers.get('content-type') || '';
       if (!res.ok || !ct.includes('ndjson') || !res.body) return false;
-      if (await consumeStream(res)) return true;
-    } catch { /* retry */ }
+      if (await consumeStream(res, token)) return true;
+      if (token !== state.runToken) return false;
+    } catch {
+      if (token !== state.runToken) return false;
+    }
     await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
   }
   return false;
@@ -1807,6 +1924,7 @@ PLACEHOLDER.chat = window.matchMedia('(pointer: coarse)').matches ? 'Ask anythin
 
 function setRunningUI(on) {
   state.running = on;
+  if (state.activeTask) state.runningByTask[state.activeTask.id] = on;
   sendBtn.querySelector('.ic-up').hidden = on;
   sendBtn.querySelector('.ic-steer').hidden = !on;
   sendBtn.title = on ? 'Steer the running agent (⌘↵)' : 'Send (⌘↵)';
@@ -1819,7 +1937,14 @@ function setRunningUI(on) {
   syncPausedUI();
 }
 
-async function finishRun() {
+async function finishRun(token = state.runToken) {
+  if (token !== state.runToken) return;
+  if (state.doneRefresh) {
+    const pending = state.doneRefresh;
+    state.doneRefresh = null;
+    await pending.catch(() => null);
+    if (token !== state.runToken) return;
+  }
   state.abortCtrl = null;
   setRunningUI(false);
   renderTasks();
@@ -1851,10 +1976,12 @@ async function runPrompt(promptOverride = null) {
   showError('');
   if (state.viewer.editing && state.viewer.dirty) await saveActiveFile();
   if (promptOverride === null) { promptEl.value = ''; autoGrow(); }
+  const token = ++state.runToken;
   state.live = null;
   state.paused = null;
   state.lastSeq = 0;
   state.abortCtrl = new AbortController();
+  const myAbort = state.abortCtrl;
   setRunningUI(true);
   renderTasks();
   renderThread();
@@ -1869,34 +1996,46 @@ async function runPrompt(promptOverride = null) {
       credentials: 'same-origin',
       headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
       body: JSON.stringify(isChat() ? { prompt: text, pair, effort, webSearch: state.webCtrl?.value || state.activeTask.webSearch || 'auto' } : { prompt: text, pair, effort }),
-      signal: state.abortCtrl.signal,
+      signal: myAbort.signal,
     });
-    if (!res.ok) {
+    if (token !== state.runToken) return; // switched away mid-send: the run continues server-side, UI is someone else's now
+    if (res.status === 409) {
+      // A run is already in progress for this session (another tab, or a stream we lost):
+      // attach to it and replay instead of showing an error.
+      try { res.body?.cancel(); } catch { /* ignore */ }
+      completed = await reattach(token);
+      if (token !== state.runToken) return;
+    } else if (!res.ok) {
       let msg = `Request failed (${res.status})`;
       try { const j = await res.json(); if (j?.message) msg = j.message; } catch { /* ignore */ }
       showError(msg);
       completed = true;
     } else if ((res.headers.get('content-type') || '').includes('ndjson') && res.body) {
-      completed = await consumeStream(res);
+      completed = await consumeStream(res, token);
     } else {
       const data = await res.json();
+      if (token !== state.runToken) return;
       handleEvent({ type: 'done', ok: !data.error, message: data.message, ...data });
       completed = true;
     }
   } catch (err) {
+    if (token !== state.runToken) return;
     if (err?.name !== 'AbortError') netError = err?.message || 'Connection interrupted.';
   }
-  if (!completed && state.durable && !state.abortCtrl?.signal.aborted) {
+  if (token !== state.runToken) return;
+  if (!completed && state.durable && !myAbort.signal.aborted) {
     // Mobile backgrounding or a network blip: the durable run kept going — reattach and replay.
-    completed = await reattach();
+    completed = await reattach(token);
+    if (token !== state.runToken) return;
   }
   if (!completed) {
     // Stopped, or the stream dropped without a final payload: load the stored transcript.
     await refreshTask();
-    if (state.activeTask?.status === 'running') { await finishRun(); startPolling(); return; }
+    if (token !== state.runToken) return;
+    if (state.activeTask?.status === 'running') { await finishRun(token); startPolling(); return; }
     if (netError) showError(`${netError} The session was reloaded.`);
   }
-  await finishRun();
+  await finishRun(token);
 }
 
 function autoGrow() {
@@ -1914,8 +2053,10 @@ promptEl.addEventListener('keydown', (e) => {
 /* ---------- Opening sessions, live reattach, polling ---------- */
 async function refreshTask() {
   if (!state.activeTask) return null;
-  const r = await api(taskUrl());
+  const forId = state.activeTask.id;
+  const r = await api(`/api/workspace/tasks/${forId}`);
   if (!r.ok || !r.data) return null;
+  if (state.activeTask?.id !== forId) return null; // switched mid-fetch: don't clobber the new session
   mergeTask(r.data.task);
   state.files = r.data.files || [];
   state.messages = r.data.messages || [];
@@ -1939,10 +2080,21 @@ function startPolling() {
 
 async function selectTask(taskId) {
   setDrawer(false);
+  // Detach from the previous task's stream: its durable run keeps going server-side and can be
+  // reattached later; token + taskId guards drop any late events for it in this view.
+  if (state.running && state.activeTask) state.runningByTask[state.activeTask.id] = true;
+  state.runToken++;
+  const token = state.runToken;
+  state.abortCtrl?.abort();
+  state.abortCtrl = null;
+  state.running = false;
   stopPolling();
   const r = await api(`/api/workspace/tasks/${taskId}`);
+  if (token !== state.runToken) return; // a newer selectTask superseded this one
   if (!r.ok || !r.data) return;
   state.activeTask = r.data.task;
+  state.running = Boolean(state.runningByTask[taskId]);
+  if (!r.data.live) { state.running = false; state.runningByTask[taskId] = false; }
   state.files = r.data.files || [];
   state.messages = r.data.messages || [];
   state.stats = r.data.stats;
@@ -1968,15 +2120,17 @@ async function selectTask(taskId) {
     openFile(null, false);
   } else if (inspectorOpen() && state.activeTab !== 'telemetry') setInspector(false);
   if (inspectorOpen()) refreshTab(state.activeTab);
-  if (r.data.live && !state.running) {
+  if (r.data.live) {
+    state.runningByTask[taskId] = true;
     if (state.durable) {
       state.abortCtrl = new AbortController();
       setRunningUI(true);
       renderThread();
       // Messages are already loaded; replay only re-applies live state (deduped by id).
-      await reattach();
-      await finishRun();
+      await reattach(token);
+      await finishRun(token);
     } else {
+      state.running = false;
       startPolling();
     }
   }
@@ -2043,6 +2197,9 @@ modalForm.addEventListener('submit', async (e) => {
   modal.close();
   state.tasks.unshift(r.data.task);
   await selectTask(r.data.task.id);
+  if (r.data.import && r.data.import.total > r.data.import.imported) {
+    showError(`Imported ${r.data.import.imported} of ${r.data.import.total} files from ${fd.repo || 'the repository'} (large or generated files were skipped).`);
+  }
 });
 
 /* ---------- Environment, runtimes & keys ---------- */

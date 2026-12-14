@@ -2,6 +2,7 @@ import {
   EXA_MONTHLY_CRAWL_LIMIT,
   EXA_MONTHLY_SEARCH_LIMIT,
   ORBIT_ALLOWANCE_USD,
+  ORBIT_POWER_ALLOWANCE_USD,
   type OrbitVmRow,
   type Usage,
 } from "./types";
@@ -72,9 +73,23 @@ export function subscriptionIsActive(row: OrbitSubscriptionRow | null, nowMs = D
   return Date.parse(row.currentPeriodEnd) > nowMs;
 }
 
+export async function orbitAllowanceLimitUsd(db: D1Database, userId: string): Promise<number> {
+  const plan = await db.prepare(`SELECT plan FROM user_plan WHERE userId = ?`).bind(userId).first<{ plan: string }>();
+  return plan?.plan === "power" ? ORBIT_POWER_ALLOWANCE_USD : ORBIT_ALLOWANCE_USD;
+}
+
+function writeChanges(result: unknown): number {
+  const row = result as { meta?: { changes?: number }; changes?: number } | null;
+  if (typeof row?.meta?.changes === "number") return row.meta.changes;
+  if (typeof row?.changes === "number") return row.changes;
+  return 0;
+}
+
 export async function hasOrbitEntitlement(env: { DB: D1Database; ORBIT_DEV_OPEN?: string }, userId: string): Promise<boolean> {
   if (env.ORBIT_DEV_OPEN === "1") return true;
-  return subscriptionIsActive(await getSubscription(env.DB, userId));
+  if (subscriptionIsActive(await getSubscription(env.DB, userId))) return true;
+  const plan = await env.DB.prepare(`SELECT plan FROM user_plan WHERE userId = ?`).bind(userId).first<{ plan: string }>();
+  return plan?.plan === "power";
 }
 
 export async function getUsageRow(db: D1Database, userId: string, periodStart: string): Promise<OrbitUsageRow> {
@@ -86,11 +101,15 @@ export async function getUsageRow(db: D1Database, userId: string, periodStart: s
 
 export async function usageShape(db: D1Database, userId: string, now = new Date()): Promise<Usage> {
   const period = currentBillingPeriod(now);
-  const [usage, subscription] = await Promise.all([getUsageRow(db, userId, period.startIso), getSubscription(db, userId)]);
+  const [usage, subscription, allowanceLimit] = await Promise.all([
+    getUsageRow(db, userId, period.startIso),
+    getSubscription(db, userId),
+    orbitAllowanceLimitUsd(db, userId),
+  ]);
   return {
     period: { start: period.startMs, end: period.endMs },
     mira: { unlimited: true, requests: Number(usage.miraRequests ?? 0) },
-    allowance: { limitUsd: ORBIT_ALLOWANCE_USD, usedUsd: Number(usage.allowanceUsedUsd ?? 0) },
+    allowance: { limitUsd: allowanceLimit, usedUsd: Number(usage.allowanceUsedUsd ?? 0) },
     credits: { balanceUsd: Number(subscription?.creditsBalanceUsd ?? 0) },
     exa: {
       searches: Number(usage.exaSearches ?? 0),
@@ -136,38 +155,60 @@ export async function chargeOrbitUsage(
   userId: string,
   costUsd: number,
   now = new Date(),
-): Promise<{ allowanceUsd: number; creditsUsd: number; uncoveredUsd: number }> {
-  if (!Number.isFinite(costUsd) || costUsd <= 0) return { allowanceUsd: 0, creditsUsd: 0, uncoveredUsd: 0 };
+): Promise<{ allowanceUsd: number; creditsUsd: number; uncoveredUsd: number; covered: boolean }> {
+  if (!Number.isFinite(costUsd) || costUsd <= 0) return { allowanceUsd: 0, creditsUsd: 0, uncoveredUsd: 0, covered: true };
   const period = currentBillingPeriod(now);
   await db.prepare(
     `INSERT OR IGNORE INTO orbit_usage (userId, periodStart, miraRequests, allowanceUsedUsd, exaSearches, exaCrawls)
      VALUES (?, ?, 0, 0, 0, 0)`,
   ).bind(userId, period.startIso).run();
 
-  const usage = await getUsageRow(db, userId, period.startIso);
-  const subscription = await getSubscription(db, userId);
-  const allowanceRemaining = Math.max(0, ORBIT_ALLOWANCE_USD - Number(usage.allowanceUsedUsd ?? 0));
-  const creditBalance = Math.max(0, Number(subscription?.creditsBalanceUsd ?? 0));
-  const allowanceUsd = Math.min(costUsd, allowanceRemaining);
-  const creditsUsd = Math.min(costUsd - allowanceUsd, creditBalance);
-  const uncoveredUsd = Math.max(0, costUsd - allowanceUsd - creditsUsd);
+  const allowanceLimit = await orbitAllowanceLimitUsd(db, userId);
+  let allowanceUsd = 0;
+  // Compare-and-swap retry loop. The UPDATE itself is conditional on the exact
+  // value read, so a concurrent charge cannot double-spend the remaining pool.
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    const usage = await getUsageRow(db, userId, period.startIso);
+    const used = Math.max(0, Number(usage.allowanceUsedUsd ?? 0));
+    allowanceUsd = Math.min(costUsd, Math.max(0, allowanceLimit - used));
+    if (allowanceUsd <= 0) break;
+    const result = await db.prepare(
+      `UPDATE orbit_usage SET allowanceUsedUsd = ?
+       WHERE userId = ? AND periodStart = ? AND allowanceUsedUsd = ?`,
+    ).bind(used + allowanceUsd, userId, period.startIso, used).run();
+    if (writeChanges(result) === 1) break;
+    if (attempt === 15) throw new Error("orbit allowance charge contention");
+  }
 
-  if (allowanceUsd > 0) {
-    await db.prepare(
-      `UPDATE orbit_usage SET allowanceUsedUsd = allowanceUsedUsd + ? WHERE userId = ? AND periodStart = ?`,
-    ).bind(allowanceUsd, userId, period.startIso).run();
+  let creditsUsd = 0;
+  const creditNeed = costUsd - allowanceUsd;
+  if (creditNeed > 0) {
+    for (let attempt = 0; attempt < 16; attempt += 1) {
+      const subscription = await getSubscription(db, userId);
+      if (!subscription) break;
+      const balance = Math.max(0, Number(subscription.creditsBalanceUsd ?? 0));
+      creditsUsd = Math.min(creditNeed, balance);
+      if (creditsUsd <= 0) break;
+      const result = await db.prepare(
+        `UPDATE orbit_subscription SET creditsBalanceUsd = ?
+         WHERE userId = ? AND creditsBalanceUsd = ?`,
+      ).bind(balance - creditsUsd, userId, balance).run();
+      if (writeChanges(result) === 1) break;
+      if (attempt === 15) throw new Error("orbit credit charge contention");
+    }
   }
-  if (creditsUsd > 0) {
-    await db.prepare(
-      `UPDATE orbit_subscription SET creditsBalanceUsd = MAX(0, creditsBalanceUsd - ?) WHERE userId = ?`,
-    ).bind(creditsUsd, userId).run();
-  }
-  return { allowanceUsd, creditsUsd, uncoveredUsd };
+
+  const uncoveredUsd = Math.max(0, costUsd - allowanceUsd - creditsUsd);
+  return { allowanceUsd, creditsUsd, uncoveredUsd, covered: uncoveredUsd <= 1e-9 };
 }
 
 export async function orbitSpendableBalance(db: D1Database, userId: string, now = new Date()): Promise<number> {
   const period = currentBillingPeriod(now);
-  const [usage, subscription] = await Promise.all([getUsageRow(db, userId, period.startIso), getSubscription(db, userId)]);
-  const allowanceRemaining = Math.max(0, ORBIT_ALLOWANCE_USD - Number(usage.allowanceUsedUsd ?? 0));
+  const [usage, subscription, allowanceLimit] = await Promise.all([
+    getUsageRow(db, userId, period.startIso),
+    getSubscription(db, userId),
+    orbitAllowanceLimitUsd(db, userId),
+  ]);
+  const allowanceRemaining = Math.max(0, allowanceLimit - Number(usage.allowanceUsedUsd ?? 0));
   return allowanceRemaining + Math.max(0, Number(subscription?.creditsBalanceUsd ?? 0));
 }

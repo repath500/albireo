@@ -255,8 +255,8 @@ html:is([data-buttons="arrow"], [data-buttons="block"]) .hero--photo[data-box="n
     radial-gradient(60% 70% at 50% 42%, color-mix(in oklab, var(--ground-surface, #e9e0d2) 90%, white), transparent 72%),
     linear-gradient(to bottom, var(--ground-bg, #d9ccb7) 0 72%, color-mix(in oklab, var(--ground-bg, #d9ccb7) 86%, black) 100%);
 }
-.hero__stage > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: var(--ly-pos, 50% 50%); }
-.hero__stage > img.is-cutout { object-fit: contain; padding: 5% 0 4%; }
+.hero__stage > img, .hero__stage > picture > img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; object-position: var(--ly-pos, 50% 50%); }
+.hero__stage > img.is-cutout, .hero__stage > picture > img.is-cutout { object-fit: contain; padding: 5% 0 4%; }
 .hero__stage > [data-print], .hero__stage > [data-scene] { position: absolute; inset: 0; }
 /* 3b. the product itself on the stage, never boxed (in testing: a render at 44% of a rounded lit box
       read as "small and boxed"). The lit box above stays for a print or a world scene (tech, games).

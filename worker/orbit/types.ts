@@ -37,7 +37,7 @@ export interface Vm {
 export interface Usage {
   period: { start: number; end: number };
   mira: { unlimited: true; requests: number };
-  allowance: { limitUsd: 15; usedUsd: number };
+  allowance: { limitUsd: number; usedUsd: number };
   credits: { balanceUsd: number };
   exa: { searches: number; searchLimit: 1000; crawls: number; crawlLimit: 1000 };
 }
@@ -51,6 +51,7 @@ export interface Model {
 
 export const VM_SPECS = { vcpu: 2, ramGb: 4, diskGb: 40 } as const;
 export const ORBIT_ALLOWANCE_USD = 15;
+export const ORBIT_POWER_ALLOWANCE_USD = 30;
 export const EXA_MONTHLY_SEARCH_LIMIT = 1000;
 export const EXA_MONTHLY_CRAWL_LIMIT = 1000;
 

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/repath500/albireo/orbitd/internal/protocol"
@@ -393,6 +394,43 @@ func (h *CLIHarness) processJSONLine(line string, state *cliParseState, emit fun
 	return true
 }
 
+const maxPromptArgvBytes = 64 * 1024
+
+func cliArgsForPrompt(specArgs []string, prompt, model string, promptViaStdin bool) []string {
+	args := make([]string, 0, len(specArgs))
+	for _, a := range specArgs {
+		if promptViaStdin && a == "{prompt}" {
+			// Most harness CLIs accept a bare prompt on standard input when the
+			// positional/flag prompt is omitted. Drop the now-dangling value flag
+			// as well; separators such as "--" are harmless and are retained.
+			if len(args) > 0 && strings.HasPrefix(args[len(args)-1], "-") && args[len(args)-1] != "--" {
+				args = args[:len(args)-1]
+			}
+			continue
+		}
+		a = strings.ReplaceAll(a, "{prompt}", prompt)
+		a = strings.ReplaceAll(a, "{model}", model)
+		args = append(args, a)
+	}
+	return args
+}
+
+func killProcessGroupOnCancel(ctx context.Context, cmd *exec.Cmd) func() {
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			if cmd.Process != nil {
+				// Negative PID targets the process group created with Setpgid, so
+				// shell wrappers cannot orphan their children on stop/timeout.
+				_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
+			}
+		case <-done:
+		}
+	}()
+	return func() { close(done) }
+}
+
 func (h *CLIHarness) Run(ctx context.Context, req RunRequest, emit func(protocol.RunEvent)) error {
 	path, err := exec.LookPath(h.spec.Binary)
 	if err != nil {
@@ -423,11 +461,8 @@ func (h *CLIHarness) Run(ctx context.Context, req RunRequest, emit func(protocol
 	if model == "" {
 		model = "mira"
 	}
-	for _, a := range h.spec.Args {
-		a = strings.ReplaceAll(a, "{prompt}", prompt)
-		a = strings.ReplaceAll(a, "{model}", model)
-		args = append(args, a)
-	}
+	promptViaStdin := len(prompt) > maxPromptArgvBytes
+	args = cliArgsForPrompt(h.spec.Args, prompt, model, promptViaStdin)
 	runCtx, cancel := context.WithCancel(ctx)
 	h.mu.Lock()
 	h.runs[req.RunID] = cancel
@@ -436,7 +471,11 @@ func (h *CLIHarness) Run(ctx context.Context, req RunRequest, emit func(protocol
 
 	cmd := exec.CommandContext(runCtx, path, args...)
 	cmd.Dir = req.Workspace
-	cmd.Env = append(os.Environ(), h.spec.Env...)
+	cmd.Env = SanitizedChildEnv(h.spec.Env...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if promptViaStdin {
+		cmd.Stdin = strings.NewReader(prompt)
+	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -454,6 +493,8 @@ func (h *CLIHarness) Run(ctx context.Context, req RunRequest, emit func(protocol
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	stopGroupWatcher := killProcessGroupOnCancel(runCtx, cmd)
+	defer stopGroupWatcher()
 
 	var wg sync.WaitGroup
 	var outputMu sync.Mutex

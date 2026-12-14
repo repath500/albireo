@@ -54,7 +54,7 @@ type Vm = {
 type Usage = {
   period: { start: number; end: number };
   mira: { unlimited: true; requests: number };
-  allowance: { limitUsd: 15; usedUsd: number };          // higher Fusion tiers
+  allowance: { limitUsd: number; usedUsd: number };          // higher Fusion tiers: $15 base, $30 with Power
   credits: { balanceUsd: number };
   exa: { searches: number; searchLimit: 1000; crawls: number; crawlLimit: 1000 };
 };
@@ -169,7 +169,7 @@ Well-known tool names the UI should render specially: `web_search_exa`,
 ## Billing rules (Worker meters, `orbitd` reports)
 
 - Model `mira` (and Constellation pairs that resolve to it) → `billedTo: "mira"`, never charged.
-- Higher tiers draw the $15 allowance first, then credits, else the run fails
+- Higher tiers draw the monthly allowance first ($15 base, $30 with Power), then credits, else the run fails
   with `error` "allowance exhausted" (no silent overage).
 - BYOK/BYO-sub slots → `billedTo: "byok"`.
 - The VM calls the Fusion gateway with a **VM-scoped key** (`alb_vm_…`) that

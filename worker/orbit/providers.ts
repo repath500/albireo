@@ -97,7 +97,7 @@ interface HetznerImageResponse {
 
 /**
  * Hetzner Cloud provider. The golden image must already contain orbitd and a systemd unit that reads
- * /etc/orbitd.env. Required/optional environment:
+ * /etc/orbit/orbitd.env. Required/optional environment:
  *   HETZNER_API_TOKEN (required when ORBIT_PROVIDER=hetzner)
  *   HETZNER_SERVER_TYPE (default cx23), HETZNER_IMAGE (default ubuntu-24.04; use the golden image in production)
  *   HETZNER_LOCATION_EU (default fsn1), HETZNER_LOCATION_US (default ash)
@@ -136,7 +136,7 @@ export class HetznerVmProvider implements VmProvider {
     const lines = [
       "#cloud-config",
       "write_files:",
-      "  - path: /etc/orbitd.env",
+      "  - path: /etc/orbit/orbitd.env",
       "    permissions: '0600'",
       "    content: |",
       `      ORBIT_VM_ID=${input.vmId}`,
@@ -146,7 +146,30 @@ export class HetznerVmProvider implements VmProvider {
       `      ALBIREO_BASE_URL=${input.controlPlaneUrl}`,
       `      ALBIREO_VM_KEY=${input.gatewayKey}`,
       `      ORBIT_HARNESS=${input.harness}`,
+      "      ORBIT_STATE_DIR=/var/lib/orbitd",
+      "  - path: /usr/local/sbin/orbit-block-metadata",
+      "    permissions: '0755'",
+      "    content: |",
+      "      #!/bin/sh",
+      "      set -eu",
+      "      if command -v iptables >/dev/null 2>&1; then",
+      "        if iptables -C OUTPUT -d 169.254.169.254 -m owner --uid-owner orbit -j REJECT 2>/dev/null; then exit 0; fi",
+      "        if iptables -A OUTPUT -d 169.254.169.254 -m owner --uid-owner orbit -j REJECT 2>/dev/null; then exit 0; fi",
+      "      fi",
+      "      if command -v nft >/dev/null 2>&1; then",
+      "        nft add table inet orbit-filter 2>/dev/null || true",
+      "        nft add chain inet orbit-filter output '{ type filter hook output priority 0; policy accept; }' 2>/dev/null || true",
+      "        ORBIT_UID=$(id -u orbit)",
+      "        nft list chain inet orbit-filter output 2>/dev/null | grep -q '169.254.169.254' || nft add rule inet orbit-filter output ip daddr 169.254.169.254 meta skuid \"$ORBIT_UID\" counter reject",
+      "        exit 0",
+      "      fi",
+      "      echo \"orbit metadata firewall unavailable\" >&2",
+      "      exit 1",
       "runcmd:",
+      "  - mkdir -p /etc/orbit /var/lib/orbitd /workspace",
+      "  - chown orbit:orbit /var/lib/orbitd /workspace || true",
+      "  - chmod 700 /var/lib/orbitd",
+      "  - /usr/local/sbin/orbit-block-metadata",
       "  - systemctl daemon-reload || true",
       "  - systemctl enable --now orbitd || systemctl restart orbitd || true",
     ];
@@ -199,7 +222,12 @@ export class HetznerVmProvider implements VmProvider {
 
   async destroy(vm: OrbitVmRow): Promise<void> {
     if (!vm.providerRef) return;
-    await this.request(`/servers/${encodeURIComponent(vm.providerRef)}`, { method: "DELETE" });
+    try {
+      await this.request(`/servers/${encodeURIComponent(vm.providerRef)}`, { method: "DELETE" });
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith("Hetzner API 404")) return;
+      throw err;
+    }
   }
 
   async snapshot(vm: OrbitVmRow): Promise<SnapshotResult> {

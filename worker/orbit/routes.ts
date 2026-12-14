@@ -85,6 +85,16 @@ function tunnelStub(env: OrbitEnv, vmId: string): DurableObjectStub {
   return typeof ns.getByName === "function" ? ns.getByName(vmId) : ns.get(ns.idFromName(vmId));
 }
 
+
+async function disconnectTunnel(env: OrbitEnv, vmId: string, reason: string): Promise<void> {
+  if (!env.ORBIT_TUNNEL) return;
+  try {
+    await tunnelStub(env, vmId).fetch(`https://orbit-tunnel.internal/internal/disconnect?reason=${encodeURIComponent(reason)}`, { method: "POST" });
+  } catch (err) {
+    console.error("orbit tunnel disconnect failed", err);
+  }
+}
+
 function forwardToTunnel(req: Request, env: OrbitEnv, vm: OrbitVmRow, role: "browser" | "agent"): Promise<Response> {
   const url = new URL(req.url);
   url.searchParams.set("vmId", vm.id);
@@ -152,7 +162,20 @@ async function createVm(req: Request, env: OrbitEnv, userId: string): Promise<Re
   const body = await readJson(req);
   if (!validHarness(body.harness)) return json({ error: "harness" }, 400);
   if (!validRegion(body.region)) return json({ error: "region" }, 400);
-  if (await getVmForUser(env.DB, userId)) return json({ error: "exists" }, 409);
+  const existing = await getVmForUser(env.DB, userId);
+  if (existing && existing.status !== "error") return json({ error: "exists" }, 409);
+  if (existing?.status === "error") {
+    try {
+      if (existing.providerRef) await providerForVm(existing, env).destroy(existing);
+    } catch (err) {
+      return json({ error: "provider_cleanup_failed", message: err instanceof Error ? err.message : "provider_cleanup_failed" }, 502);
+    }
+    const cleanupAt = isoNow();
+    await env.DB.prepare(`UPDATE api_key SET revokedAt = ? WHERE vmId = ? AND revokedAt IS NULL`).bind(cleanupAt, existing.id).run();
+    await env.DB.prepare(`DELETE FROM orbit_vm WHERE id = ?`).bind(existing.id).run();
+    invalidateAuthCacheForUser(userId);
+    await disconnectTunnel(env, existing.id, "replacing failed vm");
+  }
 
   let provider;
   try {
@@ -258,6 +281,7 @@ async function handleSessionVmRoutes(req: Request, env: OrbitEnv, url: URL, user
       await env.DB.prepare(`UPDATE api_key SET revokedAt = ? WHERE vmId = ? AND revokedAt IS NULL`).bind(t, row.id).run();
       await env.DB.prepare(`DELETE FROM orbit_vm WHERE id = ?`).bind(row.id).run();
       invalidateAuthCacheForUser(userId);
+      await disconnectTunnel(env, row.id, "vm deleted");
       return json({ ok: true });
     }
     return json({ error: "method" }, 405);
@@ -275,6 +299,7 @@ async function handleSessionVmRoutes(req: Request, env: OrbitEnv, url: URL, user
     const token = randomToken("orb_agent_");
     await env.DB.prepare(`UPDATE orbit_vm SET agentTokenHash = ?, updatedAt = ? WHERE id = ?`)
       .bind(await sha256Hex(token), isoNow(), row.id).run();
+    await disconnectTunnel(env, row.id, "agent token rotated");
     return json({ token });
   }
 

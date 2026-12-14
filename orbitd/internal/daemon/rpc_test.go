@@ -45,6 +45,13 @@ func callRPC(t *testing.T, d *Daemon, method string, params string) rpcResult {
 	return d.HandleRPC(context.Background(), method, raw)
 }
 
+type captureDeliverer struct{ text string }
+
+func (c *captureDeliverer) Deliver(_ context.Context, _ string, _ string, text string) error {
+	c.text = text
+	return nil
+}
+
 func TestSettingsRPC(t *testing.T) {
 	d := newTestDaemon(t)
 	res := callRPC(t, d, "settings.get", "")
@@ -104,6 +111,24 @@ func TestFilesRPCIsSandboxed(t *testing.T) {
 	}
 	if res := callRPC(t, d, "files.read", `{"path":"../orbitd"}`); res.err == nil {
 		t.Fatal("expected sandbox escape rejection")
+	}
+	if err := os.MkdirAll(filepath.Join(d.Workspace(), ".orbit"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(d.Workspace(), ".orbit", "vault.key"), []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if res := callRPC(t, d, "files.read", `{"path":"/.orbit/vault.key"}`); res.err == nil {
+		t.Fatal("expected .orbit state rejection")
+	}
+	if res := callRPC(t, d, "files.list", `{"path":"/.orbit"}`); res.err == nil {
+		t.Fatal("expected .orbit list rejection")
+	}
+	if err := os.Symlink(filepath.Join(d.Workspace(), ".orbit"), filepath.Join(d.Workspace(), "state-link")); err != nil {
+		t.Fatal(err)
+	}
+	if res := callRPC(t, d, "files.read", `{"path":"/state-link/vault.key"}`); res.err == nil {
+		t.Fatal("expected .orbit symlink rejection")
 	}
 }
 
@@ -187,6 +212,17 @@ func TestCronRunJobRecordsThreadRun(t *testing.T) {
 	}
 	if start.Via != "cron" || start.UserText != "hello cron" {
 		t.Fatalf("run.start missing via/userText %#v", start)
+	}
+
+	job.Channel = "telegram"
+	del := &captureDeliverer{}
+	d.cron.SetDeliverer(del)
+	d.cron.RunJob(job)
+	if !strings.Contains(del.text, "Fake Orbit is online.") {
+		t.Fatalf("cron delivered %q instead of assistant reply", del.text)
+	}
+	if strings.Contains(del.text, "hello cron") && !strings.Contains(del.text, "Fake Orbit") {
+		t.Fatalf("cron delivered prompt instead of reply: %q", del.text)
 	}
 }
 

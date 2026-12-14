@@ -1,3 +1,5 @@
+.webp-picture { display: contents; }
+
 /* Albireo page CSS: only what sits inside a visual, the client's own mark, and the facts list. */
 
 /* the client's two-dot mark beside the name */
@@ -10,7 +12,7 @@
 .facts li::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #c88a1e; box-shadow: 9px -5px 0 -1.5px #1446b8; transform: translateY(-1px); margin-right: 8px; }
 
 /* the routing frame: the engraved meridian chart behind the route log */
-.frame--chart { background: #0b162e url("img/meridian-chart.jpg") 78% 50% / cover no-repeat; }
+.frame--chart { background: #0b162e url("img/meridian-chart.jpg") 78% 50% / cover no-repeat; background-image: image-set(url("img/meridian-chart.webp") type("image/webp"), url("img/meridian-chart.jpg") type("image/jpeg")); }
 
 /* tiers: rows on the deep ground, the tier id in mono */
 #tiers .rows > li { grid-template-columns: 88px minmax(0, 1fr) auto; align-items: baseline; padding-block: var(--s-3); }
@@ -213,7 +215,7 @@
 
 /* cards over art: centred in their flex frame */
 .frame--paper, .frame--chart:has(.source-card) { align-items: center; justify-content: center; }
-.frame--observatory { background: #dfe3ee url("img/observatory.jpg") 50% 40% / cover no-repeat; }
+.frame--observatory { background: #dfe3ee url("img/observatory.jpg") 50% 40% / cover no-repeat; background-image: image-set(url("img/observatory.webp") type("image/webp"), url("img/observatory.jpg") type("image/jpeg")); }
 /* pair icons side by side, no overlap */
 .pair-ic { gap: 4px; }
 .pair-ic > :nth-child(2) { margin-left: 0; box-shadow: none; }
@@ -743,7 +745,7 @@ main > section.blog, main > section.auth, main > section.acct { padding-top: cal
 
 /* ================= /benchmark ================= */
 .is-bench main > section { height: auto !important; min-height: 0 !important; }
-.bm-hero { position: relative; overflow: hidden; padding: calc(var(--nav) + 96px) 0 96px !important; background: #0b162e url("img/meridian-chart.jpg") 100% 50% / auto 120% no-repeat; }
+.bm-hero { position: relative; overflow: hidden; padding: calc(var(--nav) + 96px) 0 96px !important; background: #0b162e url("img/meridian-chart.jpg") 100% 50% / auto 120% no-repeat; background-image: image-set(url("img/meridian-chart.webp") type("image/webp"), url("img/meridian-chart.jpg") type("image/jpeg")); }
 .bm-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #0b162e 38%, rgba(11, 22, 46, .55) 72%, rgba(11, 22, 46, .2)); pointer-events: none; }
 .bm-hero .wrap { position: relative; z-index: 1; }
 .bm-hero .eyebrow { margin-bottom: var(--s-5); }

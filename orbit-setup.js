@@ -153,7 +153,9 @@ if (root) {
   });
 
   let pollToken = 0;
+  let progressVm = null;
   const trackVm = async (vm) => {
+    progressVm = vm;
     const token = ++pollToken;
     show('progress');
     $('[data-prog-retry]').hidden = true; $('[data-prog-actions]').hidden = true;
@@ -171,6 +173,7 @@ if (root) {
       if (r.ok && r.data) {
         vm = r.data;
         if (vm.status === 'error') {
+          progressVm = vm;
           setStep(-1, -1);
           $('[data-prog-title]').textContent = 'Your VM hit a problem';
           $('[data-prog-sub]').textContent = 'Something went wrong while starting it. Check again in a minute, or email us and we will sort it out.';
@@ -216,6 +219,22 @@ if (root) {
   $('[data-retry]').addEventListener('click', async () => {
     const r = await api('/api/orbit/vm');
     if (r.ok && r.data) trackVm(r.data); else { await setMode('launch'); show('form'); }
+  });
+  const relaunch = $('[data-relaunch]');
+  if (relaunch) relaunch.addEventListener('click', async () => {
+    const vm = progressVm || {};
+    relaunch.disabled = true;
+    relaunch.textContent = 'Retrying…';
+    const r = await api('/api/orbit/vm', {
+      method: 'POST',
+      body: { harness: vm.harness || val('harness'), region: vm.region || val('region') },
+    });
+    relaunch.disabled = false;
+    relaunch.textContent = 'Retry launch';
+    if (r.ok && r.data) { trackVm(r.data); return; }
+    progStatus.textContent = (r.data && (r.data.message || r.data.error))
+      ? `Retry failed: ${r.data.message || r.data.error}.`
+      : 'Retry failed. Check again in a minute.';
   });
 
   /* ---------- launch ---------- */

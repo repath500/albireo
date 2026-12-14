@@ -2,10 +2,12 @@
 import { EFFORTS, PAIRS, findSkyModel, resolvePairKey, sidekickPolicy, supportsExplicitCacheControl } from "./catalog";
 import {
   absorbSseLine, computeTelemetry, emptyUsage, parseBaselineEnv, routeHeader, TELEMETRY_EXPOSE_HEADERS,
-  telemetryHeaders, telemetrySseComment, usageFromRaw, type CallTelemetry, type UpstreamUsage,
+  telemetryHeaders, telemetrySseComment, usageFromRaw, usageFromSse, sseDataHasUsableOutput, sseDataIsError,
+  type CallTelemetry, type UpstreamUsage,
 } from "./telemetry";
 import { chargeOrbitUsage, incrementOrbitMira, orbitSpendableBalance } from "./orbit/db";
 import { isMiraPair } from "./orbit/types";
+import { PAID_PLANS } from "./plans";
 
 export interface GatewayEnv {
   EUR_USD?: string;
@@ -45,7 +47,6 @@ interface AuthCacheEntry {
   plan: string;
   expiresAt: number;
 }
-const PAID_PLANS = new Set(["starter", "pro", "ultra"]);
 export interface SessionAffinity {
   role: "lead" | "sidekick";
   model: string;
@@ -57,7 +58,7 @@ export interface SessionAffinity {
 
 const AUTH_CACHE = new Map<string, AuthCacheEntry>();
 const SESSION_CACHE = new Map<string, SessionAffinity>();
-const AUTH_CACHE_TTL_MS = 30_000;
+const AUTH_CACHE_TTL_MS = 5_000; // revocation propagates across isolates within seconds, not half a minute
 const SESSION_CACHE_TTL_MS = 5 * 60_000; // matches Anthropic / OpenAI 5-min ephemeral prefix TTL
 const MAX_CACHE_ENTRIES = 500;
 
@@ -578,18 +579,19 @@ function telemetryFor(env: GatewayEnv, entry: UsageEntry): CallTelemetry {
   });
 }
 
-async function logUsage(env: GatewayEnv, entry: UsageEntry) {
+async function logUsage(env: GatewayEnv, entry: UsageEntry): Promise<{ covered: boolean; uncoveredUsd: number } | null> {
   const measuredCost = typeof entry.costUsd === "number" && Number.isFinite(entry.costUsd) ? entry.costUsd : 0;
   const chargeCost = measuredCost > 0
     ? measuredCost
     : entry.orbitHigher && entry.status >= 200 && entry.status < 300
       ? entry.orbitEstimateUsd ?? 0
       : 0;
+  let settlement: { covered: boolean; uncoveredUsd: number } | null = null;
   if (entry.orbitHigher && chargeCost > 0) {
     try {
-      const settled = await chargeOrbitUsage(env.DB, entry.userId, chargeCost);
-      if (settled.uncoveredUsd > 0) {
-        console.error("orbit allowance race left uncovered upstream cost", { userId: entry.userId, uncoveredUsd: settled.uncoveredUsd });
+      settlement = await chargeOrbitUsage(env.DB, entry.userId, chargeCost);
+      if (!settlement.covered) {
+        console.error("orbit allowance race left uncovered upstream cost", { userId: entry.userId, uncoveredUsd: settlement.uncoveredUsd });
       }
     } catch (err) {
       console.error("orbit usage charge failed", err);
@@ -642,36 +644,207 @@ async function logUsage(env: GatewayEnv, entry: UsageEntry) {
   } catch (err) {
     console.error("usage_log write failed", err);
   }
+  return settlement;
 }
 
 /* ---------- Upstream usage parsing (see telemetry.ts) ---------- */
-// Passes SSE bytes through untouched, measures TTFT on first chunk, and records usage when stream ends.
-// Whatever `onDone` returns (the usage SSE comment) is written after the upstream's last byte.
-function usageSniffer(
+// Passes SSE bytes through untouched, measures TTFT to the first usable text/tool event, and
+// records usage when the stream ends or is interrupted.
+function scanUsageText(u: UpstreamUsage, buf: { text: string }, text: string, startedAt: number) {
+  buf.text += text;
+  let i: number;
+  while ((i = buf.text.indexOf("\n")) >= 0) {
+    const line = buf.text.slice(0, i).trim();
+    if (u.ttftMs === null && sseDataHasUsableOutput(line)) u.ttftMs = Date.now() - startedAt;
+    absorbSseLine(u, line);
+    buf.text = buf.text.slice(i + 1);
+  }
+}
+
+/**
+ * Passes SSE bytes through untouched while extracting usage. Unlike a TransformStream flush-only
+ * sniffer, this wrapper finalises exactly once on normal end, upstream error, or client cancel;
+ * interrupted streams therefore still settle the tokens (or Orbit estimate) seen so far.
+ */
+function sniffUsageStream(
+  input: ReadableStream<Uint8Array>,
   startedAt: number,
   onDone: (u: UpstreamUsage) => string | void,
-): TransformStream<Uint8Array, Uint8Array> {
+  onCancel?: (reason: unknown) => void,
+): ReadableStream<Uint8Array> {
+  const reader = input.getReader();
   const dec = new TextDecoder();
   const u = emptyUsage();
-  let buf = "";
-  return new TransformStream({
-    transform(chunk, ctrl) {
-      if (u.ttftMs === null && chunk.byteLength > 0) u.ttftMs = Date.now() - startedAt;
-      ctrl.enqueue(chunk);
-      buf += dec.decode(chunk, { stream: true });
-      let i: number;
-      while ((i = buf.indexOf("\n")) >= 0) {
-        absorbSseLine(u, buf.slice(0, i).trim());
-        buf = buf.slice(i + 1);
+  const buf = { text: "" };
+  let finalised = false;
+
+  const finish = (): string | void => {
+    if (finalised) return;
+    finalised = true;
+    scanUsageText(u, buf, dec.decode(), startedAt);
+    if (buf.text) {
+      const line = buf.text.trim();
+      if (u.ttftMs === null && sseDataHasUsableOutput(line)) u.ttftMs = Date.now() - startedAt;
+      absorbSseLine(u, line);
+      buf.text = "";
+    }
+    return onDone(u);
+  };
+
+  return new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      try {
+        const { done, value } = await reader.read();
+        if (finalised) return;
+        if (done) {
+          const tail = finish();
+          if (tail) ctrl.enqueue(new TextEncoder().encode(tail));
+          ctrl.close();
+          return;
+        }
+        if (value && value.byteLength > 0) scanUsageText(u, buf, dec.decode(value, { stream: true }), startedAt);
+        ctrl.enqueue(value);
+      } catch (err) {
+        const cancelled = finalised;
+        finish();
+        if (!cancelled) ctrl.error(err); // finalised means a client cancel won the race; no downstream remains
       }
     },
-    flush(ctrl) {
-      if (buf) absorbSseLine(u, buf.trim());
-      const tail = onDone(u);
-      if (tail) ctrl.enqueue(new TextEncoder().encode(tail));
+    async cancel(reason) {
+      finish();
+      try { onCancel?.(reason); } catch { /* best-effort upstream abort */ }
+      try { await reader.cancel(reason); } catch { /* already closed */ }
     },
   });
 }
+
+function chainChunksWithReader(
+  chunks: Uint8Array[],
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+): ReadableStream<Uint8Array> {
+  return new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      const buffered = chunks.shift();
+      if (buffered) {
+        ctrl.enqueue(buffered);
+        return;
+      }
+      try {
+        const { done, value } = await reader.read();
+        if (done) ctrl.close();
+        else ctrl.enqueue(value);
+      } catch (err) {
+        ctrl.error(err);
+      }
+    },
+    async cancel(reason) {
+      try { await reader.cancel(reason); } catch { /* already closed */ }
+    },
+  });
+}
+
+interface StreamPeek {
+  outcome: "usable" | "error" | "timeout" | "eof" | "aborted";
+  body: ReadableStream<Uint8Array> | null;
+  ms: number;
+  /** Bytes scanned before the outcome; used to settle usage from a failed pre-output attempt. */
+  bufferedText: string;
+}
+
+/**
+ * Buffers a streaming Sidekick response only until its first usable text/tool SSE event. Before
+ * that point no byte has reached the customer, so an upstream error, EOF or stall can still be
+ * replaced by the Lead; after that point the buffered prefix is replayed byte-for-byte.
+ */
+export async function peekStreamUntilUsable(
+  body: ReadableStream<Uint8Array>,
+  timeoutMs: number,
+  clientSignal?: AbortSignal,
+): Promise<StreamPeek> {
+  const started = Date.now();
+  const reader = body.getReader();
+  const dec = new TextDecoder();
+  const chunks: Uint8Array[] = [];
+  let buf = "";
+  let bufferedText = "";
+  let timedOut = false;
+  let aborted = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    reader.cancel("sidekick_preoutput_timeout").catch(() => {});
+  }, Math.max(1, timeoutMs));
+  const onAbort = () => {
+    aborted = true;
+    reader.cancel("client_aborted").catch(() => {});
+  };
+  if (clientSignal) {
+    if (clientSignal.aborted) onAbort();
+    else clientSignal.addEventListener("abort", onAbort, { once: true });
+  }
+
+  const cleanup = () => {
+    clearTimeout(timer);
+    clientSignal?.removeEventListener("abort", onAbort);
+  };
+  const result = (outcome: StreamPeek["outcome"], stream: ReadableStream<Uint8Array> | null): StreamPeek => {
+    cleanup();
+    return { outcome, body: stream, ms: Date.now() - started, bufferedText };
+  };
+
+  let sawEventError = false;
+  let sawError = false;
+  const scanLine = (line: string): "usable" | "error" | null => {
+    const t = line.trim();
+    if (!t) return null;
+    if (/^event:\s*error\b/i.test(t)) {
+      sawEventError = true;
+      return "error";
+    }
+    if (sseDataIsError(t) || (sawEventError && t.startsWith("data:"))) {
+      sawError = true;
+      return "error";
+    }
+    if (sseDataHasUsableOutput(t)) return "usable";
+    return null;
+  };
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      chunks.push(value);
+      const decoded = dec.decode(value, { stream: true });
+      bufferedText += decoded;
+      buf += decoded;
+      let i: number;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        const hit = scanLine(line);
+        if (hit === "usable") return result("usable", chainChunksWithReader(chunks, reader));
+        if (hit === "error") {
+          try { await reader.cancel("sidekick_preoutput_error"); } catch { /* already closed */ }
+          return result("error", null);
+        }
+      }
+    }
+    const tail = dec.decode();
+    bufferedText += tail;
+    buf += tail;
+    if (buf.trim()) {
+      const hit = scanLine(buf);
+      if (hit === "usable") return result("usable", chainChunksWithReader(chunks, reader));
+      if (hit === "error") sawError = true;
+    }
+  } catch {
+    // Cancellation resolves as done on most runtimes, but a network/abort rejection is the same pre-output failure.
+  }
+  if (aborted) return result("aborted", null);
+  if (timedOut) return result("timeout", null);
+  return result(sawError ? "error" : "eof", null);
+}
+
 
 /* ---------- Automatic Prompt Cache Breakpoint Injection ---------- */
 function hasCacheControl(obj: unknown): boolean {
@@ -745,12 +918,24 @@ export function injectPromptCacheControl(
 
 /* ---------- Sidekick guardrails & speed-first forwarding ---------- */
 // Applies Sidekick output cap, throughput-first provider preferences, and automatic prompt cache breakpoints.
+const CALLER_BILLABLE_ROUTING_KEYS = [
+  "models", // OpenRouter fallback model list: can silently upgrade to a paid model
+  "route",
+  "provider", // provider order/only/ignore/quantization controls price; the gateway re-adds its own policy below
+  "plugins", // e.g. OpenRouter's billable web plugin
+  "transforms",
+  "preset", // OpenRouter presets can carry their own provider/model routing
+  "web_search_options", // provider-native search is separately billable on several upstreams
+] as const;
+
 export function buildForwardBody(
   body: Record<string, unknown>,
   decision: RouteDecision,
   isOpenAI: boolean,
+  platformKey = false,
 ): { fwd: Record<string, unknown>; cacheInjected: boolean } {
   const fwd: Record<string, unknown> = { ...body, model: decision.model };
+  if (platformKey) for (const key of CALLER_BILLABLE_ROUTING_KEYS) delete fwd[key];
   const existingReasoning =
     typeof body.reasoning === "object" && body.reasoning ? (body.reasoning as Record<string, unknown>) : null;
   const pinnedReasoningBudget = Boolean(existingReasoning && "max_tokens" in existingReasoning);
@@ -832,6 +1017,10 @@ interface UpstreamAttempt {
   raw: string | null;
   error: string | null;
   ms: number;
+  /** Abort the upstream fetch/socket after response headers too (used when the client disconnects). */
+  abort: () => void;
+  /** Reconstructed streaming body after the pre-output Sidekick probe buffers its first events. */
+  streamBody?: ReadableStream<Uint8Array>;
 }
 
 // One upstream call. With a deadline, the timer covers the whole body when not streaming
@@ -842,18 +1031,32 @@ async function callUpstream(
   fwd: Record<string, unknown>,
   timeoutMs: number | null,
   readBody: boolean,
+  clientSignal?: AbortSignal,
 ): Promise<UpstreamAttempt> {
   const ac = new AbortController();
-  const timer = timeoutMs ? setTimeout(() => ac.abort(), timeoutMs) : null;
+  const abort = () => ac.abort();
+  const timer = timeoutMs ? setTimeout(abort, timeoutMs) : null;
+  const onClientAbort = () => abort();
+  if (clientSignal) {
+    if (clientSignal.aborted) onClientAbort();
+    else clientSignal.addEventListener("abort", onClientAbort, { once: true });
+  }
   const t0 = Date.now();
   try {
     const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(fwd), signal: ac.signal });
     const raw = readBody ? await res.text() : null;
-    return { res, raw, error: null, ms: Date.now() - t0 };
+    return { res, raw, error: null, ms: Date.now() - t0, abort };
   } catch (err) {
-    return { res: null, raw: null, error: ac.signal.aborted ? "sidekick_timeout" : "upstream_unreachable", ms: Date.now() - t0 };
+    return {
+      res: null,
+      raw: null,
+      error: clientSignal?.aborted ? "client_aborted" : ac.signal.aborted ? "sidekick_timeout" : "upstream_unreachable",
+      ms: Date.now() - t0,
+      abort,
+    };
   } finally {
     if (timer) clearTimeout(timer);
+    clientSignal?.removeEventListener("abort", onClientAbort);
   }
 }
 
@@ -931,7 +1134,7 @@ export async function handleGateway(
     return json({ error: { message: "Not found", type: "invalid_request_error" } }, 404);
   }
 
-  // 1. Authenticate Albireo API key + resolve OpenRouter key in 1 query (cached 30s per isolate → <1ms warm).
+  // 1. Authenticate Albireo API key + resolve OpenRouter key in 1 query (cached 5s per isolate → <1ms warm).
   const rawKey = extractApiKey(req);
   if (!rawKey || !rawKey.startsWith("alb_")) {
     return json(
@@ -1006,7 +1209,11 @@ export async function handleGateway(
   // 3. Parse body & route pair
   let body: Record<string, unknown>;
   try {
-    body = (await req.json()) as Record<string, unknown>;
+    const parsedBody = (await req.json()) as unknown;
+    if (!parsedBody || typeof parsedBody !== "object" || Array.isArray(parsedBody)) {
+      return json({ error: { message: "JSON body must be an object", type: "invalid_request_error" } }, 400);
+    }
+    body = parsedBody as Record<string, unknown>;
   } catch {
     return json({ error: { message: "Invalid JSON body", type: "invalid_request_error" } }, 400);
   }
@@ -1028,6 +1235,7 @@ export async function handleGateway(
   const allowPlatform = isFreePair || PAID_PLANS.has(userPlan) || env.ALLOW_PLATFORM_KEY_PAID === "1" || isVmScoped;
   // VM-scoped keys are managed Orbit credentials: they use the platform upstream key so their
   // spend can be metered into mira / allowance / credits instead of a user's BYOK OpenRouter key.
+  const usesPlatformKey = isVmScoped || !userOpenRouterKey;
   const openRouterKey = isVmScoped
     ? env.OPENROUTER_API_KEY ?? null
     : userOpenRouterKey ?? (allowPlatform ? env.OPENROUTER_API_KEY ?? null : null);
@@ -1184,7 +1392,7 @@ export async function handleGateway(
 
   let fallback: string | null = null;
   const reqStart = Date.now();
-  let built = buildForwardBody(body, decision, isOpenAI);
+  let built = buildForwardBody(body, decision, isOpenAI, usesPlatformKey);
   const sidekickDeadline =
     decision.role === "sidekick"
       ? wantStream
@@ -1192,30 +1400,53 @@ export async function handleGateway(
         : sidekickPolicy(decision.model).timeoutMs
       : null;
 
-  let attempt = await callUpstream(upstreamUrl, upstreamHeaders, built.fwd, sidekickDeadline, !wantStream);
+  let attempt = await callUpstream(upstreamUrl, upstreamHeaders, built.fwd, sidekickDeadline, !wantStream, req.signal);
 
   // 5. Sidekick fallback: anything unusable from the Sidekick goes to the Lead in the same request,
-  // before a single byte reaches the client (errors, moderation blocks, timeouts, truncated or empty output).
+  // before a single byte reaches the client. For streams, "unusable" includes an error, EOF or
+  // stall before the first usable text/tool event — not just a bad HTTP status.
   if (decision.role === "sidekick") {
-    const why = attempt.res ? sidekickFailure(attempt.res.status, wantStream ? null : attempt.raw) : attempt.error;
+    let preOutputFailure: string | null = null;
+    let preOutputPeek: StreamPeek | null = null;
+    if (
+      wantStream &&
+      attempt.res?.ok &&
+      attempt.res.body &&
+      (attempt.res.headers.get("content-type") || "").includes("text/event-stream")
+    ) {
+      const remainingMs = sidekickDeadline ? Math.max(1, sidekickDeadline - attempt.ms) : sidekickPolicy(decision.model).streamHeaderTimeoutMs;
+      const peek = await peekStreamUntilUsable(attempt.res.body, remainingMs, req.signal);
+      preOutputPeek = peek;
+      if (peek.outcome === "usable" && peek.body) {
+        attempt.streamBody = peek.body;
+      } else {
+        preOutputFailure = peek.outcome === "aborted" ? "client_aborted" : `sidekick_preoutput_${peek.outcome}`;
+      }
+    }
+    if (attempt.error === "client_aborted" || preOutputFailure === "client_aborted") {
+      attempt.abort();
+      return json({ error: { message: "Client disconnected", type: "client_closed_request" } }, 499);
+    }
+    const why = preOutputFailure ?? (attempt.res ? sidekickFailure(attempt.res.status, wantStream ? null : attempt.raw) : attempt.error);
     if (why) {
-      const failed = usageFromRaw(attempt.raw);
+      const failed = preOutputFailure && preOutputPeek ? usageFromSse(preOutputPeek.bufferedText) : usageFromRaw(attempt.raw);
       ctx.waitUntil(
         logUsage(env, {
           ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
           promptTokens: failed.promptTokens, completionTokens: failed.completionTokens,
           cachedTokens: failed.cachedTokens, cacheWriteTokens: failed.cacheWriteTokens, reasoningTokens: failed.reasoningTokens, ttftMs: attempt.ms,
           status: attempt.res?.status ?? 504, provider: failed.provider, generationId: failed.generationId,
-          costUsd: failed.costUsd, latencyMs: attempt.ms, finishReason: failed.finishReason, fallback: why,
+          costUsd: failed.costUsd, latencyMs: attempt.ms, finishReason: failed.finishReason, fallback: `attempt:${why}`,
         }),
       );
       if (attempt.res && wantStream) {
-        try { await attempt.res.body?.cancel(); } catch { /* already closed */ }
+        attempt.abort();
+        try { await attempt.res.body?.cancel(); } catch { /* already closed or locked by the probe */ }
       }
       fallback = why;
       decision = { ...decision, role: "lead", model: pair.lead, reason: "sidekick_fallback", effort: requestedEffort };
-      built = buildForwardBody(body, decision, isOpenAI);
-      attempt = await callUpstream(upstreamUrl, upstreamHeaders, built.fwd, null, !wantStream);
+      built = buildForwardBody(body, decision, isOpenAI, usesPlatformKey);
+      attempt = await callUpstream(upstreamUrl, upstreamHeaders, built.fwd, null, !wantStream, req.signal);
     }
   }
 
@@ -1230,12 +1461,12 @@ export async function handleGateway(
         promptTokens: empty.promptTokens, completionTokens: empty.completionTokens,
         cachedTokens: empty.cachedTokens, cacheWriteTokens: empty.cacheWriteTokens, reasoningTokens: empty.reasoningTokens, ttftMs: attempt.ms,
         status: attempt.res.status, provider: empty.provider, generationId: empty.generationId,
-        costUsd: empty.costUsd, latencyMs: attempt.ms, finishReason: empty.finishReason, fallback: "lead_empty_output",
+        costUsd: empty.costUsd, latencyMs: attempt.ms, finishReason: empty.finishReason, fallback: "attempt:lead_empty_output",
       }),
     );
     retried = "lead_empty_output";
-    built = buildForwardBody(body, decision, isOpenAI);
-    attempt = await callUpstream(upstreamUrl, upstreamHeaders, built.fwd, null, true);
+    built = buildForwardBody(body, decision, isOpenAI, usesPlatformKey);
+    attempt = await callUpstream(upstreamUrl, upstreamHeaders, built.fwd, null, true, req.signal);
   }
 
   if (!attempt.res) {
@@ -1288,23 +1519,28 @@ export async function handleGateway(
     ...baseLog, pair: decision.pairId, role: decision.role, model: decision.model, reason: decision.reason,
     promptTokens: u.promptTokens, completionTokens: u.completionTokens,
     cachedTokens: u.cachedTokens, cacheWriteTokens: u.cacheWriteTokens, reasoningTokens: u.reasoningTokens,
-    ttftMs: u.ttftMs ?? attempt.ms,
+    ttftMs: u.ttftMs ?? (wantStream ? null : Date.now() - reqStart),
     status: upstreamRes.status, provider: u.provider, generationId: u.generationId,
     costUsd: u.costUsd, latencyMs: Date.now() - reqStart, finishReason: u.finishReason, fallback,
   });
 
   const isStream = wantStream || (upstreamRes.headers.get("content-type") || "").includes("text/event-stream");
   if (isStream && upstreamRes.ok && upstreamRes.body) {
-    // Usage & TTFT are read from the stream as it passes through, and logged when it ends. Headers are
-    // already sent by then, so the telemetry numbers follow the last event as one SSE comment line.
+    // Usage & TTFT are read from the stream as it passes through, and logged exactly once when it
+    // ends, errors or is cancelled. Headers are already sent by then, so the telemetry numbers
+    // follow the last event as one SSE comment line on a clean end.
     const trailer = req.headers.get("x-albireo-usage-trailer") !== "0";
-    const sniffed = upstreamRes.body.pipeThrough(
-      usageSniffer(reqStart, (u) => {
+    const finalAttempt = attempt;
+    const sniffed = sniffUsageStream(
+      finalAttempt.streamBody ?? upstreamRes.body,
+      reqStart,
+      (u) => {
         const entry = finalEntry(u);
         const t = telemetryFor(env, entry);
         ctx.waitUntil(logUsage(env, { ...entry, telemetry: t }));
         return trailer ? telemetrySseComment(decision.role, decision.model, t) : undefined;
-      }),
+      },
+      () => finalAttempt.abort(),
     );
     return new Response(sniffed, { status: upstreamRes.status, headers: outHeaders });
   }
@@ -1313,11 +1549,25 @@ export async function handleGateway(
   const parsed = usageFromRaw(rawText);
   if (parsed.cachedTokens > 0) outHeaders.set("x-albireo-cache-tokens", String(parsed.cachedTokens));
   if (parsed.provider) outHeaders.set("x-albireo-provider", parsed.provider);
-  outHeaders.set("x-albireo-ttft-ms", String(attempt.ms));
+  outHeaders.set("x-albireo-ttft-ms", String(Date.now() - reqStart));
   const entry = finalEntry(parsed);
   const t = telemetryFor(env, entry);
   for (const [k, v] of Object.entries(telemetryHeaders(t))) outHeaders.set(k, v);
-  ctx.waitUntil(logUsage(env, { ...entry, telemetry: t }));
+  const write = logUsage(env, { ...entry, telemetry: t });
+  if (entry.orbitHigher) {
+    // The upstream cost is known before the non-streaming response is sent, so an atomic settlement
+    // that could not be covered is still rejectable here. Streaming cannot use this door after bytes
+    // reach the client; it is covered by the preflight estimate and reported at settlement.
+    const settled = await write;
+    if (settled && !settled.covered) {
+      return json(
+        { error: { message: "allowance exhausted", type: "insufficient_credits" } },
+        402,
+      );
+    }
+  } else {
+    ctx.waitUntil(write);
+  }
   return new Response(rawText, { status: upstreamRes.status, headers: outHeaders });
 }
 

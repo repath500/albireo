@@ -1,7 +1,14 @@
 package harness
 
 import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/repath500/albireo/orbitd/internal/protocol"
 )
@@ -52,4 +59,47 @@ func TestFXFinalJSONMapping(t *testing.T) {
 	if len(*events) != 3 || (*events)[2].Kind != "text.delta" {
 		t.Fatalf("bad events %#v", *events)
 	}
+}
+
+func TestCLIStopKillsProcessGroup(t *testing.T) {
+	dir := t.TempDir()
+	pidFile := filepath.Join(dir, "child.pid")
+	script := filepath.Join(dir, "harness.sh")
+	content := "#!/bin/sh\nsleep 60 &\necho $! > " + pidFile + "\nwait\n"
+	if err := os.WriteFile(script, []byte(content), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	h := &CLIHarness{name: "test", spec: CLISpec{Binary: script}, runs: map[string]context.CancelFunc{}}
+	errCh := make(chan error, 1)
+	events, emit := collect()
+	go func() {
+		errCh <- h.Run(context.Background(), RunRequest{RunID: "run_stop", Prompt: "x", Workspace: dir}, emit)
+	}()
+	deadline := time.Now().Add(2 * time.Second)
+	var pidBytes []byte
+	for time.Now().Before(deadline) {
+		pidBytes, _ = os.ReadFile(pidFile)
+		if len(strings.TrimSpace(string(pidBytes))) > 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(strings.TrimSpace(string(pidBytes))) == 0 {
+		t.Fatal("child pid file was not written")
+	}
+	time.Sleep(20 * time.Millisecond) // let the cancellation watcher install after exec starts
+	h.Stop("run_stop")
+	select {
+	case err := <-errCh:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected cancellation, got %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("harness did not stop")
+	}
+	pid := strings.TrimSpace(string(pidBytes))
+	if out, err := exec.Command("kill", "-0", pid).CombinedOutput(); err == nil {
+		t.Fatalf("child process %s survived process-group kill: %s", pid, out)
+	}
+	_ = events
 }

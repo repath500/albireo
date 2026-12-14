@@ -313,6 +313,18 @@ func (d *Daemon) rpcSkillsList() rpcResult {
 	return rpcOK(out)
 }
 
+func isOrbitStatePath(clean string) bool {
+	if clean == ".orbit" {
+		return true
+	}
+	for _, part := range strings.Split(filepath.ToSlash(clean), "/") {
+		if part == ".orbit" {
+			return true
+		}
+	}
+	return false
+}
+
 func (d *Daemon) securePath(p string) (string, error) {
 	rootAbs, err := filepath.Abs(filepath.Clean(d.workspace))
 	if err != nil {
@@ -332,6 +344,9 @@ func (d *Daemon) securePath(p string) (string, error) {
 		p = strings.TrimPrefix(p, "/")
 	}
 	clean := filepath.Clean(p)
+	if isOrbitStatePath(clean) {
+		return "", errors.New(".orbit state is not workspace content")
+	}
 	if clean == ".." || strings.HasPrefix(clean, "../") || filepath.IsAbs(clean) {
 		return "", errors.New("path escapes /workspace")
 	}
@@ -342,6 +357,27 @@ func (d *Daemon) securePath(p string) (string, error) {
 	if resolved, err := filepath.EvalSymlinks(full); err == nil {
 		if resolved != root && !strings.HasPrefix(resolved, root+string(os.PathSeparator)) {
 			return "", errors.New("path escapes /workspace through symlink")
+		}
+		if rel, relErr := filepath.Rel(root, resolved); relErr == nil && isOrbitStatePath(rel) {
+			return "", errors.New(".orbit state is not workspace content")
+		}
+	} else {
+		parent := filepath.Dir(full)
+		for {
+			if resolvedParent, parentErr := filepath.EvalSymlinks(parent); parentErr == nil {
+				if resolvedParent != root && !strings.HasPrefix(resolvedParent, root+string(os.PathSeparator)) {
+					return "", errors.New("path escapes /workspace through symlink")
+				}
+				if rel, relErr := filepath.Rel(root, resolvedParent); relErr == nil && isOrbitStatePath(rel) {
+					return "", errors.New(".orbit state is not workspace content")
+				}
+				break
+			}
+			next := filepath.Dir(parent)
+			if next == parent || !strings.HasPrefix(parent, root) {
+				break
+			}
+			parent = next
 		}
 	}
 	return full, nil

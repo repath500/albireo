@@ -83,6 +83,7 @@ list price, money-losing pairs, margin, cache hit rate and p50/p95 latency.
 | `ORBIT_PROVIDER` | text binding (`mock` today) | `mock` or `hetzner` |
 | `HETZNER_API_TOKEN`, `HETZNER_SERVER_TYPE`, `HETZNER_IMAGE`, `HETZNER_LOCATION_EU/US`, `HETZNER_SSH_KEY_IDS` | secrets / text | Real VM provisioning (see PR #3) |
 | `ORBIT_DEV_OPEN` | local only | `1` skips the subscription check and enables the relay's mock agent. **Never set in production.** |
+| `ORBIT_STATE_DIR` | VM / systemd | orbitd SQLite, vault and vault-key state. Defaults to `/var/lib/orbitd` outside `--dev`; development keeps `<workspace>/.orbit`. |
 | `ADMIN_USER_IDS` | secret/text | Preferred gate for `/api/ops/*` |
 | `ADMIN_EMAILS` | secret/text | Also gates `/api/ops/*`, but only for **verified** emails |
 | `TELEMETRY_BASELINES` | text (JSON `{pairId: modelId}`) | Per-pair single-model baseline |

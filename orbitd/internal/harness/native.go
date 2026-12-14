@@ -36,7 +36,7 @@ type Native struct {
 func NewNative(baseURL, apiKey, workspace string, secrets SecretGetter, crons CronCreator) *Native {
 	return &Native{
 		BaseURL: strings.TrimRight(baseURL, "/"), APIKey: apiKey, Workspace: workspace,
-		Secrets: secrets, Crons: crons, HTTPClient: http.DefaultClient, MaxSteps: 8,
+		Secrets: secrets, Crons: crons, HTTPClient: &http.Client{Timeout: 3 * time.Minute}, MaxSteps: 8,
 		runs: map[string]context.CancelFunc{},
 	}
 }
@@ -260,7 +260,7 @@ func (n *Native) streamChat(ctx context.Context, model string, messages []chatMe
 	req.Header.Set("authorization", "Bearer "+n.APIKey)
 	client := n.HTTPClient
 	if client == nil {
-		client = http.DefaultClient
+		client = &http.Client{Timeout: 3 * time.Minute}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -481,7 +481,7 @@ func (n *Native) exaPOST(ctx context.Context, path string, body any, out any) er
 	req.Header.Set("x-api-key", key)
 	client := n.HTTPClient
 	if client == nil {
-		client = http.DefaultClient
+		client = &http.Client{Timeout: 30 * time.Second}
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -561,6 +561,18 @@ func (n *Native) toolExaCrawl(ctx context.Context, args map[string]any) (string,
 	return fmt.Sprintf("%s\n%s\n\n%s", r.Title, r.URL, r.Text), true
 }
 
+func orbitStatePath(clean string) bool {
+	if clean == ".orbit" {
+		return true
+	}
+	for _, part := range strings.Split(filepath.ToSlash(clean), "/") {
+		if part == ".orbit" {
+			return true
+		}
+	}
+	return false
+}
+
 func secureJoin(workspace, p string) (string, error) {
 	if workspace == "" {
 		workspace = "/workspace"
@@ -583,6 +595,9 @@ func secureJoin(workspace, p string) (string, error) {
 		p = strings.TrimPrefix(p, "/")
 	}
 	clean := filepath.Clean(p)
+	if orbitStatePath(clean) {
+		return "", errors.New(".orbit state is not workspace content")
+	}
 	if clean == ".." || strings.HasPrefix(clean, "../") || filepath.IsAbs(clean) {
 		return "", errors.New("path escapes /workspace")
 	}
@@ -596,12 +611,18 @@ func secureJoin(workspace, p string) (string, error) {
 		if resolved != root && !strings.HasPrefix(resolved, root+string(os.PathSeparator)) {
 			return "", errors.New("path escapes /workspace through symlink")
 		}
+		if rel, relErr := filepath.Rel(root, resolved); relErr == nil && orbitStatePath(rel) {
+			return "", errors.New(".orbit state is not workspace content")
+		}
 	} else {
 		parent := filepath.Dir(full)
 		for {
 			if resolvedParent, parentErr := filepath.EvalSymlinks(parent); parentErr == nil {
 				if resolvedParent != root && !strings.HasPrefix(resolvedParent, root+string(os.PathSeparator)) {
 					return "", errors.New("path escapes /workspace through symlink")
+				}
+				if rel, relErr := filepath.Rel(root, resolvedParent); relErr == nil && orbitStatePath(rel) {
+					return "", errors.New(".orbit state is not workspace content")
 				}
 				break
 			}
@@ -657,6 +678,7 @@ func (n *Native) toolShell(ctx context.Context, workspace string, args map[strin
 	cctx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, "/bin/sh", "-c", cmdline)
+	cmd.Env = SanitizedChildEnv()
 	if workspace != "" {
 		cmd.Dir = workspace
 	}

@@ -6,7 +6,7 @@
 import { decideRoute, leadDiagnosisBudget, type SessionAffinity } from "../gateway";
 import { computeTelemetry } from "../telemetry";
 import {
-  buildLlmRequest, compactContext, nextAffinity, type AccumulatedToolCall, type ChatMessage, type Dial, type Effort, type FusionRole,
+  buildLlmRequest, compactContext, contextChars, isContextLengthFailure, nextAffinity, truncateOldestTurns, type AccumulatedToolCall, type ChatMessage, type Dial, type Effort, type FusionRole,
   type HandoffReceipt, type LlmCallPlan, type LlmResult, type SpendGuard, type StreamDelta, type ToolDef,
 } from "./fusion";
 import type { HarnessResult, RecordInput, StoredMessage, UsageReport } from "./harness";
@@ -67,7 +67,7 @@ export interface ChatOptions {
 }
 
 export interface ChatDeps {
-  llm: (plan: LlmCallPlan, onDelta: (d: StreamDelta) => void | Promise<void>) => Promise<LlmResult>;
+  llm: (plan: LlmCallPlan, onDelta: (d: StreamDelta) => void | Promise<void>, signal?: AbortSignal) => Promise<LlmResult>;
   emit: (ev: Record<string, unknown>) => void | Promise<void>;
   record: (m: RecordInput) => Promise<StoredMessage>;
   control: RunControl;
@@ -283,24 +283,50 @@ export async function runChat(o: ChatOptions, d: ChatDeps): Promise<HarnessResul
     let usedReason = reason;
     let plan = mkPlan(usedRole, model);
     await d.emit({ type: "step", step, role: usedRole, model, reason: usedReason, effort: plan.effort, cacheBreakpoints: plan.cacheBreakpoints, affinity, chat: true });
-    const onDelta = (dl: StreamDelta) => d.emit({ type: "delta", step, role: usedRole, model, kind: dl.kind, text: dl.text, ...(dl.name ? { name: dl.name } : {}) });
-    let res = await d.llm(plan, onDelta);
+    let turnText = "";
+    const onDelta = (dl: StreamDelta) => {
+      if (dl.kind === "text") turnText += dl.text;
+      return d.emit({ type: "delta", step, role: usedRole, model, kind: dl.kind, text: dl.text, ...(dl.name ? { name: dl.name } : {}) });
+    };
+    let res = await d.llm(plan, onDelta, d.control.signal);
     let meta = await account(res, usedRole, model, usedReason, plan.effort, plan.cacheBreakpoints);
 
+    // Context-length rejection: shrink the replayed history and retry this turn once.
+    if (!res.ok && isContextLengthFailure(res)) {
+      const before = contextChars(context);
+      let shrunk = compactContext(context, { budgetChars: Math.max(30_000, Math.floor((o.compactBudgetChars ?? 400_000) * 0.35)), keepRecent: 6 }).messages;
+      if (contextChars(shrunk) >= before * 0.9) shrunk = truncateOldestTurns(shrunk, 6);
+      if (contextChars(shrunk) < before) {
+        context.splice(0, context.length, ...shrunk);
+        await d.emit({ type: "compacted", role: usedRole, count: before - contextChars(shrunk) });
+        plan = mkPlan(usedRole, model);
+        turnText = "";
+        res = await d.llm(plan, onDelta, d.control.signal);
+        meta = await account(res, usedRole, model, usedReason, plan.effort, plan.cacheBreakpoints);
+      }
+    }
+
     if (!res.ok && usedRole === "sidekick" && res.failure && res.failure !== "aborted" && o.pair.lead !== o.pair.sidekick) {
+      if (turnText.trim()) {
+        await d.record({ kind: "assistant", role: usedRole, model, reason: usedReason, content: turnText.trim(), meta: { ...meta, partial: true, chat: true } }).catch(() => null);
+        turnText = "";
+      }
       usedRole = "lead";
       role = "lead";
       model = o.pair.lead;
       usedReason = `fallback:${res.failure}`;
       plan = mkPlan("lead", model);
       await d.emit({ type: "step", step, role: usedRole, model, reason: usedReason, effort: plan.effort, cacheBreakpoints: plan.cacheBreakpoints, affinity, chat: true });
-      res = await d.llm(plan, onDelta);
+      res = await d.llm(plan, onDelta, d.control.signal);
       meta = await account(res, usedRole, model, usedReason, plan.effort, plan.cacheBreakpoints);
     }
 
     if (!res.ok) {
       if (res.failure === "aborted" || d.control.cancelled) status = "cancelled";
       else { status = "error"; error = res.error || "Model call failed."; }
+      if (turnText.trim()) {
+        await d.record({ kind: "assistant", role: usedRole, model, reason: usedReason, content: turnText.trim(), meta: { ...meta, partial: true, chat: true } }).catch(() => null);
+      }
       break;
     }
     step++;

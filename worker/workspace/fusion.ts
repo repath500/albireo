@@ -362,6 +362,54 @@ export interface LlmResult {
   finishReason: string | null;
   ms: number;
   ttftMs: number | null;
+  /** Server-hinted retry delay (Retry-After), when the provider sent one. */
+  retryAfterMs?: number;
+}
+
+/** True for provider rejections caused by an over-long prompt (compact/truncate and retry once). */
+export function isContextLengthFailure(res: Pick<LlmResult, "status" | "error">): boolean {
+  if (res.status === 413) return true;
+  return res.status === 400 && /context|too long|maximum|max_tokens|prompt is too long|exceeds/i.test(res.error || "");
+}
+
+/** True for transient failures worth retrying before any token streamed (429 / 5xx / stall / unreachable). */
+export function isRetryableLlmFailure(res: Pick<LlmResult, "ok" | "status" | "failure" | "error">): boolean {
+  if (res.ok || res.failure === "aborted") return false;
+  if (res.status === 429 || res.status >= 500) return true;
+  if (res.failure && ["sidekick_timeout", "upstream_unreachable", "upstream_error"].includes(res.failure)) return true;
+  return /overloaded|rate.?limit|timed? ?out|temporarily unavailable/i.test(res.error || "");
+}
+
+/** Equal-jitter exponential backoff for LLM retries, honoring a Retry-After hint (capped). */
+export function llmRetryDelayMs(attempt: number, retryAfterMs?: number | null, baseMs = 300): number {
+  if (retryAfterMs && retryAfterMs > 0) return Math.min(Math.round(retryAfterMs), 5_000);
+  const exp = Math.min(4_000, baseMs * 2 ** Math.max(0, attempt));
+  return Math.round(exp / 2 + Math.random() * (exp / 2));
+}
+
+const retrySleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<boolean>((resolve) => {
+    if (signal?.aborted) return resolve(false);
+    const t = setTimeout(() => { cleanup(); resolve(true); }, ms);
+    const onAbort = () => { cleanup(); resolve(false); };
+    const cleanup = () => { clearTimeout(t); signal?.removeEventListener("abort", onAbort); };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+
+/** One AbortSignal that fires when either input does (per-run signal + per-RunControl signal). */
+export function linkAbortSignals(a?: AbortSignal | null, b?: AbortSignal | null): AbortSignal | undefined {
+  if (!a) return b || undefined;
+  if (!b) return a;
+  if (a.aborted || b.aborted) {
+    const c = new AbortController();
+    c.abort();
+    return c.signal;
+  }
+  const c = new AbortController();
+  const on = () => c.abort();
+  a.addEventListener("abort", on, { once: true });
+  b.addEventListener("abort", on, { once: true });
+  return c.signal;
 }
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
@@ -370,12 +418,24 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
  * One streaming upstream call. The header deadline covers only the response headers (so a live
  * stream is never cut off) and the idle deadline is reset on every chunk.
  */
-export async function callLlm(
+export interface CallLlmOptions {
+  url?: string;
+  referer?: string;
+  title?: string;
+  signal?: AbortSignal;
+  /** Max attempts for retryable pre-token failures (default 3). */
+  maxAttempts?: number;
+  /** Backoff base in ms (default 300); tests pass a tiny value. */
+  retryBaseMs?: number;
+}
+
+/** One upstream attempt; see `callLlm` for the retrying wrapper used everywhere. */
+export async function callLlmOnce(
   fetchImpl: FetchLike,
   apiKey: string,
   plan: LlmCallPlan,
   onDelta: (d: StreamDelta) => void | Promise<void>,
-  opts: { url?: string; referer?: string; title?: string; signal?: AbortSignal } = {},
+  opts: CallLlmOptions = {},
 ): Promise<LlmResult> {
   const t0 = Date.now();
   const acc = new ChatStreamAccumulator();
@@ -416,7 +476,9 @@ export async function callLlm(
       } catch { /* raw text */ }
       // Auth and credit errors would fail the same way on the Lead: report, don't fall back.
       const failure = res.status === 401 || res.status === 402 ? null : `upstream_${res.status}`;
-      return result({ status: res.status, failure, error: msg });
+      const ra = Number(res.headers.get("retry-after"));
+      const retryAfterMs = Number.isFinite(ra) && ra > 0 ? ra * 1000 : undefined;
+      return result({ status: res.status, failure, error: msg, ...(retryAfterMs ? { retryAfterMs } : {}) });
     }
     arm(plan.idleTimeoutMs);
     const ct = res.headers.get("content-type") || "";
@@ -453,6 +515,35 @@ export async function callLlm(
     if (timer) clearTimeout(timer);
     opts.signal?.removeEventListener("abort", onOuterAbort);
   }
+}
+
+/**
+ * Streaming upstream call with pre-token retries: 429 / 5xx / overloaded / unreachable / header-stall
+ * failures are retried (max 3 attempts, jittered backoff, Retry-After honored) only when no delta has
+ * been emitted yet, so a retry can never duplicate streamed text or tool calls. Mid-stream failures
+ * return immediately with whatever partial text was streamed (the harness persists it).
+ */
+export async function callLlm(
+  fetchImpl: FetchLike,
+  apiKey: string,
+  plan: LlmCallPlan,
+  onDelta: (d: StreamDelta) => void | Promise<void>,
+  opts: CallLlmOptions = {},
+): Promise<LlmResult> {
+  const maxAttempts = Math.max(1, Math.min(3, Math.round(opts.maxAttempts ?? 3)));
+  let last: LlmResult | null = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let emitted = false;
+    const wrapped = async (d: StreamDelta) => {
+      if (d.text || d.name) emitted = true;
+      await onDelta(d);
+    };
+    last = await callLlmOnce(fetchImpl, apiKey, plan, wrapped, opts);
+    if (last.ok || emitted || attempt === maxAttempts - 1 || !isRetryableLlmFailure(last)) return last;
+    const proceeded = await retrySleep(llmRetryDelayMs(attempt, last.retryAfterMs, opts.retryBaseMs), opts.signal);
+    if (!proceeded) return { ...last, failure: "aborted", error: "Run stopped." };
+  }
+  return last as LlmResult;
 }
 
 /* ====================================================================================
@@ -710,6 +801,19 @@ export function contextChars(messages: ChatMessage[]): number {
  * turns, instead of trimming one message per turn and invalidating the cache every step. The last
  * `keepRecent` messages and tool_call/tool pairing are never touched.
  */
+/**
+ * Drops oldest turns so only the last `keepRecent` messages remain, cutting at a user-message
+ * boundary so assistant/tool_call ↔ tool pairing is never orphaned. Returns the input unchanged
+ * when no safe boundary exists (all body is one tool chain). Never mutates the input array's items.
+ */
+export function truncateOldestTurns(messages: ChatMessage[], keepRecent = 8): ChatMessage[] {
+  if (!messages.length || messages.length <= keepRecent) return messages;
+  let cut = messages.length - keepRecent;
+  while (cut < messages.length && messages[cut].role !== "user") cut++;
+  if (cut >= messages.length) return messages;
+  return messages.slice(cut);
+}
+
 export function compactContext(
   messages: ChatMessage[],
   opts: { budgetChars: number; targetChars?: number; keepRecent?: number },

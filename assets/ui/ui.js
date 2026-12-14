@@ -50,7 +50,9 @@ export const isStill = el => !!(el && el.closest && el.closest('[data-ui-still]'
 const css = new Map();
 function link(href) {
   if (!css.has(href)) {
-    const done = [...document.querySelectorAll('link[rel="stylesheet"]')].some(l => l.href === href);
+    const bundled = new Set((document.querySelector('link[data-css-includes]')?.getAttribute('data-css-includes') || '').split(/\s+/).filter(Boolean));
+    const done = [...document.querySelectorAll('link[rel="stylesheet"]')].some(l => l.href === href)
+      || [...bundled].some(path => href.endsWith(`/${path}`));
     css.set(href, done ? Promise.resolve() : new Promise(res => {
       const l = document.createElement('link');
       l.rel = 'stylesheet';

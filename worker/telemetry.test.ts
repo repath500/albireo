@@ -13,6 +13,7 @@ import {
   percentile,
   telemetryHeaders,
   telemetrySseComment,
+  sseDataHasUsableOutput,
   usageFromRaw,
   usageFromSse,
 } from "./telemetry";
@@ -123,6 +124,18 @@ test("garbage and missing usage leave zeros", () => {
   assert.equal(u.promptTokens, 0);
   assert.equal(u.costUsd, null);
   assert.equal(usageFromRaw(null).promptTokens, 0);
+});
+
+
+test("first usable SSE output ignores role-only, keep-alive and usage events but counts text and tools", () => {
+  assert.equal(sseDataHasUsableOutput(': OPENROUTER PROCESSING'), false);
+  assert.equal(sseDataHasUsableOutput('data: {"choices":[{"delta":{"role":"assistant"}}]}'), false);
+  assert.equal(sseDataHasUsableOutput('data: {"choices":[],"usage":{"prompt_tokens":10}}'), false);
+  assert.equal(sseDataHasUsableOutput('data: {"choices":[{"delta":{"content":"h"}}]}'), true);
+  assert.equal(sseDataHasUsableOutput('data: {"choices":[{"delta":{"tool_calls":[{"function":{"name":"read_file"}}]}}]}'), true);
+  assert.equal(sseDataHasUsableOutput('data: {"type":"message_start","message":{"usage":{"input_tokens":10}}}'), false);
+  assert.equal(sseDataHasUsableOutput('data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"h"}}'), true);
+  assert.equal(sseDataHasUsableOutput('data: {"type":"content_block_start","content_block":{"type":"tool_use","name":"read_file"}}'), true);
 });
 
 /* ---------- prices and cache multipliers ---------- */

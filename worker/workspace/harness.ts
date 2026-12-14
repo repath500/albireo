@@ -7,12 +7,15 @@
 import { decideRoute, leadDiagnosisBudget, type SessionAffinity } from "../gateway";
 import { computeTelemetry, type CallTelemetry, type UpstreamUsage } from "../telemetry";
 import {
-  briefFromPrompt, buildLlmRequest, classifyCommandOutcome, compactContext, nextAffinity, normalizeBrief, planToolBatches,
+  briefFromPrompt, buildLlmRequest, classifyCommandOutcome, compactContext, contextChars, isContextLengthFailure, nextAffinity, normalizeBrief, planToolBatches,
+  truncateOldestTurns,
   EMPTY_VERIFICATION_STATE, renderBrief, renderReceipt, tailLines, updateVerificationState, verificationRoute,
   type AccumulatedToolCall, type ChatMessage, type DelegationBrief, type Dial, type Effort, type FusionRole, type HandoffReceipt,
   type LlmCallPlan, type LlmResult, type ReceiptStatus, type SpendGuard, type StreamDelta, type ToolDef, type Verification,
   type VerificationState,
 } from "./fusion";
+import { execWebTool } from "./chat";
+import type { SearchClient } from "./search";
 import { BASE_REF, diffStat, NO_SHELL_MESSAGE, sanitizePath, scopedSandbox, type ChangedFile, type SandboxRuntime } from "./sandbox";
 import {
   RunControl, SubagentManager, SUBAGENT_ROLES, type ControlCommand, type PairRef, type RoutingMode, type SubagentPolicy,
@@ -44,6 +47,23 @@ export const TOOL_DEFS: Record<string, ToolDef> = {
   edit_file: fn("edit_file", "Replace one exact, unique snippet of an existing file. Prefer this over write_file for small changes.", {
     path: S("Relative file path"), old_str: S("Exact text to replace; must occur exactly once"), new_str: S("Replacement text"),
   }, ["path", "old_str", "new_str"]),
+  multi_edit: fn("multi_edit", "Apply several exact-snippet edits (possibly across files) atomically: every old_str must occur exactly once against the evolving contents, or nothing is written. Use for a batch of related targeted changes.", {
+    edits: {
+      type: "array",
+      description: "Edits to apply in order; each is validated against the result of the previous edits",
+      items: {
+        type: "object",
+        properties: { path: S("Relative file path"), old_str: S("Exact text to replace; must occur exactly once"), new_str: S("Replacement text") },
+        required: ["path", "old_str", "new_str"],
+      },
+    },
+  }, ["edits"]),
+  web_search: fn("web_search", "Search the web. Use for current events, recent facts, prices, documentation, or anything you are unsure about. Returns titles, URLs and snippets.", {
+    query: S("A concise search query"), max_results: N("Number of results (1-8, default 5)"),
+  }, ["query"]),
+  web_fetch: fn("web_fetch", "Fetch a public web page and return its readable text (capped). Use to read a specific result or a URL the user gave.", {
+    url: S("Absolute http(s) URL"),
+  }, ["url"]),
   delete_file: fn("delete_file", "Delete a file.", { path: S("Relative file path") }, ["path"]),
   run_command: fn("run_command", "Run a shell command in the workspace VM. Returns exit code, stdout/stderr tails and duration.", {
     command: S("Shell command"), cwd: S("Optional relative working directory"), timeout_s: N("Timeout in seconds (default 120, max 600)"),
@@ -77,7 +97,8 @@ export const TOOL_DEFS: Record<string, ToolDef> = {
 
 const TOOL_ORDER = Object.keys(TOOL_DEFS);
 export const CORE_READ = ["list_files", "glob_files", "rg_search", "read_file", "git_status", "git_diff"];
-export const CORE_EDIT = ["write_file", "edit_file", "delete_file"];
+export const CORE_EDIT = ["write_file", "edit_file", "delete_file", "multi_edit"];
+export const WEB_TOOL_NAMES = ["web_search", "web_fetch"];
 export const CORE_RUN = ["run_command", "run_tests"];
 export const SUBAGENT_TOOLS = ["spawn_subagent", "wait_subagents", "message_subagent", "cancel_subagent"];
 
@@ -213,7 +234,9 @@ export interface PullRequestArgs {
 }
 
 export interface HarnessDeps {
-  llm: (plan: LlmCallPlan, onDelta: (d: StreamDelta) => void | Promise<void>) => Promise<LlmResult>;
+  llm: (plan: LlmCallPlan, onDelta: (d: StreamDelta) => void | Promise<void>, signal?: AbortSignal) => Promise<LlmResult>;
+  /** Web search/fetch backend for the coding Lead (web_search/web_fetch tools); null/undefined disables them. */
+  search?: SearchClient | null;
   sandbox: SandboxRuntime;
   emit: (ev: Record<string, unknown>) => void | Promise<void>;
   record: (m: RecordInput) => Promise<StoredMessage>;
@@ -330,6 +353,7 @@ export async function runHarness(o: HarnessOptions, d: HarnessDeps): Promise<Har
     ...(fusion ? ["delegate_to_sidekick"] : []),
     ...(subagentsOn ? SUBAGENT_TOOLS : []),
     ...(isTop ? ["create_pull_request"] : []),
+    ...(isTop && d.search ? WEB_TOOL_NAMES : []),
   ]);
   const sideTools = toolset([...allowed([...CORE_READ, ...CORE_EDIT, ...runTools]), "report_to_lead"]);
   const leadAgent: PromptProfile["agent"] = !o.agent ? "lead" : o.agent === "builder" ? (fusion ? "lead" : "builder") : o.agent;
@@ -541,24 +565,53 @@ export async function runHarness(o: HarnessOptions, d: HarnessDeps): Promise<Har
     let usedRole: FusionRole = active;
     let usedReason = reason;
     await emit({ type: "step", step, role: usedRole, model, reason: usedReason, effort: plan.effort, cacheBreakpoints: plan.cacheBreakpoints, affinity });
-    const onDelta = (dl: StreamDelta) => emit({ type: "delta", step, role: usedRole, model, kind: dl.kind, text: dl.text, ...(dl.name ? { name: dl.name } : {}) });
-    let res = await d.llm(plan, onDelta);
+    // Track streamed text so a mid-stream failure still persists the partial answer.
+    let turnText = "";
+    const onDelta = (dl: StreamDelta) => {
+      if (dl.kind === "text") turnText += dl.text;
+      return emit({ type: "delta", step, role: usedRole, model, kind: dl.kind, text: dl.text, ...(dl.name ? { name: dl.name } : {}) });
+    };
+    let res = await d.llm(plan, onDelta, d.control.signal);
     let meta = await account(res, usedRole, model, usedReason, plan.effort, plan.cacheBreakpoints);
 
+    // Context-length rejection: compact harder (stub old tool output, then drop oldest turns at a
+    // user boundary) and retry this turn once on the same model before any fallback.
+    if (!res.ok && isContextLengthFailure(res)) {
+      const before = contextChars(context);
+      const budget = o.compactBudgetChars ?? 600_000;
+      let shrunk = compactContext(context, { budgetChars: Math.max(30_000, Math.floor(budget * 0.35)), keepRecent: 8 }).messages;
+      if (contextChars(shrunk) >= before * 0.9) shrunk = truncateOldestTurns(shrunk, 8);
+      if (contextChars(shrunk) < before) {
+        context.splice(0, context.length, ...shrunk);
+        await emit({ type: "compacted", role: usedRole, count: before - contextChars(shrunk) });
+        plan = buildLlmRequest({ role: usedRole, model, requestedEffort: o.effort, system, tools, messages: context });
+        turnText = "";
+        res = await d.llm(plan, onDelta, d.control.signal);
+        meta = await account(res, usedRole, model, usedReason, plan.effort, plan.cacheBreakpoints);
+      }
+    }
+
     if (!res.ok && usedRole === "sidekick" && res.failure && res.failure !== "aborted" && o.pair.lead !== o.pair.sidekick) {
+      if (turnText.trim()) {
+        await d.record({ kind: "assistant", role: usedRole, model, reason: usedReason, content: turnText.trim(), meta: { ...meta, partial: true } }).catch(() => null);
+        turnText = "";
+      }
       usedRole = "lead";
       model = o.pair.lead;
       usedReason = `fallback:${res.failure}`;
       // The Lead takes this one turn on the Sidekick's context (same system prompt and tools).
       plan = buildLlmRequest({ role: "lead", model, requestedEffort: o.effort, system: sideSystem, tools: sideTools, messages: side });
       await emit({ type: "step", step, role: usedRole, model, reason: usedReason, effort: plan.effort, cacheBreakpoints: plan.cacheBreakpoints, affinity });
-      res = await d.llm(plan, onDelta);
+      res = await d.llm(plan, onDelta, d.control.signal);
       meta = await account(res, usedRole, model, usedReason, plan.effort, plan.cacheBreakpoints);
     }
 
     if (!res.ok) {
       if (res.failure === "aborted" || d.control.cancelled) status = "cancelled";
       else { status = "error"; error = res.error || "Model call failed."; }
+      if (turnText.trim()) {
+        await d.record({ kind: "assistant", role: usedRole, model, reason: usedReason, content: turnText.trim(), meta: { ...meta, partial: true } }).catch(() => null);
+      }
       break;
     }
     step++;
@@ -751,7 +804,11 @@ async function execTool(name: string, args: Record<string, unknown>, t: ToolCtx)
       case "write_file": {
         const p = sanitizePath(String(args.path || ""));
         if (!p) return fail("Error: invalid file path", "Write failed: invalid path");
-        const content = typeof args.content === "string" ? args.content : "";
+        // A missing/non-string content must never silently wipe the file: tell the model and write nothing.
+        if (typeof args.content !== "string") {
+          return fail(`Error: write_file requires a string "content" argument (got ${args.content === undefined ? "missing" : typeof args.content}); nothing was written. Pass the complete new file contents, or use edit_file for a targeted change.`, `Write failed: ${p} (missing content)`, { path: p });
+        }
+        const content = args.content;
         const w = await sb.writeFile(p, content);
         const diff = diffStat(w.before, content);
         return ok(`OK: wrote ${p} (+${diff.added} / -${diff.removed} lines)`, `${w.created ? "Created" : "Edited"} ${p}`, { path: p, diff }, { path: p, content, originalContent: w.created ? "" : w.before });
@@ -772,6 +829,68 @@ async function execTool(name: string, args: Record<string, unknown>, t: ToolCtx)
         const diff = diffStat(cur.content, next);
         return ok(`OK: edited ${p} (+${diff.added} / -${diff.removed} lines)`, `Edited ${p}`, { path: p, diff }, { path: p, content: next, originalContent: cur.content });
       }
+      case "multi_edit": {
+        const rawEdits = args.edits;
+        if (!Array.isArray(rawEdits) || !rawEdits.length) {
+          return fail('Error: multi_edit requires a non-empty "edits" array of {path, old_str, new_str}; nothing was written.', "Multi-edit failed: no edits");
+        }
+        // Phase 1: validate every edit against the evolving in-memory contents; write nothing on any error.
+        const overlay = new Map<string, string>();
+        const beforeByPath = new Map<string, string>();
+        const touched: string[] = [];
+        for (let idx = 0; idx < rawEdits.length; idx++) {
+          const e = (rawEdits[idx] && typeof rawEdits[idx] === "object" ? rawEdits[idx] : {}) as Record<string, unknown>;
+          const p = sanitizePath(String(e.path || ""));
+          if (!p) return fail(`Error: edits[${idx}] has an invalid path; nothing was written.`, `Multi-edit failed at edit ${idx + 1}`);
+          if (typeof e.old_str !== "string" || typeof e.new_str !== "string") {
+            return fail(`Error: edits[${idx}] (${p}) requires string old_str and new_str; nothing was written.`, `Multi-edit failed at edit ${idx + 1}`);
+          }
+          let cur = overlay.get(p);
+          if (cur === undefined) {
+            const existing = await sb.readFile(p);
+            if (!existing) return fail(`Error: edits[${idx}]: file not found: ${p}; nothing was written.`, `Multi-edit failed at edit ${idx + 1}`, { path: p });
+            cur = existing.content;
+            beforeByPath.set(p, cur);
+          }
+          const count = e.old_str ? cur.split(e.old_str).length - 1 : 0;
+          if (count !== 1) {
+            return fail(
+              count === 0
+                ? `Error: edits[${idx}] (${p}): old_str not found. Read the file and copy the text exactly; nothing was written.`
+                : `Error: edits[${idx}] (${p}): old_str occurs ${count} times; include more context so it is unique; nothing was written.`,
+              `Multi-edit failed at edit ${idx + 1}`, { path: p },
+            );
+          }
+          overlay.set(p, cur.replace(e.old_str, () => e.new_str as string));
+          if (!touched.includes(p)) touched.push(p);
+        }
+        // Phase 2: all edits validated — write each touched file once.
+        let added = 0;
+        let removed = 0;
+        let firstFile: ChangedFile | null = null;
+        for (const p of touched) {
+          const next = overlay.get(p)!;
+          const before = beforeByPath.get(p) ?? "";
+          await sb.writeFile(p, next);
+          const diff = diffStat(before, next);
+          added += diff.added;
+          removed += diff.removed;
+          if (!firstFile) firstFile = { path: p, content: next, originalContent: before };
+        }
+        return ok(
+          `OK: applied ${rawEdits.length} edits across ${touched.length} file(s) (+${added} / -${removed} lines): ${touched.join(", ")}`,
+          `Multi-edited ${plural(touched.length, "file")}`,
+          { paths: touched, edits: rawEdits.length, diff: { added, removed } },
+          firstFile,
+        );
+      }
+      case "web_search":
+      case "web_fetch": {
+        if (!t.d.search) return fail("Error: web access is not available in this session.", `${name === "web_search" ? "Search" : "Fetch"} unavailable`);
+        const call: AccumulatedToolCall = { id: `web_${name}`, type: "function", function: { name, arguments: JSON.stringify(args) } };
+        const out = await execWebTool(t.d.search, call);
+        return out.ok ? ok(out.output, out.summary, { ...out.meta }) : fail(out.output, out.summary, { ...out.meta });
+      }
       case "delete_file": {
         const p = sanitizePath(String(args.path || ""));
         if (!p) return fail("Error: invalid path", "Delete: invalid path");
@@ -790,7 +909,7 @@ async function execTool(name: string, args: Record<string, unknown>, t: ToolCtx)
         if (!command) return fail("Error: command is required", "Run: empty command");
         const timeoutMs = Math.min(600, Math.max(1, Number(args.timeout_s) || (name === "run_tests" ? 300 : 120))) * 1000;
         await t.emit({ type: "terminal", phase: "start", command, role: t.active });
-        const r = await sb.exec(command, { timeoutMs, cwd: typeof args.cwd === "string" ? args.cwd : undefined });
+        const r = await sb.exec(command, { timeoutMs, cwd: typeof args.cwd === "string" ? args.cwd : undefined, signal: t.d.control.signal });
         const stdoutTail = tailLines(r.stdout, 80, 8000);
         const stderrTail = tailLines(r.stderr, 40, 4000);
         const meta: Record<string, unknown> = { command, exitCode: r.exitCode, durationMs: r.durationMs, timedOut: r.timedOut, stdoutTail, stderrTail };

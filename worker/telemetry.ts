@@ -126,6 +126,84 @@ export function absorbSseLine(u: UpstreamUsage, line: string) {
   } catch { /* partial or non-JSON event */ }
 }
 
+
+/**
+ * True when one SSE `data:` line carries the first user-usable output: non-empty text or
+ * tool-call content in either the OpenAI or Anthropic wire format. Role-only chunks, keep-alive
+ * comments, usage-only chunks and reasoning deltas deliberately do not count.
+ */
+export function sseDataHasUsableOutput(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith("data:")) return false;
+  const data = trimmed.slice(5).trim();
+  if (!data || data === "[DONE]") return false;
+  let j: Record<string, unknown>;
+  try {
+    j = JSON.parse(data) as Record<string, unknown>;
+  } catch {
+    return false;
+  }
+
+  const usefulText = (v: unknown): boolean => {
+    if (typeof v === "string") return v.length > 0;
+    if (Array.isArray(v)) {
+      return v.some((part) => {
+        if (!part || typeof part !== "object") return false;
+        const p = part as Record<string, unknown>;
+        return (typeof p.text === "string" && p.text.length > 0) || p.type === "tool_use" || p.type === "server_tool_use";
+      });
+    }
+    return false;
+  };
+  const usefulTools = (v: unknown): boolean => {
+    if (!Array.isArray(v)) return false;
+    return v.some((tc) => {
+      if (!tc || typeof tc !== "object") return false;
+      const t = tc as Record<string, unknown>;
+      const fn = t.function as Record<string, unknown> | undefined;
+      return Boolean(
+        (typeof t.name === "string" && t.name) ||
+          (fn && ((typeof fn.name === "string" && fn.name) || (typeof fn.arguments === "string" && fn.arguments))),
+      );
+    });
+  };
+
+  // OpenAI chat completions chunks.
+  const choices = Array.isArray(j.choices) ? (j.choices as Record<string, unknown>[]) : [];
+  for (const choice of choices) {
+    const delta = (choice?.delta || choice?.message) as Record<string, unknown> | undefined;
+    if (!delta || typeof delta !== "object") continue;
+    if (usefulText(delta.content) || usefulTools(delta.tool_calls)) return true;
+  }
+
+  // Anthropic messages stream events.
+  if (j.type === "content_block_start") {
+    const block = j.content_block as Record<string, unknown> | undefined;
+    if (block && (block.type === "tool_use" || block.type === "server_tool_use" || usefulText(block.text))) return true;
+  }
+  if (j.type === "content_block_delta") {
+    const delta = j.delta as Record<string, unknown> | undefined;
+    if (!delta) return false;
+    if (delta.type === "text_delta" && typeof delta.text === "string" && delta.text.length > 0) return true;
+    if (delta.type === "input_json_delta" && typeof delta.partial_json === "string" && delta.partial_json.length > 0) return true;
+  }
+  return false;
+}
+
+/** True when an SSE line represents an upstream error object rather than model output. */
+export function sseDataIsError(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.startsWith("data:")) return false;
+  const data = trimmed.slice(5).trim();
+  if (!data || data === "[DONE]") return false;
+  try {
+    const j = JSON.parse(data) as Record<string, unknown>;
+    return Boolean(j && typeof j === "object" && j.error);
+  } catch {
+    return false;
+  }
+}
+
 export function usageFromSse(body: string): UpstreamUsage {
   const u = emptyUsage();
   for (const line of body.split("\n")) absorbSseLine(u, line.trim());

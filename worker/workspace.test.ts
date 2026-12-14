@@ -7,17 +7,21 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { sidekickPolicy } from "./catalog";
 import { decideRoute } from "./gateway";
-import { handleWorkspace, trimOldToolOutput } from "./workspace";
+import { handleWorkspace, importGitHubRepoDetailed, isLockfilePath, trimOldToolOutput } from "./workspace";
+import { PAID_PLANS, PLAN_ALLOWANCE_USD, planAllowanceUsd } from "./plans";
 import {
-  buildLlmRequest, callLlm, ChatStreamAccumulator, classifyCommandOutcome, compactContext, COMPACT_STUB, effectiveEffort, EMPTY_VERIFICATION_STATE, nextAffinity,
-  normalizeBrief, planToolBatches, renderReceipt, rollingBreakpointIndexes, SpendGuard, updateVerificationState, verificationRoute,
+  buildReplayHistory, capReplayHistory, loadTask, prepareRun, summarizeOlderHistory, workspaceSummary,
+} from "./workspace/runtime";
+import {
+  buildLlmRequest, callLlm, ChatStreamAccumulator, classifyCommandOutcome, compactContext, COMPACT_STUB, effectiveEffort, EMPTY_VERIFICATION_STATE, isContextLengthFailure, isRetryableLlmFailure, nextAffinity,
+  normalizeBrief, planToolBatches, renderReceipt, rollingBreakpointIndexes, SpendGuard, truncateOldestTurns, updateVerificationState, verificationRoute,
   type ChatMessage, type LlmCallPlan, type LlmResult, type StreamDelta,
 } from "./workspace/fusion";
 import { createPullRequestHostSide } from "./workspace/github";
-import { applyControl, createSession, runHarness, systemPrompt, toolset, TOOL_DEFS, type HarnessDeps, type HarnessOptions, type StoredMessage } from "./workspace/harness";
+import { applyControl, CORE_EDIT, createSession, runHarness, systemPrompt, toolset, TOOL_DEFS, type HarnessDeps, type HarnessOptions, type StoredMessage } from "./workspace/harness";
 import {
   connectEnvelope, DaytonaSandbox, E2BSandbox, ensureRuntimeWithFallback, globToRegExp, httpOrbitTransport, memoryFileStore, NO_SHELL_MESSAGE,
-  OrbitSandbox, parseConnectFrames, resolveRuntimeKind, ShellSandbox, unifiedDiff, VirtualSandbox, type ExecResult, type SandboxRuntime,
+  OrbitSandbox, parseConnectFrames, resolveRuntimeKind, ShellSandbox, unifiedDiff, VirtualSandbox, type ExecOptions, type ExecResult, type SandboxRuntime,
 } from "./workspace/sandbox";
 import { memoryEventLog, WorkspaceSessionCore } from "./workspace/session";
 import { roleRouting, RunControl, SubagentManager } from "./workspace/subagents";
@@ -973,10 +977,11 @@ test("WorkspaceSessionCore: durable run with replay/reattach, single-run lock, a
   const core = new WorkspaceSessionCore({} as never, memoryEventLog(), { waitUntil: () => {} }, async (_env, p) => {
     await p.emit({ type: "run", runId: "r1" });
     p.onSession?.({ apply: async (c: unknown) => { applied.push(c); return true; } } as never, "r1");
-    await p.emit({ type: "delta", text: "Hel" });
+    await p.emit({ type: "delta", kind: "reasoning", text: "thinking…" });
+    await p.emit({ type: "delta", kind: "text", text: "Hel" });
     await new Promise<void>((r) => { release = r; });
-    await p.emit({ type: "delta", text: "lo" });
-    return { error: null, result: null, payload: { status: "completed" } };
+    await p.emit({ type: "delta", kind: "text", text: "lo" });
+    return { error: null, result: null, payload: { status: "completed", files: [{ path: "a.ts", content: "x".repeat(100) }], messages: [{ kind: "assistant", content: "Hello" }] } };
   });
   const start = await core.fetch(new Request("https://s/start", { method: "POST", body: JSON.stringify({ taskId: "t", userId: "u", prompt: "hi" }) }));
   await new Promise((r) => setTimeout(r, 5));
@@ -990,11 +995,25 @@ test("WorkspaceSessionCore: durable run with replay/reattach, single-run lock, a
   const reattach = core.fetch(new Request("https://s/events?after=1"));
   release();
   const live = await readNdjson(await start);
-  assert.deepEqual(live.filter((e) => e.type !== "attached").map((e) => e.type), ["run", "delta", "delta", "done"]);
+  // Streaming deltas coalesce (~50ms) and reasoning goes to live subscribers only (never the log):
+  // the exact delta count may vary with timer luck, the joined text and done tail must not.
+  const liveTypes = live.filter((e) => e.type !== "attached").map((e) => e.type);
+  assert.equal(liveTypes[0], "run");
+  assert.equal(liveTypes[liveTypes.length - 1], "done");
+  assert.equal(live.filter((e) => e.type === "delta" && e.kind !== "reasoning").map((e) => e.text).join(""), "Hello");
+  assert.ok(live.some((e) => e.kind === "reasoning"), "reasoning delta reached live subscribers");
+  const doneEv = live.find((e) => e.type === "done")!;
+  assert.deepEqual(doneEv.changedPaths, ["a.ts"], "slim done replaces file contents with changed paths");
+  assert.equal(doneEv.files, undefined);
+  assert.equal(doneEv.messages, undefined);
+  assert.equal(doneEv.messageCount, 1);
+  assert.equal(doneEv.taskId, "t", "events are tagged with their task id");
   const re = await readNdjson(await reattach);
-  assert.equal(re[0].seq, 2, "replay starts after the requested seq");
   assert.ok(re.some((e) => e.type === "done"));
+  assert.equal(re.filter((e) => e.type === "delta" && e.kind !== "reasoning").map((e) => e.text).join(""), "Hello", "reattached tab receives the coalesced stream");
+  assert.ok(re.filter((e) => typeof e.seq === "number").every((e, i, xs) => i === 0 || (e.seq as number) > (xs[i - 1].seq as number)), "replayed seqs are strictly increasing");
   const after = await readNdjson(await core.fetch(new Request("https://s/events?after=0")));
+  assert.ok(!after.some((e) => e.kind === "reasoning"), "reasoning deltas are not persisted to the replay log");
   assert.equal(after[after.length - 1].type, "attached");
   assert.equal(after[after.length - 1].live, false);
   const idle = (await (await core.fetch(new Request("https://s/control", { method: "POST", body: JSON.stringify({ action: "pause" }) }))).json()) as { live: boolean };
@@ -1398,18 +1417,21 @@ test("routes: a chat session creates zero files and no runtime, runs with auto w
   try {
     const run = await call(env, "POST", `/api/workspace/tasks/${id}/run`, { prompt: "What's new in Cloudflare Workers this week?" }, { accept: "application/x-ndjson" });
     const events = await readNdjson(run);
-    const done = events.find((e) => e.type === "done")! as Record<string, unknown> & { messages: Array<{ kind: string; content: string; metaJson: string }>; runtime: { kind: string }; stats: { turns: number } };
+    const done = events.find((e) => e.type === "done")! as Record<string, unknown> & { runtime: { kind: string }; stats: { turns: number } };
     assert.equal(done.ok, true, JSON.stringify(done).slice(0, 300));
     assert.equal(done.runtime.kind, "none");
+    assert.equal(done.messages, undefined, "slim done carries no transcript (client refetches)");
+    assert.equal(typeof done.messageCount, "number");
     assert.ok(events.some((e) => e.type === "runtime"));
     assert.ok(!hosts.some((h) => /e2b|daytona/.test(h)), "no VM provisioned");
     assert.equal(bodies.length, 3, "turn 1 + OpenRouter built-in web search + turn 2");
     assert.deepEqual(bodies[1].plugins, [{ id: "web", max_results: 5 }], "web_search uses OpenRouter built-in web plugin via Fusion");
     assert.deepEqual((bodies[0].tools as ToolDef[]).map((t) => t.function.name), ["web_search", "web_fetch"]);
-    const last = done.messages[done.messages.length - 1];
+    const full = (await (await call(env, "GET", `/api/workspace/tasks/${id}`)).json()) as { messages: Array<{ kind: string; content: string; metaJson: string }>; stats: { turns: number } };
+    const last = full.messages[full.messages.length - 1];
     assert.equal(last.kind, "assistant");
     assert.equal(JSON.parse(last.metaJson).sources[0].domain, "blog.cloudflare.com");
-    assert.equal(done.stats.turns, 2);
+    assert.equal(full.stats.turns, 2);
     const usageRows = await env.DB.prepare(`SELECT reason FROM usage_log WHERE userId = 'u1'`).all();
     assert.ok((usageRows.results as Array<{ reason: string }>).every((r) => r.reason.startsWith("workspace:chat:")));
 
@@ -1445,13 +1467,304 @@ test("Mira default for free users + OpenRouter built-in web plugin directly on F
   try {
     const run = await call(env, "POST", `/api/workspace/tasks/${id}/run`, { prompt: "Latest TypeScript release?" }, { accept: "application/x-ndjson" });
     const events = await readNdjson(run);
-    const done = events.find((e) => e.type === "done")! as Record<string, unknown> & { messages: Array<{ kind: string; metaJson: string }> };
+    const done = events.find((e) => e.type === "done")! as Record<string, unknown>;
     assert.equal(done.ok, true);
+    assert.equal(done.messages, undefined, "slim done carries no transcript (client refetches)");
     assert.equal(bodies.length, 1, "single grounded Fusion turn with OpenRouter web plugin");
     assert.deepEqual(bodies[0].plugins, [{ id: "web", max_results: 5 }]);
-    const last = done.messages[done.messages.length - 1];
+    const full = (await (await call(env, "GET", `/api/workspace/tasks/${id}`)).json()) as { messages: Array<{ kind: string; metaJson: string }> };
+    const last = full.messages[full.messages.length - 1];
     assert.equal(JSON.parse(last.metaJson).sources[0].domain, "devblogs.microsoft.com");
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+/* ====================================================================================
+ * 10. Wave-1 hardening: plans/allowance, write guards, import filter, resilience, TTFT, signals
+ * ==================================================================================== */
+
+test("plans: power is paid with a $600 allowance; unknown plans fall back to free, never uncapped", async () => {
+  assert.ok(PAID_PLANS.has("power"));
+  assert.deepEqual([PLAN_ALLOWANCE_USD.pro, PLAN_ALLOWANCE_USD.ultra, PLAN_ALLOWANCE_USD.power], [100, 275, 600]);
+  assert.equal(planAllowanceUsd("power"), 600);
+  assert.equal(planAllowanceUsd("mystery-plan"), 2, "unknown plans get the free allowance");
+  assert.equal(planAllowanceUsd(null), 2);
+  const env = await wsEnv();
+  await env.DB.prepare(`UPDATE user_plan SET plan = 'power' WHERE userId = 'u1'`).run();
+  const created = (await (await call(env, "POST", "/api/workspace/tasks", { template: "blank" })).json()) as { task: { id: string } };
+  const task = (await loadTask(env as never, created.task.id, "u1"))!;
+  const prep = await prepareRun(env as never, task, { pair: "albireo/vega" });
+  assert.ok(prep.ok);
+  assert.equal(prep.allowanceUsd, 600, "power plan USD allowance (no EUR conversion)");
+  await env.DB.prepare(`UPDATE user_plan SET plan = 'mystery-plan' WHERE userId = 'u1'`).run();
+  const prep2 = await prepareRun(env as never, task, { pair: "albireo/mira" });
+  assert.ok(prep2.ok);
+  assert.equal(prep2.allowanceUsd, 2, "unknown plan on the platform key is capped at the free allowance");
+});
+
+test("write_file without string content is rejected (no wipe); multi_edit validates atomically, then applies in order", async () => {
+  const sb = vsb({ "a.txt": "original\n" });
+  const llm = scriptedLlm([
+    () => ({ toolCalls: [tc("write_file", { path: "a.txt" })] }),
+    (p) => {
+      assert.match(JSON.stringify(p.body.messages), /requires a string/, "the model sees why the write was rejected");
+      return { toolCalls: [tc("multi_edit", { edits: [
+        { path: "a.txt", old_str: "original", new_str: "changed" },
+        { path: "a.txt", old_str: "changed", new_str: "final" },
+      ] })] };
+    },
+    () => ({ text: "done" }),
+  ]);
+  const { deps, records } = mkDeps({ llm: llm.fn, sandbox: sb });
+  const r = await runHarness(opts({ prompt: "edit a" }), deps);
+  assert.equal(r.status, "completed");
+  assert.equal((await sb.readFile("a.txt"))?.content, "final\n", "multi_edit applied both edits against evolving contents");
+  const toolRecords = records.filter((m) => m.kind === "tool").map((m) => JSON.parse(m.metaJson || "{}"));
+  assert.equal(toolRecords[0].ok, false, "content-less write_file failed");
+  assert.equal(toolRecords[1].ok, true, "multi_edit succeeded");
+  assert.ok(CORE_EDIT.includes("multi_edit") && TOOL_DEFS.multi_edit);
+
+  // Atomicity: one bad edit writes nothing, not even the valid ones.
+  const sb2 = vsb({ "a.txt": "one\n", "b.txt": "two\n" });
+  const llm2 = scriptedLlm([
+    () => ({ toolCalls: [tc("multi_edit", { edits: [
+      { path: "a.txt", old_str: "one", new_str: "1" },
+      { path: "b.txt", old_str: "missing", new_str: "x" },
+    ] })] }),
+    () => ({ text: "noted" }),
+  ]);
+  const d2 = mkDeps({ llm: llm2.fn, sandbox: sb2 });
+  await runHarness(opts({ prompt: "edit both" }), d2.deps);
+  assert.equal((await sb2.readFile("a.txt"))?.content, "one\n", "failed multi_edit wrote nothing");
+  assert.equal((await sb2.readFile("b.txt"))?.content, "two\n");
+});
+
+test("GitHub import excludes only real lockfiles (by basename) and reports imported X of Y", async () => {
+  assert.equal(isLockfilePath("src/block.ts"), false);
+  assert.equal(isLockfilePath("src/unlock.css"), false);
+  assert.equal(isLockfilePath("src/lockdown.ts"), false);
+  assert.equal(isLockfilePath("package-lock.json"), true);
+  assert.equal(isLockfilePath("sub/dir/Cargo.lock"), true);
+  assert.equal(isLockfilePath("go.sum"), true);
+  assert.equal(isLockfilePath("yarn.lock"), true);
+  const realFetch = globalThis.fetch;
+  const many = Array.from({ length: 85 }, (_, i) => ({ path: `src/f${i}.ts`, type: "blob", size: 10 }));
+  const tree = [
+    { path: "src/block.ts", type: "blob", size: 10 },
+    { path: "src/unlock.css", type: "blob", size: 10 },
+    { path: "package-lock.json", type: "blob", size: 10 },
+    { path: "src/lockdown.ts", type: "blob", size: 10 },
+    { path: "node_modules/pkg/index.ts", type: "blob", size: 10 },
+    ...many,
+  ];
+  globalThis.fetch = (async (url: string | URL | Request) => {
+    const u = String(url);
+    if (u.endsWith("/repos/acme/app")) return Response.json({ default_branch: "main" });
+    if (u.includes("/git/trees/")) return Response.json({ tree });
+    if (u.includes("/contents/")) return new Response(`content of ${u.split("/contents/")[1].split("?")[0]}`);
+    return new Response("nope", { status: 404 });
+  }) as typeof fetch;
+  try {
+    const { files, total } = await importGitHubRepoDetailed("acme/app", null);
+    assert.equal(total, 88, "eligible blobs before the 80-file cap (lockfile + node_modules excluded)");
+    assert.equal(files.length, 80, "cap applies, and the shortfall is reportable as imported X of Y");
+    assert.ok(files.some((f) => f.path === "src/block.ts"), "paths containing 'lock' as a substring are imported");
+    assert.ok(files.some((f) => f.path === "src/lockdown.ts"));
+    assert.ok(!files.some((f) => f.path === "package-lock.json"), "real lockfiles are excluded");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("callLlm retries pre-token 429/5xx failures; a failure after deltas streamed is not retried", async () => {
+  const plan = buildLlmRequest({ role: "sidekick", model: "qwen/qwen4-35b-a3b", requestedEffort: "low", system: "S", tools: [], messages: [{ role: "user", content: "x" }] });
+  let calls = 0;
+  const res = await callLlm(async () => {
+    calls++;
+    if (calls < 3) return new Response('{"error":{"message":"overloaded"}}', { status: 503 });
+    return sseResponse(['data: {"choices":[{"delta":{"content":"Hi"}}]}\n', 'data: {"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":2}}\n']);
+  }, "k", plan, () => {}, { retryBaseMs: 1 });
+  assert.equal(res.ok, true);
+  assert.equal(calls, 3, "two transient failures then success");
+
+  let calls2 = 0;
+  const res2 = await callLlm(async () => {
+    calls2++;
+    return sseResponse(['data: {"choices":[{"delta":{"content":"par"}}]}\n', 'data: {"error":{"message":"boom"}}\n']);
+  }, "k", plan, () => {}, { retryBaseMs: 1 });
+  assert.equal(res2.ok, false);
+  assert.equal(calls2, 1, "no retry once tokens have streamed");
+  assert.equal(res2.text, "par", "partial text is preserved");
+
+  assert.equal(isRetryableLlmFailure({ ok: false, status: 429, failure: "upstream_429", error: "slow down" }), true);
+  assert.equal(isRetryableLlmFailure({ ok: false, status: 402, failure: null, error: "no credits" }), false);
+  assert.equal(isContextLengthFailure({ status: 400, error: "This model's maximum context length is 128000 tokens" }), true);
+  assert.equal(isContextLengthFailure({ status: 400, error: "bad request" }), false);
+  const msgs: ChatMessage[] = [
+    { role: "user", content: "u0" }, { role: "assistant", content: "a0", tool_calls: [{ id: "c1" }] }, { role: "tool", tool_call_id: "c1", content: "t0" },
+    { role: "user", content: "u1" }, { role: "assistant", content: "a1" }, { role: "user", content: "u2" },
+  ];
+  assert.deepEqual(truncateOldestTurns(msgs, 3).map((m) => m.role), ["user", "assistant", "user"], "cuts at a user boundary, keeping tool pairing intact");
+});
+
+test("harness compacts and retries once on context-length; partial streamed text persists on mid-stream failure", async () => {
+  const hist: ChatMessage[] = Array.from({ length: 10 }, (_, i) =>
+    i % 2 ? { role: "assistant", content: `old answer ${i} ${"x".repeat(300)}` } : { role: "user", content: `old question ${i} ${"x".repeat(300)}` });
+  const plans: LlmCallPlan[] = [];
+  let n = 0;
+  const llm: HarnessDeps["llm"] = async (plan, onDelta) => {
+    plans.push(plan);
+    n++;
+    if (n === 1) return llmOk({ ok: false, status: 400, failure: "upstream_400", error: "maximum context length exceeded" });
+    await onDelta({ kind: "text", text: "recovered" });
+    return llmOk({ text: "recovered" });
+  };
+  const { deps, records } = mkDeps({ llm, sandbox: vsb({ "README.md": "x" }) });
+  const r = await runHarness(opts({ start: "lead", history: hist, compactBudgetChars: 4_000 }), deps);
+  assert.equal(r.status, "completed");
+  assert.equal(plans.length, 2, "one compact-and-retry");
+  assert.ok(JSON.stringify(plans[1].body).length < JSON.stringify(plans[0].body).length, "retry sent a smaller context");
+  assert.ok(records.some((m) => m.kind === "assistant" && m.content === "recovered"));
+
+  const single = { id: "albireo/free", lead: "m/one", sidekick: "m/one" };
+  const llm2: HarnessDeps["llm"] = async (_plan, onDelta) => {
+    await onDelta({ kind: "text", text: "half an answer" });
+    return llmOk({ ok: false, status: 503, failure: "upstream_503", error: "boom" });
+  };
+  const d2 = mkDeps({ llm: llm2, sandbox: vsb({ "README.md": "x" }) });
+  const r2 = await runHarness(opts({ start: "lead", pair: single }), d2.deps);
+  assert.equal(r2.status, "error");
+  const partial = d2.records.find((m) => m.kind === "assistant" && m.content === "half an answer");
+  assert.ok(partial, "partial streamed text was persisted");
+  assert.equal(JSON.parse(partial.metaJson || "{}").partial, true);
+});
+
+test("RunControl.cancel aborts the signal passed to LLM calls and VM exec (immediate Stop)", async () => {
+  const control = new RunControl();
+  let execSignal: AbortSignal | undefined;
+  class SigVm extends FakeVm {
+    async exec(_cmd: string, o: ExecOptions = {}): Promise<ExecResult> {
+      execSignal = o.signal;
+      return { exitCode: 0, stdout: "ok", stderr: "", durationMs: 1, timedOut: false };
+    }
+  }
+  const sb = new SigVm({ "a.txt": "hi" }, () => ({}));
+  const llm: HarnessDeps["llm"] = async (_plan, _onDelta, signal) => {
+    assert.equal(signal, control.signal, "llm receives the RunControl signal");
+    control.cancel();
+    return llmOk({ toolCalls: [tc("run_command", { command: "make coffee" })] });
+  };
+  const { deps } = mkDeps({ llm, sandbox: sb, control });
+  const r = await runHarness(opts({ start: "lead", prompt: "run it" }), deps);
+  assert.equal(r.status, "cancelled");
+  assert.equal(execSignal, control.signal);
+  assert.equal(execSignal?.aborted, true, "exec observes the abort immediately");
+});
+
+test("long-session replay is capped with a rolling summary; workspace summary carries project excerpts", async () => {
+  const many: ChatMessage[] = Array.from({ length: 40 }, (_, i) => ({ role: i % 2 ? "assistant" : "user", content: `turn ${i}` }));
+  const { older, recent } = capReplayHistory(many);
+  assert.deepEqual([older.length, recent.length], [24, 16]);
+  assert.deepEqual(capReplayHistory(many.slice(0, 4)).older, []);
+  const okFetch = async () => new Response(JSON.stringify({
+    choices: [{ message: { content: "User asked about retries; changed src/retry.ts; tests pass." }, finish_reason: "stop" }],
+    usage: { prompt_tokens: 10, completion_tokens: 5 },
+  }), { headers: { "content-type": "application/json" } });
+  const summary = await summarizeOlderHistory(okFetch as never, "k", "sidekick/model", older);
+  assert.match(summary || "", /retries/);
+  const built = await buildReplayHistory(okFetch as never, "k", "sidekick/model", many);
+  assert.equal(built.length, 17);
+  assert.match(String(built[0].content), /Summary of earlier conversation/);
+  const built2 = await buildReplayHistory(async () => new Response('{"error":{"message":"down"}}', { status: 500 }) as never, "k", "m", many);
+  assert.equal(built2.length, 16, "summary failure truncates to recent turns");
+
+  const sb = vsb({
+    "AGENTS.md": "# Rules\nAlways run the tests first.",
+    "README.md": "# Demo\nBuild it with make.",
+    "package.json": '{"name":"demo","scripts":{"test":"vitest"}}',
+    "src/index.ts": "export {};",
+  });
+  const s = await workspaceSummary(sb, { repo: null } as never);
+  assert.match(s, /Always run the tests first/);
+  assert.match(s, /# Demo/);
+  assert.match(s, /"name":"demo"/);
+});
+
+test("ShellSandbox quotes cwd and retries a failed boot instead of caching the failure", async () => {
+  const tmp = mkdtempSync(join(tmpdir(), "alb-cwd-"));
+  try {
+    const sb = new LocalShellSandbox(tmp);
+    sb.setSeed({ files: [] });
+    await sb.exec("pwd", { cwd: "my dir" });
+    assert.ok(sb.commands.some((c) => c.includes("'my dir'")), `cwd segment single-quoted: ${sb.commands.join(" | ").slice(0, 300)}`);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  const tmp2 = mkdtempSync(join(tmpdir(), "alb-boot-"));
+  try {
+    class FlakyBoot extends LocalShellSandbox {
+      failBoot = true;
+      bootAttempts = 0;
+      override async rawExec(command: string, timeoutMs: number): Promise<ExecResult> {
+        if (command.includes("ALB_READY")) this.bootAttempts++;
+        if (this.failBoot && command.includes("ALB_READY")) {
+          this.failBoot = false;
+          throw new Error("boot exploded");
+        }
+        return super.rawExec(command, timeoutMs);
+      }
+    }
+    const sb2 = new FlakyBoot(tmp2);
+    sb2.setSeed({ files: [] });
+    await assert.rejects(() => sb2.exec("true"), /boot exploded/);
+    const ok = await sb2.exec("true");
+    assert.equal(ok.exitCode, 0, "second exec retries the boot rather than re-throwing the cached failure");
+    assert.ok(sb2.bootAttempts >= 2, `boot was re-attempted (attempts=${sb2.bootAttempts})`);
+  } finally {
+    rmSync(tmp2, { recursive: true, force: true });
+  }
+});
+
+test("E2B re-ensures (resume/connect) and retries once when envd answers 502 mid-run", async () => {
+  let connects = 0;
+  let starts = 0;
+  const okFrames = () => {
+    const frames = [connectEnvelope({ event: { end: { exitCode: 0, exited: true } } }), connectEnvelope({}, 2)];
+    const all = new Uint8Array(frames.reduce((n, f) => n + f.length, 0));
+    let o = 0;
+    for (const f of frames) { all.set(f, o); o += f.length; }
+    return new Response(all, { headers: { "content-type": "application/connect+json" } });
+  };
+  const fakeFetch = async (url: string) => {
+    if (url.includes("/connect") || url.includes("/resume")) { connects++; return Response.json({ sandboxID: "sbx9", envdAccessToken: "tok", domain: "e2b.app" }); }
+    if (url.endsWith("/process.Process/Start")) {
+      starts++;
+      if (starts === 1) return new Response("bad gateway", { status: 502 });
+      return okFrames();
+    }
+    return new Response("nope", { status: 404 });
+  };
+  const sb = new E2BSandbox("k", { sandboxId: "sbx9", fetch: fakeFetch as never });
+  const r = await sb.exec("echo ok");
+  assert.equal(r.exitCode, 0);
+  assert.ok(connects >= 2, `re-ensured after 502 (connects=${connects})`);
+  assert.ok(starts >= 3, `boot + command starts retried (starts=${starts})`);
+});
+
+test("coding Lead gets web_search/web_fetch when a search client is wired into the session", async () => {
+  assert.ok(TOOL_DEFS.web_search && TOOL_DEFS.web_fetch);
+  const { client, queries } = fakeSearch();
+  const llm = scriptedLlm([
+    (p) => { assert.equal(p.role, "lead"); assert.ok((p.body.tools as ToolDef[]).some((t) => t.function.name === "web_search")); return { toolCalls: [tc("web_search", { query: "albireo pricing" })] }; },
+    () => ({ text: "Priced." }),
+  ]);
+  const { deps, records } = mkDeps({ llm: llm.fn, sandbox: vsb({ "README.md": "x" }), search: client });
+  const r = await runHarness(opts({ start: "lead", prompt: "what does albireo cost now?" }), deps);
+  assert.equal(r.status, "completed");
+  assert.deepEqual(queries, ["albireo pricing"]);
+  const tool = records.find((m) => m.kind === "tool")!;
+  const meta = JSON.parse(tool.metaJson || "{}");
+  assert.equal(meta.tool, "web_search");
+  assert.ok(Array.isArray(meta.sources) && meta.sources.length > 0, "sources recorded for the client search group");
 });

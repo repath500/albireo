@@ -2,11 +2,13 @@
 import { betterAuth } from "better-auth";
 import { checkSkyGuardrails, DIALS, EFFORTS, SKY_CATALOG, SKY_MODELS, SOURCES } from "./catalog";
 import { handleGateway, invalidateAuthCacheForUser, runAccountTest } from "./gateway";
-import { isAdmin, opsTelemetry, usageCalls, usageSummary } from "./usage-api";
+import { isAdmin, meAccountQueries, opsTelemetry, usageCalls, usageSummary } from "./usage-api";
+import { withStaticAssetCache } from "./platform-static";
 import { handleOrbitApi, type OrbitEnv } from "./orbit/routes";
 export { OrbitTunnel } from "./orbit/tunnel-do";
 export { WorkspaceSession } from "./workspace/session-do";
 import { handleWorkspace } from "./workspace";
+import { ALL_PLANS } from "./plans";
 
 interface Env extends OrbitEnv {
   ASSETS: Fetcher;
@@ -23,7 +25,6 @@ interface Env extends OrbitEnv {
   BRAVE_API_KEY?: string; // optional Chat Mode web search (Brave)
 }
 
-const PLANS = new Set(["starter", "pro", "ultra", "power", "credits", "orbit", "orbit-go", "orbit-max"]);
 const PROVIDERS = new Set(["openrouter", "github", "e2b", "daytona", "vm_url", "exa"]);
 
 function makeAuth(env: Env) {
@@ -97,7 +98,7 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     const email = String(body.email || "").trim().toLowerCase();
     const plan = String(body.plan || "");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return json({ error: "email" }, 400);
-    if (!PLANS.has(plan)) return json({ error: "plan" }, 400);
+    if (!ALL_PLANS.has(plan)) return json({ error: "plan" }, 400);
     const session = await auth.api.getSession({ headers: req.headers });
     await env.DB.prepare(
       `INSERT OR IGNORE INTO waitlist (id, email, plan, userId, createdAt) VALUES (?, ?, ?, ?, ?)`,
@@ -115,32 +116,12 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
   }
 
   if (path === "/api/me" && req.method === "GET") {
-    const keys = await env.DB.prepare(
-      `SELECT id, name, prefix, createdAt, lastUsedAt FROM api_key WHERE userId = ? AND revokedAt IS NULL ORDER BY createdAt DESC`,
-    ).bind(userId).all();
-    const providers = await env.DB.prepare(
-      `SELECT provider, last4, updatedAt FROM provider_key WHERE userId = ?`,
-    ).bind(userId).all();
-    const waitlist = await env.DB.prepare(`SELECT plan, createdAt FROM waitlist WHERE userId = ?`).bind(userId).all();
-    const userPlan = await env.DB.prepare(
-      `SELECT plan, comped, note, grantedAt FROM user_plan WHERE userId = ?`,
-    ).bind(userId).first<{ plan: string; comped: number; note: string | null; grantedAt: string }>();
-    const sky = await env.DB.prepare(
-      `SELECT leadModel, sidekickModel, effort, updatedAt FROM custom_pair WHERE userId = ?`,
-    ).bind(userId).first();
-    const skyPairs = await env.DB.prepare(
-      `SELECT id, slug, leadModel, sidekickModel, dial, effort, leadSource, sidekickSource, verified, updatedAt
-       FROM sky_pair WHERE userId = ? ORDER BY updatedAt DESC`,
-    ).bind(userId).all();
-    const usageStats = await env.DB.prepare(
-      `SELECT COUNT(*) AS total,
-              SUM(CASE WHEN role = 'sidekick' THEN 1 ELSE 0 END) AS sidekickCalls,
-              SUM(CASE WHEN role = 'lead' THEN 1 ELSE 0 END) AS leadCalls
-       FROM usage_log WHERE userId = ?`,
-    ).bind(userId).first();
-    const recentUsage = await env.DB.prepare(
-      `SELECT pair, role, model, reason, status, createdAt FROM usage_log WHERE userId = ? ORDER BY createdAt DESC LIMIT 8`,
-    ).bind(userId).all();
+    const [keys, providers, waitlist, userPlanRows, skyRows, skyPairs, usageStatsRows, recentUsage] = await env.DB.batch(
+      meAccountQueries(env.DB, userId),
+    );
+    const userPlan = (userPlanRows.results as Array<{ plan: string; comped: number; note: string | null; grantedAt: string }>)[0] ?? null;
+    const sky = (skyRows.results as Record<string, unknown>[])[0] ?? null;
+    const usageStats = (usageStatsRows.results as Record<string, unknown>[])[0] ?? null;
     return json({
       user: { id: userId, name: session.user.name, email: session.user.email, createdAt: session.user.createdAt },
       keys: keys.results,
@@ -166,7 +147,8 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     return json(await usageSummary(env.DB, userId, url.searchParams.get("range")));
   }
   if (path === "/api/usage/calls" && req.method === "GET") {
-    return json(await usageCalls(env.DB, userId, url.searchParams.get("cursor"), url.searchParams.get("limit")));
+    const out = await usageCalls(env.DB, userId, url.searchParams.get("cursor"), url.searchParams.get("limit"));
+    return json(out, "error" in out ? 400 : 200);
   }
   if (path === "/api/ops/telemetry" && req.method === "GET") {
     if (!isAdmin(session.user, env.ADMIN_EMAILS, env.ADMIN_USER_IDS)) return json({ error: "forbidden" }, 403);
@@ -245,14 +227,16 @@ async function account(req: Request, env: Env, ctx: ExecutionContext, url: URL):
   if (path === "/api/keys" && req.method === "POST") {
     const body = await readJson(req);
     const name = String(body.name || "Default").slice(0, 60) || "Default";
-    const count = await env.DB.prepare(`SELECT COUNT(*) AS n FROM api_key WHERE userId = ? AND revokedAt IS NULL`)
-      .bind(userId).first<{ n: number }>();
-    if ((count?.n ?? 0) >= 10) return json({ error: "limit" }, 400);
     const secret = "alb_" + b64url(crypto.getRandomValues(new Uint8Array(32)));
     const id = crypto.randomUUID();
-    await env.DB.prepare(
-      `INSERT INTO api_key (id, userId, name, prefix, hash, createdAt) VALUES (?, ?, ?, ?, ?, ?)`,
-    ).bind(id, userId, name, secret.slice(0, 12), await sha256Hex(secret), now()).run();
+    // The count check and insert are one SQL statement, so concurrent creations cannot both pass a
+    // separate COUNT(*) preflight and exceed the 10-live-key cap.
+    const inserted = await env.DB.prepare(
+      `INSERT INTO api_key (id, userId, name, prefix, hash, createdAt)
+       SELECT ?, ?, ?, ?, ?, ?
+       WHERE (SELECT COUNT(*) FROM api_key WHERE userId = ? AND revokedAt IS NULL) < 10`,
+    ).bind(id, userId, name, secret.slice(0, 12), await sha256Hex(secret), now(), userId).run();
+    if (!inserted.meta?.changes) return json({ error: "limit" }, 400);
     return json({ id, name, key: secret, prefix: secret.slice(0, 12) }, 201);
   }
 
@@ -326,6 +310,7 @@ export default {
         return json({ error: "server" }, 500);
       }
     }
-    return env.ASSETS.fetch(req);
+    const assetResponse = await env.ASSETS.fetch(req);
+    return withStaticAssetCache(url.pathname, assetResponse);
   },
 } satisfies ExportedHandler<Env>;

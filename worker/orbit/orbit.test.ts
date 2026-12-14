@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import { estimateOrbitCostUsd, handleGateway } from "../gateway";
-import { sha256Hex } from "./db";
+import { chargeOrbitUsage, sha256Hex } from "./db";
+import { HetznerVmProvider } from "./providers";
 import { handleOrbitApi, type OrbitEnv } from "./routes";
 import { mockChatFrames, mockRpcResult, OrbitTunnelCore } from "./tunnel";
 
@@ -392,4 +393,129 @@ test("orbit cost estimate is positive and respects explicit output caps", () => 
   const large = estimateOrbitCostUsd({ messages: [{ role: "user", content: "hi" }], max_tokens: 800 }, decision);
   assert.ok(small > 0);
   assert.ok(large > small);
+});
+
+
+test("chargeOrbitUsage is concurrency-safe and never overdrives allowance or credits", async () => {
+  const db = makeD1();
+  await insertUser(db);
+  await db.prepare(`INSERT INTO orbit_subscription (userId, status, currentPeriodEnd, creditsBalanceUsd) VALUES ('u1', 'active', NULL, 3)`).run();
+  const charges = await Promise.all(Array.from({ length: 20 }, () => chargeOrbitUsage(db, "u1", 1)));
+  const sum = (key: "allowanceUsd" | "creditsUsd" | "uncoveredUsd") => charges.reduce((acc, row) => acc + row[key], 0);
+  assert.ok(Math.abs(sum("allowanceUsd") - 15) < 1e-8, `allowance total ${sum("allowanceUsd")}`);
+  assert.ok(Math.abs(sum("creditsUsd") - 3) < 1e-8, `credits total ${sum("creditsUsd")}`);
+  assert.ok(Math.abs(sum("uncoveredUsd") - 2) < 1e-8, `uncovered total ${sum("uncoveredUsd")}`);
+  const usage = await db.prepare(`SELECT allowanceUsedUsd FROM orbit_usage WHERE userId = 'u1'`).bind().first<{ allowanceUsedUsd: number }>();
+  const sub = await db.prepare(`SELECT creditsBalanceUsd FROM orbit_subscription WHERE userId = 'u1'`).bind().first<{ creditsBalanceUsd: number }>();
+  assert.ok(Math.abs((usage?.allowanceUsedUsd ?? 0) - 15) < 1e-8);
+  assert.ok((sub?.creditsBalanceUsd ?? -1) >= 0);
+  assert.ok(Math.abs(sub?.creditsBalanceUsd ?? 0) < 1e-8);
+  assert.equal(charges.some((row) => row.covered), true);
+  assert.equal(charges.some((row) => !row.covered), true);
+});
+
+test("Power users are entitled to Orbit and receive the $30 higher-tier allowance", async () => {
+  const db = makeD1();
+  await insertUser(db);
+  const t = new Date().toISOString();
+  await db.prepare(`INSERT INTO user_plan (userId, plan, comped, grantedAt, updatedAt) VALUES ('u1', 'power', 0, ?, ?)`).bind(t, t).run();
+  const env = orbitEnv(db, { ORBIT_DEV_OPEN: undefined });
+  const usageRes = await callOrbit(orbitRequest("/api/orbit/usage"), env);
+  assert.equal(usageRes.res.status, 200);
+  assert.equal((usageRes.body as { allowance: { limitUsd: number } }).allowance.limitUsd, 30);
+  const charged = await chargeOrbitUsage(db, "u1", 20);
+  assert.equal(charged.allowanceUsd, 20);
+  assert.equal(charged.covered, true);
+});
+
+test("POST replaces an errored VM and revokes its old key", async () => {
+  const db = makeD1();
+  await insertUser(db);
+  const t = new Date().toISOString();
+  await db.prepare(
+    `INSERT INTO orbit_vm (id, userId, status, harness, region, hostname, provider, providerRef, agentTokenHash, connectedAt, createdAt, updatedAt)
+     VALUES ('oldvm', 'u1', 'error', 'hermes', 'eu', 'old.vm', 'mock', 'mock:oldvm', NULL, NULL, ?, ?)`,
+  ).bind(t, t).run();
+  await db.prepare(`INSERT INTO api_key (id, userId, name, prefix, hash, createdAt, vmId) VALUES ('oldkey', 'u1', 'Orbit VM', 'alb_vm_old', 'hash', ?, 'oldvm')`).bind(t).run();
+  const env = orbitEnv(db);
+  const retried = await createVm(env);
+  assert.equal(retried.res.status, 201);
+  const replacement = retried.body as { id: string; status: string };
+  assert.notEqual(replacement.id, "oldvm");
+  const old = await db.prepare(`SELECT id FROM orbit_vm WHERE id = 'oldvm'`).bind().first();
+  assert.equal(old, null);
+  const oldKey = await db.prepare(`SELECT revokedAt FROM api_key WHERE id = 'oldkey'`).bind().first<{ revokedAt: string | null }>();
+  assert.ok(oldKey?.revokedAt);
+  const newKey = await db.prepare(`SELECT revokedAt FROM api_key WHERE vmId = ?`).bind(replacement.id).first<{ revokedAt: string | null }>();
+  assert.equal(newKey?.revokedAt, null);
+});
+
+test("OrbitTunnel internal disconnect closes browser and agent sockets", async () => {
+  const db = makeD1();
+  await insertUser(db);
+  const t = new Date().toISOString();
+  await db.prepare(
+    `INSERT INTO orbit_vm (id, userId, status, harness, region, hostname, provider, providerRef, agentTokenHash, connectedAt, createdAt, updatedAt)
+     VALUES ('vm1', 'u1', 'running', 'hermes', 'eu', 'orbit-eu-test.vm', 'mock', 'mock:vm1', NULL, ?, ?, ?)`,
+  ).bind(t, t, t).run();
+  const sockets: WebSocket[] = [];
+  const ctx = { getWebSockets: () => sockets } as unknown as DurableObjectState;
+  const tunnel = new OrbitTunnelCore(ctx, { DB: db });
+  const browser = agentSocket({ role: "browser", vmId: "vm1", harness: "hermes", connectedAt: 1 });
+  const agent = agentSocket({ role: "agent", vmId: "vm1", harness: "hermes", connectedAt: 2 });
+  sockets.push(browser, agent);
+  const res = await tunnel.fetch(new Request("https://orbit-tunnel.internal/internal/disconnect", { method: "POST" }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { ok: true, disconnected: 2 });
+  assert.equal(browser.closed.length, 1);
+  assert.equal(agent.closed.length, 1);
+  const row = await db.prepare(`SELECT connectedAt FROM orbit_vm WHERE id = 'vm1'`).bind().first<{ connectedAt: string | null }>();
+  assert.equal(row?.connectedAt, null);
+});
+
+test("token rotation and VM deletion ask the tunnel object to disconnect live sockets", async () => {
+  const db = makeD1();
+  await insertUser(db);
+  const calls: string[] = [];
+  const stub = {
+    async fetch(input: Request | URL | string) {
+      calls.push(String(input instanceof Request ? input.url : input));
+      return new Response(JSON.stringify({ ok: true }), { headers: { "content-type": "application/json" } });
+    },
+  } as DurableObjectStub;
+  const namespace = {
+    idFromName(name: string) { return name; },
+    get() { return stub; },
+    getByName() { return stub; },
+  } as unknown as DurableObjectNamespace;
+  const env = orbitEnv(db, { ORBIT_TUNNEL: namespace });
+  const created = await createVm(env);
+  assert.equal(created.res.status, 201);
+  const rotated = await callOrbit(orbitRequest("/api/orbit/vm/token", { method: "POST" }), env);
+  assert.equal(rotated.res.status, 200);
+  const deleted = await callOrbit(orbitRequest("/api/orbit/vm", { method: "DELETE" }), env);
+  assert.equal(deleted.res.status, 200);
+  assert.equal(calls.filter((url) => url.includes("/internal/disconnect")).length, 2);
+});
+
+test("Hetzner cloud-init writes the standard env file and blocks metadata for the orbit user", () => {
+  const provider = new HetznerVmProvider({ HETZNER_API_TOKEN: "token" }) as unknown as {
+    cloudInit(input: {
+      vmId: string; userId: string; harness: "hermes"; region: "eu"; agentToken: string; gatewayKey: string; controlPlaneUrl: string;
+    }): string;
+  };
+  const cloudInit = provider.cloudInit({
+    vmId: "vm1",
+    userId: "u1",
+    harness: "hermes",
+    region: "eu",
+    agentToken: "agent",
+    gatewayKey: "gateway",
+    controlPlaneUrl: "https://control.example",
+  });
+  assert.ok(cloudInit.includes("path: /etc/orbit/orbitd.env"));
+  assert.ok(cloudInit.includes("permissions: '0600'"));
+  assert.ok(cloudInit.includes("ORBIT_STATE_DIR=/var/lib/orbitd"));
+  assert.ok(cloudInit.includes("169.254.169.254"));
+  assert.ok(!cloudInit.includes("path: /etc/orbitd.env"));
 });
