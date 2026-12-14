@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-ground="sand" data-buttons="arrow" data-motion>
+<head>
+<title>Faster, steadier and safer: what we fixed this week · Albireo blog</title>
+<meta name="description" content="We went through every part of Albireo looking for what slows you down, what breaks and what could put your account at risk. Here is what changed.">
+<meta property="og:title" content="Faster, steadier and safer: what we fixed this week">
+<meta property="og:description" content="We went through every part of Albireo looking for what slows you down, what breaks and what could put your account at risk. Here is what changed.">
+{{HEAD}}
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="is-article">
+{{NAV}}
+<main id="top">
+  <article class="post">
+    <header class="post__head wrap">
+      <a class="post__back link" href="blog.html">All notes</a>
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>product · 14 Dec 2026 · 5 min read</p>
+      <h1>Faster, steadier and safer: what we fixed this week</h1>
+      <p class="post__dek">We went through every part of Albireo looking for what slows you down, what breaks and what could put your account at risk. Here is what changed.</p>
+      <p class="post__by"><img src="img/albireo-mark.svg" alt="" width="20" height="20">The Albireo team</p>
+    </header>
+    <figure class="post__cover wrap"><img src="img/hero-star-trails.jpg" alt="Engraving of a lone figure on a hill beneath circling star trails" fetchpriority="high"></figure>
+    <div class="post__body">
+<p>New features are fun to build. But most of what makes a tool feel good is quieter: it answers quickly, it doesn't lose your work, and it never surprises you on your bill. So this week we stopped adding things and went looking for rough edges instead. We read through the whole product, made a list, and fixed what mattered most.</p>
+<h2>The workspace answers sooner</h2>
+<p>When you send a message in the Workspace, a lot happens before the first word appears: your project is loaded, your computer in the cloud wakes up, your settings are checked. Those steps used to happen one after another. Now they happen side by side, and one of them no longer runs twice. You should see replies start noticeably sooner.</p>
+<p>Long conversations also feel lighter. Before, every new word redrew the whole conversation on screen. Now only the part that changed is updated, so a long session stays smooth, and anything you had expanded stays open.</p>
+<h2>Fewer runs that fall over</h2>
+<p>AI providers have bad moments. They get busy, they time out, they hiccup. Until now, one of those moments could end your run with an error. Now Albireo quietly tries again, or hands the work to the other model in your pair, before you ever see a problem. If something does fail halfway through an answer, we keep what was already written instead of throwing it away.</p>
+<p>Very long sessions used to hit a wall once the conversation grew too big for the model to hold. Now older parts of the conversation are summed up automatically, so you can keep going. The agent also reads your project's own notes and readme before it starts, so it understands your work from the first message.</p>
+<h2>Stop means stop</h2>
+<p>Pressing Stop used to wait for whatever command was running to finish, which could take minutes. It now stops straight away.</p>
+<h2>Small things that were quietly wrong</h2>
+<ul>
+<li>Switching to another session while one was still working could mix the two conversations together on screen. Each session now keeps to itself.</li>
+<li>Importing a project from GitHub skipped any file with "lock" in its name, so a file like <em>clock</em> or <em>block</em> could go missing. Now only the files that are meant to be skipped are skipped, and you're told if a large project was only partly imported.</li>
+<li>In rare cases the agent could save an empty file by mistake. It now gets an error and tries again instead.</li>
+<li>The coding agent can now look things up on the web and change several parts of a file in one step.</li>
+</ul>
+<figure class="pull"><blockquote>Most of what makes a tool feel good is quiet: it answers quickly, it doesn't lose your work, and it never surprises you on your bill.</blockquote></figure>
+<h2>Your plan works the way the pricing page says</h2>
+<p>Power subscribers could run into a "please add a key" message on models their plan already includes. That's fixed, and every plan's monthly usage now matches the numbers on our <a class="link" href="pricing.html">pricing page</a> exactly. We also tightened how usage is counted so it's always right, even when a reply is cut short or two requests arrive at the same moment.</p>
+<h2>Orbit is sturdier and keeps your secrets safer</h2>
+<p>Orbit is your own always-on agent, running on its own machine. We made it reconnect by itself when the network drops, made sure a failed launch can simply be retried, and made scheduled jobs send you the agent's actual answer rather than your original request.</p>
+<p>We also put more distance between the agent and the private keys you save in Orbit. If you ever replace your Orbit access key or delete your machine, anything still connected with the old one is now cut off immediately.</p>
+<h2>A lighter website</h2>
+<p>Our own website was carrying more than twice the weight it needed. We trimmed unused files, packed the styling into one small file and switched to modern image formats. Pages load faster, especially on phones, and links you share now show a proper preview image.</p>
+<div class="callout"><span class="callout__dots" aria-hidden="true"><i></i><i></i></span><p>None of this needs anything from you. Your sessions, keys and settings carry over as they are.</p></div></div>
+    <aside class="post__end">
+      <p class="eyebrow"><span class="eyebrow__mark" aria-hidden="true"></span>keep reading</p>
+      <div class="post-list"><a class="post-row" href="blog-orbit-and-workspace.html"><span class="post-row__meta">product · 10 Dec 2026</span><b>Introducing Albireo Orbit and Albireo Workspace</b><span class="post-row__go" aria-hidden="true">→</span></a><a class="post-row" href="blog-power.html"><span class="post-row__meta">product · 10 Dec 2026</span><b>Power: Orbit, $600 of usage and a faster workspace for $150 a month</b><span class="post-row__go" aria-hidden="true">→</span></a></div>
+      <div class="post__cta"><p>Try a pair on the free tier. One base URL, no card.</p><a class="btn btn--primary" href="download.html#free">Start for free<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a></div>
+    </aside>
+  </article>
+</main>
+<!--CLOSE h="Start on the free tier" p="One base URL for Claude Code, Codex CLI and Cursor. Paid pairs from €0.25 per million input tokens."-->
+{{FOOTER}}
+</body>
+</html>
